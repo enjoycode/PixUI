@@ -74,6 +74,7 @@
   &lt;TestAncestor&gt;
     &lt;TestId&gt;xUnit::59C20C27-63CC-4A1C-980C-6D98DFEE7EA0::net11.0::PixUI.Tests.SourceGeneratorTests.GenerateStylePropertyTest&lt;/TestId&gt;
     &lt;TestId&gt;NUnit3x::62959C4B-FF54-4BBB-9A2A-0068CDBAE35A::net11.0::PixUI.UnitTests.StyleTest.MemAllocTest&lt;/TestId&gt;
+    &lt;TestId&gt;NUnit3x::62959C4B-FF54-4BBB-9A2A-0068CDBAE35A::net11.0::PixUI.UnitTests.StyleTest.NullableSizeTest&lt;/TestId&gt;
   &lt;/TestAncestor&gt;
 &lt;/SessionState&gt;</s:String>
 	

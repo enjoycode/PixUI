@@ -45,7 +45,7 @@ public abstract class Style<TWidget, TStyle> : Style, IDisposable
         _widgets?.Remove(widget);
     }
 
-    protected void SetStyleProperty<T>(ref BindableProperty<T>? local, in T oldValue,
+    protected void SetStyleProperty<T>(ref BindableProperty<T> local, in T oldValue,
         in BindableProperty<T> newValue, Action<TWidget> action,
         [CallerMemberName] string? propName = null)
     {
@@ -53,13 +53,13 @@ public abstract class Style<TWidget, TStyle> : Style, IDisposable
         if (local is { State: not null } && newValue.State == null)
         {
             //已经绑定至状态，直接修改状态值
-            local.Value.State.Value = newValue.Value;
+            local.State.Value = newValue.Value;
         }
         else
         {
-            RemoveBinding(local?.State, propName!);
+            RemoveBinding(local.State, propName!);
             local = newValue.State is UnbindState<float> ? newValue.Value : newValue;
-            AddBinding(local.Value.State, propName!, action);
+            AddBinding(local.State, propName!, action);
             if (changed) OnStyleValueChanged(action);
         }
     }

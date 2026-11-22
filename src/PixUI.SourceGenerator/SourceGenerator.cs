@@ -234,7 +234,8 @@ public class SourceGenerator : IIncrementalGenerator
             var fieldName = $"_{propertyName}";
 
             //field
-            sb.AppendLine($"\tprivate {returnType}? {fieldName};");
+            sb.AppendLine($"\tprivate bool _IsSet{propertyName};");
+            sb.AppendLine($"\tprivate {returnType} {fieldName};");
             //property
             sb.Append($"\t{propInfo.Modifiers}");
             if (!string.IsNullOrEmpty(propInfo.Modifiers)) sb.Append(' ');
@@ -243,33 +244,29 @@ public class SourceGenerator : IIncrementalGenerator
             //getter
             sb.AppendLine("\t\tget");
             sb.AppendLine("\t\t{");
-            sb.AppendLine($"\t\t\tif ({fieldName}.HasValue) return {fieldName}.Value;");
+            sb.AppendLine($"\t\t\tif (_IsSet{propertyName}) return {fieldName};");
             sb.AppendLine($"\t\t\tif (IsDefault) return {propInfo.DefaultValue};");
             sb.AppendLine($"\t\t\treturn Theme.GetDefaultStyle<{styleType}>().{propertyName};");
             sb.AppendLine("\t\t}");
 
             //setter
+            sb.AppendLine("\t\tset");
+            sb.AppendLine("\t\t{");
+
             if (!string.IsNullOrEmpty(propInfo.Validator))
             {
-                sb.AppendLine("\t\tset");
-                sb.AppendLine("\t\t{");
-
                 sb.Append($"\t\t\tif(!(");
                 sb.AppendFormat(propInfo.Validator!, "value.Value");
                 sb.AppendLine("))");
                 sb.AppendLine(
                     $"\t\t\t\tthrow new PropertyValueInvalidException(nameof({className}), nameof({propertyName}), \"{propInfo.Validator}\");");
-
-                sb.AppendLine(
-                    $"\t\t\tSetStyleProperty(ref {fieldName}, {propertyName}.Value, value, {propInfo.Listener});");
-
-                sb.AppendLine("\t\t}"); //end setter
             }
-            else
-            {
-                sb.AppendLine(
-                    $"\t\tset => SetStyleProperty(ref {fieldName}, {propertyName}.Value, value, {propInfo.Listener});");
-            }
+
+            sb.AppendLine($"\t\t\t_IsSet{propertyName} = true;");
+            sb.AppendLine(
+                $"\t\t\tSetStyleProperty(ref {fieldName}, {propertyName}.Value, value, {propInfo.Listener});");
+
+            sb.AppendLine("\t\t}"); //end setter
 
             sb.AppendLine("\t}");
             sb.AppendLine();

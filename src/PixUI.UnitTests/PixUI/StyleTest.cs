@@ -12,7 +12,7 @@ public class StyleTest
         var bytesBefore = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < list.Length; i++)
         {
-            list[i] = new Button() { Text = i.ToString() };
+            list[i] = new Button() { Text = i.ToString(), Style = { FontSize = 16 } };
         }
 
         var allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - bytesBefore;
@@ -24,5 +24,7 @@ public class StyleTest
         //1000 Button instances (including Text): 983,208 bytes (960.16 KB)
         //每实例LocalStyle
         //1000 Button instances (including Text): 1,391,752 bytes (1,359.13 KB)
+        //每实例LocalStyle，修改Style.私有样式字段为非Nullable后
+        //1000 Button instances (including Text): 1,359,568 bytes (1,327.70 KB)
     }
 }
