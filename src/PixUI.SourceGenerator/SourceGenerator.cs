@@ -65,7 +65,7 @@ public class SourceGenerator : IIncrementalGenerator
             // 'Identifier' means the token of the node. Get class name from the syntax node.
             var className = item.ClassDeclaration.Identifier.Text;
 
-            if (item.GenType == SourceGenClassType.StyleObject)
+            if (item.GenType is SourceGenClassType.StyleObject or SourceGenClassType.BaseStyleObject)
             {
                 var sb = new StringBuilder();
                 GenerateStyleObject(sb, namespaceName, className, item, semanticModel);
@@ -95,6 +95,7 @@ public class SourceGenerator : IIncrementalGenerator
             sb.AppendLine("using System.Diagnostics;");
             sb.AppendLine("using System.Runtime.CompilerServices;");
         }
+
         sb.AppendLine("using System.Collections.Generic;");
         sb.AppendLine("using PixUI;");
         sb.AppendLine();
@@ -205,16 +206,23 @@ public class SourceGenerator : IIncrementalGenerator
         sb.AppendLine();
 
         sb.Append($"partial class {className}");
-        if (!isBaseStyle) sb.Append($" : IStyle<{className}>");
+        if (classDeclaration.TypeParameterList is not null)
+        {
+            sb.Append('<');
+            sb.Append(string.Join(", ", classDeclaration.TypeParameterList.Parameters.Select(p => p.Identifier.Text)));
+            sb.Append('>');
+        }
+
+        // if (!isBaseStyle) sb.Append($" : IStyle<{className}>");
         sb.AppendLine();
         sb.AppendLine("{");
 
         //生成静态默认实例
-        if (!isBaseStyle)
-        {
-            sb.AppendLine($"\tpublic static {className}? Default {{ get; set; }}");
-            sb.AppendLine();
-        }
+        // if (!isBaseStyle)
+        // {
+        //     sb.AppendLine($"\tpublic static {className}? Default {{ get; set; }}");
+        //     sb.AppendLine();
+        // }
 
         //生成各个样式属性
         var styleProperties = TypeHelper
@@ -237,7 +245,7 @@ public class SourceGenerator : IIncrementalGenerator
             sb.AppendLine("\t\t{");
             sb.AppendLine($"\t\t\tif ({fieldName}.HasValue) return {fieldName}.Value;");
             sb.AppendLine($"\t\t\tif (IsDefault) return {propInfo.DefaultValue};");
-            sb.AppendLine($"\t\t\treturn Theme.GetDefaultStyle<{className}>().{propertyName};");
+            sb.AppendLine($"\t\t\treturn Theme.GetDefaultStyle<{styleType}>().{propertyName};");
             sb.AppendLine("\t\t}");
 
             //setter
@@ -277,6 +285,7 @@ public class SourceGenerator : IIncrementalGenerator
             sb.AppendLine($"\t\tif (oldStyle.{propertyName}.Value != {propertyName}.Value)");
             sb.AppendLine($"\t\t\t{propInfo.Listener}(widget);");
         }
+
         sb.AppendLine("\t}");
 
         sb.AppendLine("}");

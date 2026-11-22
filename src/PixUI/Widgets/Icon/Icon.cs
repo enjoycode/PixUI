@@ -55,8 +55,10 @@ public sealed partial class Icon : Widget
 }
 
 [StyleObject<Icon>]
-public sealed partial class IconStyle : Style<Icon, IconStyle>
+public sealed partial class IconStyle : Style<Icon, IconStyle>, IStyle<IconStyle>
 {
+    public static IconStyle? Default { get; set; }
+
     [BindableProperty(defaultValue: "Theme.FontSize", listener: "OnSizeChanged")]
     public partial BindableProperty<float> Size { get; set; }
 

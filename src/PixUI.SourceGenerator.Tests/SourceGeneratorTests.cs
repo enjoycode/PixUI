@@ -27,6 +27,21 @@ public class SourceGeneratorTests
         }";
         """;
 
+    private const string BaseStyleObjectCode =
+        """
+        namespace PixUI;
+        
+        [BaseStyleObject("TWidget", "TStyle")]
+        public abstract partial class BaseTextStyle<TWidget, TStyle> : Style<TWidget, TStyle>
+            where TWidget : Widget where TStyle : BaseTextStyle<TWidget, TStyle>, IStyle<TStyle>, new()
+        {
+            [BindableProperty(defaultValue: "Theme.FontSize", listener: "OnFontSizeChanged")]
+            public partial BindableProperty<float> FontSize { get; set; }
+            
+            protected abstract void OnFontSizeChanged(TWidget widget);
+        }
+        """;
+
     private const string StylableWidgetCode =
         """
         namespace PixUI;
@@ -39,7 +54,6 @@ public class SourceGeneratorTests
         }
         """;
 
-
     [Fact]
     public void GenerateStylePropertyTest()
     {
@@ -51,7 +65,11 @@ public class SourceGeneratorTests
 
         // We need to create a compilation with the required source code.
         var compilation = CSharpCompilation.Create(nameof(SourceGeneratorTests),
-            [CSharpSyntaxTree.ParseText(StyleObjectCode), CSharpSyntaxTree.ParseText(StylableWidgetCode)],
+            [
+                CSharpSyntaxTree.ParseText(StyleObjectCode),
+                CSharpSyntaxTree.ParseText(BaseStyleObjectCode),
+                CSharpSyntaxTree.ParseText(StylableWidgetCode)
+            ],
             [
                 // To support 'System.Attribute' inheritance, add reference to 'System.Private.CoreLib'.
                 MetadataReference.CreateFromFile(typeof(object).Assembly.Location)
@@ -63,6 +81,8 @@ public class SourceGeneratorTests
         // All generated files can be found in 'RunResults.GeneratedTrees'.
         var generatedStyleObject = runResult.GeneratedTrees.Single(t => t.FilePath.EndsWith("ButtonStyle.g.cs"));
         _testOutputHelper.WriteLine(generatedStyleObject.GetText().ToString());
+        var generatedBaseStyleObject = runResult.GeneratedTrees.Single(t => t.FilePath.EndsWith("BaseTextStyle.g.cs"));
+        _testOutputHelper.WriteLine(generatedBaseStyleObject.GetText().ToString());
         var generatedStylableObject = runResult.GeneratedTrees.Single(t => t.FilePath.EndsWith("Button.g.cs"));
         _testOutputHelper.WriteLine(generatedStylableObject.GetText().ToString());
 

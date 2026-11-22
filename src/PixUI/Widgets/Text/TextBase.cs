@@ -120,25 +120,23 @@ public abstract partial class TextBase : Widget
     }
 }
 
-[StyleObject<TextBase>]
-public sealed partial class TextWidgetStyle : Style<TextBase, TextWidgetStyle>
+public sealed class TextWidgetStyle : BaseTextStyle<TextBase, TextWidgetStyle>, IStyle<TextWidgetStyle>
 {
-    [BindableProperty(defaultValue: "Theme.FontSize", listener: "RelayoutOnStyleChanged")]
-    public partial BindableProperty<float> FontSize { get; set; }
+    public static TextWidgetStyle? Default { get; set; }
 
-    [BindableProperty(defaultValue: "PixUI.FontWeight.Normal", listener: "RepaintOnStyleChanged")]
-    public partial BindableProperty<FontWeight> FontWeight { get; set; }
-
-    [BindableProperty(defaultValue: "Theme.TextColor", listener: "RepaintOnStyleChanged")]
-    public partial BindableProperty<Color> TextColor { get; set; }
-
-    private static void RelayoutOnStyleChanged(TextBase widget)
+    protected override void OnFontSizeChanged(TextBase widget)
     {
         widget.ClearCachedParagraph();
         widget.Relayout();
     }
 
-    private static void RepaintOnStyleChanged(TextBase widget)
+    protected override void OnFontWeightChanged(TextBase widget)
+    {
+        widget.ClearCachedParagraph();
+        widget.Repaint();
+    }
+
+    protected override void OnTextColorChanged(TextBase widget)
     {
         widget.ClearCachedParagraph();
         widget.Repaint();
