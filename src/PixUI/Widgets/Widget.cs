@@ -58,6 +58,8 @@ public abstract partial class Widget : IDisposable
             return null;
         }
     }
+    
+    public Overlay? Overlay => Root?.Window.Overlay;
 
     /// <summary>
     /// 获取当前的路由导航
@@ -540,12 +542,6 @@ public abstract partial class Widget : IDisposable
     protected void Repaint(State? state) => InvalidQueue.Add(this, InvalidAction.Repaint, null);
 
     protected void Relayout(State? state) => InvalidQueue.Add(this, InvalidAction.Relayout, null);
-
-    #endregion
-
-    #region ====Overlay====
-
-    public Overlay? Overlay => Root?.Window.Overlay;
 
     #endregion
 

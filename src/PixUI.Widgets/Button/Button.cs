@@ -28,8 +28,8 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable
     public const float DefaultHeight = 30;
     internal const float StandardRadius = 4;
 
-    private Text? _textWidget;
-    private Icon? _iconWidget;
+    private Text? _textWidget; //TODO:考虑移除(另单独实现ContentButton)
+    private Icon? _iconWidget; //TODO:考虑移除(另单独实现ContentButton)
     private bool _drawMask;
     private Action<PointerEvent>? _tapAction;
     private readonly HoverDecoration _hoverDecoration;
@@ -58,6 +58,7 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable
         var style = GetStyle();
         _textWidget?.Style.FontSize = style.FontSize;
         _iconWidget?.Style.Size = style.FontSize;
+        Relayout();
     }
 
     internal void OnFontWeightChanged() { }
@@ -67,10 +68,11 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable
         var style = GetStyle();
         if (IsLocalStyle && style.TextColor.IsBinding)
             return;
-        
-        var textColor = style.Fill.Value == ButtonFill.Solid? Colors.White : Colors.Black;
+
+        var textColor = style.Fill.Value == ButtonFill.Solid ? Colors.White : Colors.Black;
         _textWidget?.Style.TextColor = textColor;
         _iconWidget?.Style.Color = textColor;
+        Repaint();
     }
 
     internal void OnTextColorChanged()
@@ -115,7 +117,7 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable
 
     private ShapeBorder GetHoverShaper()
     {
-        switch (GetStyle().Shape)
+        switch (GetStyle().Shape.Value)
         {
             case ButtonShape.Square:
                 return new RoundedRectangleBorder(); //TODO: use RectangleBorder
@@ -220,10 +222,10 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable
         var paint = Paint.Shared();
         paint.Style = style.Fill.Value == ButtonFill.Solid ? PaintStyle.Fill : PaintStyle.Stroke;
         //paint.StrokeWidth = style.Fill == ButtonFill.Outline ? (_borderWidth?.Value ?? 2) : 0;
-        paint.IsAntialias = style.Shape != ButtonShape.Square;
+        paint.IsAntialias = style.Shape.Value != ButtonShape.Square;
         paint.Color = style.FillColor.Value;
 
-        switch (style.Shape)
+        switch (style.Shape.Value)
         {
             case ButtonShape.Square:
                 canvas.DrawRect(Rect.FromLTWH(0, 0, W, H), paint);
@@ -249,7 +251,7 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable
     private void PaintMask(ICanvas canvas, Color color, ButtonStyle style)
     {
         var paint = Paint.Shared(color);
-        paint.IsAntialias = style.Shape != ButtonShape.Square;
+        paint.IsAntialias = style.Shape.Value != ButtonShape.Square;
 
         var x = 0f;
         var y = 0f;
@@ -263,7 +265,7 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable
             h = _iconWidget.H;
         }
 
-        switch (style.Shape)
+        switch (style.Shape.Value)
         {
             case ButtonShape.Standard:
             {
@@ -314,12 +316,15 @@ public sealed partial class ButtonStyle : BaseTextStyle<Button, ButtonStyle>, IS
 {
     public static ButtonStyle? Default { get; set; }
 
-    //TODO: change to Shape property for lerp
-    
-    [BindableProperty(defaultValue: "ButtonFill.Solid", listener:"OnFillChanged")]
+    protected override Color DefaultTextColor => Colors.White;
+
+    //TODO: change to Shape property for lerp & BorderWidth & BorderColor
+
+    [BindableProperty(defaultValue: "ButtonFill.Solid", listener: "OnFillChanged")]
     public partial BindableProperty<ButtonFill> Fill { get; set; }
-    
-    public ButtonShape Shape { get; set; } = ButtonShape.Standard;
+
+    [BindableProperty(defaultValue: "ButtonShape.Standard")]
+    public partial BindableProperty<ButtonShape> Shape { get; set; }
 
     [BindableProperty(defaultValue: "new Color(0xFF3880FF)")]
     public partial BindableProperty<Color> FillColor { get; set; }

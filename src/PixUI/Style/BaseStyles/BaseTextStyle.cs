@@ -10,8 +10,10 @@ public abstract partial class BaseTextStyle<TWidget, TStyle> : Style<TWidget, TS
     [BindableProperty(defaultValue: "PixUI.FontWeight.Normal", listener: "OnFontWeightChanged")]
     public partial BindableProperty<FontWeight> FontWeight { get; set; }
 
-    [BindableProperty(defaultValue: "Theme.TextColor", listener: "OnTextColorChanged")]
+    [BindableProperty(defaultValue: "DefaultTextColor", listener: "OnTextColorChanged")]
     public partial BindableProperty<Color> TextColor { get; set; }
+
+    protected virtual Color DefaultTextColor => Theme.TextColor;
     
     protected abstract void OnFontSizeChanged(TWidget widget);
     protected abstract void OnFontWeightChanged(TWidget widget);
