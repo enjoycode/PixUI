@@ -24,6 +24,8 @@ public readonly struct BindableProperty<T>
 
     internal State<T>? State => _state;
 
+    public bool IsBinding => _state != null;
+
     public static implicit operator BindableProperty<T>(T value) => new(value);
 
     public static implicit operator BindableProperty<T>(State<T> state) => new(state);

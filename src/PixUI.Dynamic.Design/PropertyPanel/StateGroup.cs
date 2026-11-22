@@ -18,7 +18,7 @@ internal sealed class StateGroup : View
                     {
                         Children =
                         {
-                            new Text("State") { Style = DesignController.BoldTextStyle},
+                            new Text("State") { Style = DesignController.BoldTextStyle },
                             new ButtonGroup
                             {
                                 Children =
@@ -37,8 +37,7 @@ internal sealed class StateGroup : View
                         .AddTextColumn("Type", s => s.Type.ToString())
                         .AddButtonColumn("Value", (s, _) => new Button(icon: MaterialIcons.Edit)
                         {
-                            Fill = ButtonFill.Transparent,
-                            Shape = ButtonShape.Pills,
+                            Style = { Fill = ButtonFill.Transparent, Shape = ButtonShape.Pills },
                             OnTap = _ => OnEditState(s),
                         }, 50)
                 }

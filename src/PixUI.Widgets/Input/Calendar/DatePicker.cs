@@ -17,8 +17,7 @@ public sealed class DatePicker : InputBase<EditableText>
         _iconColor = new RxProxy<Color>(() => Editor.GetStyle().TextColor.Value);
         SuffixWidget = new Button(icon: MaterialIcons.CalendarMonth)
         {
-            Fill = ButtonFill.Transparent,
-            TextColor = _iconColor,
+            Style = { Fill = ButtonFill.Transparent, TextColor = _iconColor },
             OnTap = _ => SwitchPopup(),
         };
     }

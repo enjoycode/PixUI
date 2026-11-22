@@ -44,7 +44,7 @@ public sealed class PropertyEditor : Widget
             _bindingColorState = new RxProxy<Color>(() =>
                 Element.Data.HasBindToState(propertyMeta.Name, out _) ? 0xFF57A64A : Colors.Black);
             _bindButton = BuildBindButton();
-            _bindButton.TextColor = _bindingColorState;
+            _bindButton.Style.TextColor = _bindingColorState;
             _bindButton.OnTap = _ => BindPropertyToState(element, propertyMeta);
         }
 
@@ -69,7 +69,7 @@ public sealed class PropertyEditor : Widget
     {
         var button = new Button(icon: MaterialIcons.Link)
         {
-            Fill = ButtonFill.Transparent,
+            Style = { Fill = ButtonFill.Transparent },
             Width = ButtonSize,
             Height = ButtonSize
         };
@@ -81,7 +81,7 @@ public sealed class PropertyEditor : Widget
     {
         var button = new Button(icon: MaterialIcons.Clear)
         {
-            Fill = ButtonFill.Transparent,
+            Style = { Fill = ButtonFill.Transparent },
             Width = ButtonSize,
             Height = ButtonSize,
         };

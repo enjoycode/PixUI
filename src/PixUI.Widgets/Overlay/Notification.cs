@@ -24,8 +24,7 @@ internal sealed class NotificationEntry : SingleChildWidget
                     new Expanded() { Child = text },
                     new Button(null, MaterialIcons.Close)
                     {
-                        Fill = ButtonFill.Transparent,
-                        Shape = ButtonShape.Pills,
+                        Style = { Fill = ButtonFill.Transparent, Shape = ButtonShape.Pills },
                         OnTap = _ => _controller.Reverse()
                     }
                 }

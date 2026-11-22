@@ -51,8 +51,7 @@ internal sealed class NaviBar : View
 
         return new Button(null, icon)
         {
-            FontSize = _buttonSize,
-            TextColor = color, Fill = ButtonFill.Transparent,
+            Style = { FontSize = _buttonSize, TextColor = color, Fill = ButtonFill.Transparent },
             OnTap = e => OnClick(type)
         };
     }

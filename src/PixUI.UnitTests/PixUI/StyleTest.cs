@@ -12,11 +12,16 @@ public class StyleTest
         var bytesBefore = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < list.Length; i++)
         {
-            list[i] = new Button() { Text = i.ToString() };
+            list[i] = new Button() { Text = i.ToString(), Style = { FontSize = 15 } };
         }
+
         var allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - bytesBefore;
         Console.WriteLine(
-            $"Allocated memory for {list.Length} Button instances (including Text): {allocatedBytes:N0} bytes ({allocatedBytes / 1024.0:N2} KB)");
-        //Allocated memory for 1000 Button instances (including Text): 1,279,208 bytes (1,249.23 KB)
+            $"{list.Length} Button instances (including Text): {allocatedBytes:N0} bytes ({allocatedBytes / 1024.0:N2} KB)");
+        //1000 Button instances (including Text): 1,279,208 bytes (1,249.23 KB)
+        //Style实现后:
+        //1000 Button instances (including Text): 983,208 bytes (960.16 KB)
+        //每实例LocalStyle
+        //1000 Button instances (including Text): 1,375,736 bytes (1,343.49 KB)
     }
 }

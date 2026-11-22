@@ -261,7 +261,7 @@ public abstract class Dialog : Popup
                     },
                     new Button(null, MaterialIcons.Close)
                     {
-                        Fill = ButtonFill.Transparent,
+                        Style = { Fill = ButtonFill.Transparent },
                         OnTap = _ => _owner.Close(DialogResult.None),
                     },
                 }

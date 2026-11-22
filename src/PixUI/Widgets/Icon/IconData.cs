@@ -2,6 +2,8 @@ namespace PixUI;
 
 public readonly struct IconData : IEquatable<IconData>
 {
+    public static readonly IconData Empty = new IconData();
+
     public readonly int CodePoint;
     public readonly IconAsset Asset;
 
@@ -10,6 +12,8 @@ public readonly struct IconData : IEquatable<IconData>
         CodePoint = codePoint;
         Asset = asset;
     }
+
+    public bool IsEmpty => CodePoint == 0 && Asset == null;
 
 #if __WEB__
     public IconData Clone() => new IconData(CodePoint, Asset);

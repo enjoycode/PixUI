@@ -72,21 +72,21 @@ public sealed class StringArrayDialog : Dialog
                         new Expanded(new TextInput(text)),
                         new Button(icon: MaterialIcons.Clear)
                         {
-                            Fill = ButtonFill.Transparent,
+                            Style = { Fill = ButtonFill.Transparent },
                             Width = _buttonSize,
                             Height = _buttonSize,
                             OnTap = _ => OnRemove(i),
                         },
                         new IfConditional(notFirst, () => new Button(icon: MaterialIcons.ArrowUpward)
                         {
-                            Fill = ButtonFill.Transparent,
+                            Style = { Fill = ButtonFill.Transparent },
                             Width = _buttonSize,
                             Height = _buttonSize,
                             OnTap = _ => OnMoveUp(i),
                         }, () => new Container() { Width = _buttonSize, Height = _buttonSize }),
                         new IfConditional(notLast, () => new Button(icon: MaterialIcons.ArrowDownward)
                         {
-                            Fill = ButtonFill.Transparent,
+                            Style = { Fill = ButtonFill.Transparent },
                             Width = _buttonSize,
                             Height = _buttonSize,
                             OnTap = _ => OnMoveDonw(i),

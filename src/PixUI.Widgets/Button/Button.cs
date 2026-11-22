@@ -2,14 +2,12 @@ using System;
 
 namespace PixUI;
 
-public sealed class Button : Widget, IMouseRegion, IFocusable
+[StylableWidget<ButtonStyle>, BindableWidget]
+public sealed partial class Button : Widget, IMouseRegion, IFocusable
 {
     public Button()
     {
         Height = DefaultHeight; //TODO: 默认字体高+padding
-
-        _enabled = true;
-        _enabled.AddListener(OnEnabledChangd);
 
         MouseRegion = new MouseRegion(() => Cursors.Hand);
         MouseRegion.PointerTap += OnPointerTap;
@@ -21,78 +19,29 @@ public sealed class Button : Widget, IMouseRegion, IFocusable
         _hoverDecoration.AttachHoverChangedEvent(this);
     }
 
-    public Button(State<string>? text = null, State<IconData>? icon = null) : this()
+    public Button(BindableProperty<string>? text = null, BindableProperty<IconData>? icon = null) : this()
     {
-        Text = text;
-        Icon = icon;
+        if (text != null) Text = text.Value;
+        if (icon != null) Icon = icon.Value;
     }
 
     public const float DefaultHeight = 30;
     internal const float StandardRadius = 4;
 
-    private readonly State<string>? _text;
-    private readonly State<IconData>? _icon;
-    private readonly State<bool> _enabled;
-    private State<float>? _borderWidth;
-    private State<Color>? _textColor;
-    private State<Color>? _fillColor;
-    private State<float>? _fontSize;
     private Text? _textWidget;
     private Icon? _iconWidget;
+    private bool _drawMask;
     private Action<PointerEvent>? _tapAction;
     private readonly HoverDecoration _hoverDecoration;
 
-    private bool _drawMask;
+    [BindableProperty(defaultValue: "string.Empty", listener: "Relayout")]
+    public partial BindableProperty<string> Text { get; set; }
 
-    public State<string>? Text
-    {
-        get => _text;
-        init => Bind(ref _text, value, Relayout);
-    }
+    [BindableProperty(listener: "Relayout")]
+    public partial BindableProperty<IconData> Icon { get; set; }
 
-    public State<IconData>? Icon
-    {
-        get => _icon;
-        init => Bind(ref _icon, value, Relayout);
-    }
-
-    public State<bool> Enabled
-    {
-        get => _enabled;
-        init => Bind(ref _enabled!, value, OnEnabledChangd);
-    }
-
-    public ButtonFill Fill { get; set; } = ButtonFill.Solid;
-    public ButtonShape Shape { get; set; } = ButtonShape.Standard;
-
-    public State<Color>? TextColor
-    {
-        get => _textColor;
-        set
-        {
-            _textColor = value ?? (Fill == ButtonFill.Solid ? Colors.White : Colors.Black);
-            _textWidget?.Style.TextColor = _textColor;
-            _iconWidget?.Style.Color = _textColor;
-        }
-    }
-
-    public State<Color>? FillColor
-    {
-        get => _fillColor;
-        set => Bind(ref _fillColor, value, Repaint);
-    }
-
-    public State<float>? FontSize
-    {
-        get => _fontSize;
-        set
-        {
-            _fontSize = value;
-            _textWidget?.Style.FontSize =
-                value ?? State.Unbind(Theme.GetDefaultStyle<TextWidgetStyle>().FontSize.Value);
-            _iconWidget?.Style.Size = value ?? State.Unbind(Theme.GetDefaultStyle<IconStyle>().Size.Value);
-        }
-    }
+    [BindableProperty(defaultValue: "true", listener: "OnEnabledChanged")]
+    public partial BindableProperty<bool> Enabled { get; set; }
 
     public MouseRegion MouseRegion { get; }
     public FocusNode FocusNode { get; }
@@ -104,7 +53,34 @@ public sealed class Button : Widget, IMouseRegion, IFocusable
 
     #region ====EventHandlers====
 
-    private void OnEnabledChangd(State state)
+    internal void OnFontSizeChanged()
+    {
+        var style = GetStyle();
+        _textWidget?.Style.FontSize = style.FontSize;
+        _iconWidget?.Style.Size = style.FontSize;
+    }
+
+    internal void OnFontWeightChanged() { }
+
+    internal void OnFillChanged()
+    {
+        var style = GetStyle();
+        if (IsLocalStyle && style.TextColor.IsBinding)
+            return;
+        
+        var textColor = style.Fill.Value == ButtonFill.Solid? Colors.White : Colors.Black;
+        _textWidget?.Style.TextColor = textColor;
+        _iconWidget?.Style.Color = textColor;
+    }
+
+    internal void OnTextColorChanged()
+    {
+        var style = GetStyle();
+        _textWidget?.Style.TextColor = style.TextColor;
+        _iconWidget?.Style.Color = style.TextColor;
+    }
+
+    private void OnEnabledChanged(State? state)
     {
         //考虑修改MouseRegion的光标，并且禁止Hover装饰
         Repaint();
@@ -112,7 +88,7 @@ public sealed class Button : Widget, IMouseRegion, IFocusable
 
     private void OnPointerTap(PointerEvent e)
     {
-        if (!_enabled.Value) return;
+        if (!Enabled.Value) return;
 
         _tapAction?.Invoke(e);
     }
@@ -139,7 +115,7 @@ public sealed class Button : Widget, IMouseRegion, IFocusable
 
     private ShapeBorder GetHoverShaper()
     {
-        switch (Shape)
+        switch (GetStyle().Shape)
         {
             case ButtonShape.Square:
                 return new RoundedRectangleBorder(); //TODO: use RectangleBorder
@@ -155,7 +131,7 @@ public sealed class Button : Widget, IMouseRegion, IFocusable
     private Rect GetHoverBounds()
     {
         //Icon only 特殊处理
-        if (_iconWidget != null && _textWidget == null && Fill == ButtonFill.Transparent)
+        if (_iconWidget != null && _textWidget == null && GetStyle().Fill.Value == ButtonFill.Transparent)
             return Rect.FromLTWH(_iconWidget.X, _iconWidget.Y, _iconWidget.W, _iconWidget.H);
         return Rect.FromLTWH(0, 0, W, H);
     }
@@ -194,39 +170,28 @@ public sealed class Button : Widget, IMouseRegion, IFocusable
 
     private void TryBuildContent()
     {
-        if (Text == null && Icon == null) return;
+        if (string.IsNullOrEmpty(Text.Value) && Icon.Value.IsEmpty) return;
 
-        _textColor ??= Fill == ButtonFill.Solid ? Colors.White : Colors.Black;
+        //_textColor ??= Fill == ButtonFill.Solid ? Colors.White : Colors.Black;
 
-        if (Text != null && _textWidget == null)
+        var style = GetStyle();
+        if (!string.IsNullOrEmpty(Text.Value) && _textWidget == null)
         {
-            _textWidget = new Text(Text)
-            {
-                Style =
-                {
-                    TextColor = _textColor, FontSize =
-                        _fontSize ?? State.Unbind(Theme.GetDefaultStyle<TextWidgetStyle>().FontSize.Value)
-                }
-            };
+            _textWidget = new Text(Text) { Style = { TextColor = style.TextColor, FontSize = style.FontSize } };
             _textWidget.Parent = this;
         }
 
-        if (Icon != null && _iconWidget == null)
+        if (!Icon.Value.IsEmpty && _iconWidget == null)
         {
-            _iconWidget = new Icon(Icon)
-            {
-                Style =
-                {
-                    Color = _textColor, Size = _fontSize ?? State.Unbind(Theme.GetDefaultStyle<IconStyle>().Size.Value)
-                }
-            };
+            _iconWidget = new Icon(Icon) { Style = { Color = style.TextColor, Size = style.FontSize } };
             _iconWidget.Parent = this;
         }
     }
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
     {
-        PaintShape(canvas);
+        var style = GetStyle();
+        PaintShape(canvas, style);
 
         if (_iconWidget != null)
         {
@@ -242,23 +207,23 @@ public sealed class Button : Widget, IMouseRegion, IFocusable
             canvas.Translate(-_textWidget.X, -_textWidget.Y);
         }
 
-        if (!_enabled.Value)
-            PaintMask(canvas, Colors.Gray.WithAlpha(128));
+        if (!Enabled.Value)
+            PaintMask(canvas, Colors.Gray.WithAlpha(128), style);
         else if (_drawMask)
-            PaintMask(canvas, Colors.Gray.WithAlpha(128));
+            PaintMask(canvas, Colors.Gray.WithAlpha(128), style);
     }
 
-    private void PaintShape(ICanvas canvas)
+    private void PaintShape(ICanvas canvas, ButtonStyle style)
     {
-        if (Fill == ButtonFill.Transparent) return;
+        if (style.Fill.Value == ButtonFill.Transparent) return;
 
         var paint = Paint.Shared();
-        paint.Style = Fill == ButtonFill.Solid ? PaintStyle.Fill : PaintStyle.Stroke;
-        paint.StrokeWidth = Fill == ButtonFill.Outline ? (_borderWidth?.Value ?? 2) : 0;
-        paint.IsAntialias = Shape != ButtonShape.Square;
-        paint.Color = _fillColor?.Value ?? new Color(0xFF3880FF);
+        paint.Style = style.Fill.Value == ButtonFill.Solid ? PaintStyle.Fill : PaintStyle.Stroke;
+        //paint.StrokeWidth = style.Fill == ButtonFill.Outline ? (_borderWidth?.Value ?? 2) : 0;
+        paint.IsAntialias = style.Shape != ButtonShape.Square;
+        paint.Color = style.FillColor.Value;
 
-        switch (Shape)
+        switch (style.Shape)
         {
             case ButtonShape.Square:
                 canvas.DrawRect(Rect.FromLTWH(0, 0, W, H), paint);
@@ -281,16 +246,16 @@ public sealed class Button : Widget, IMouseRegion, IFocusable
         }
     }
 
-    private void PaintMask(ICanvas canvas, Color color)
+    private void PaintMask(ICanvas canvas, Color color, ButtonStyle style)
     {
         var paint = Paint.Shared(color);
-        paint.IsAntialias = Shape != ButtonShape.Square;
+        paint.IsAntialias = style.Shape != ButtonShape.Square;
 
         var x = 0f;
         var y = 0f;
         var w = W;
         var h = H;
-        if (_iconWidget != null && _textWidget == null && Fill == ButtonFill.Transparent)
+        if (_iconWidget != null && _textWidget == null && style.Fill.Value == ButtonFill.Transparent)
         {
             x = _iconWidget.X;
             y = _iconWidget.Y;
@@ -298,7 +263,7 @@ public sealed class Button : Widget, IMouseRegion, IFocusable
             h = _iconWidget.H;
         }
 
-        switch (Shape)
+        switch (style.Shape)
         {
             case ButtonShape.Standard:
             {
@@ -328,7 +293,7 @@ public sealed class Button : Widget, IMouseRegion, IFocusable
 
     public override string ToString()
     {
-        if (DebugLabel != null || Text == null)
+        if (DebugLabel != null || string.IsNullOrEmpty(Text.Value))
             return base.ToString();
         return $"{nameof(Button)}[\"{Text.Value}\"]";
     }
@@ -342,4 +307,28 @@ public sealed class Button : Widget, IMouseRegion, IFocusable
     }
 
     #endregion
+}
+
+[StyleObject<Button>]
+public sealed partial class ButtonStyle : BaseTextStyle<Button, ButtonStyle>, IStyle<ButtonStyle>
+{
+    public static ButtonStyle? Default { get; set; }
+
+    //TODO: change to Shape property for lerp
+    
+    [BindableProperty(defaultValue: "ButtonFill.Solid", listener:"OnFillChanged")]
+    public partial BindableProperty<ButtonFill> Fill { get; set; }
+    
+    public ButtonShape Shape { get; set; } = ButtonShape.Standard;
+
+    [BindableProperty(defaultValue: "new Color(0xFF3880FF)")]
+    public partial BindableProperty<Color> FillColor { get; set; }
+
+    private static void OnFillChanged(Button widget) => widget.OnFillChanged();
+
+    protected override void OnFontSizeChanged(Button widget) => widget.OnFontSizeChanged();
+
+    protected override void OnFontWeightChanged(Button widget) => widget.OnFontWeightChanged();
+
+    protected override void OnTextColorChanged(Button widget) => widget.OnTextColorChanged();
 }

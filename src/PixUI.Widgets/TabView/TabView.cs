@@ -28,8 +28,7 @@ public sealed class TabView<T> : Widget
                             tabBuilder(data, tab.IsSelected),
                             new Button(null, MaterialIcons.Close)
                             {
-                                Fill = ButtonFill.Transparent,
-                                Shape = ButtonShape.Pills,
+                                Style = { Fill = ButtonFill.Transparent, Shape = ButtonShape.Pills },
                                 OnTap = _ => controller.Remove(data)
                             }
                         }
