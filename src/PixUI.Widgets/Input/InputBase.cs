@@ -33,7 +33,7 @@ public abstract partial class InputBase<TEditor> : InputBase, ISizable where TEd
         }
     }
 
-    public abstract State<bool>? Readonly { get; set; }
+    public abstract BindableProperty<bool> Readonly { get; set; }
 
     public bool IsReadonly => Readonly is { Value: true };
 

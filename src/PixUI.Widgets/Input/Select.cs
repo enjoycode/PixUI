@@ -71,7 +71,7 @@ public abstract class SelectBase<T> : InputBase<TextBase>
         }
     }
 
-    public override State<bool>? Readonly
+    public override BindableProperty<bool> Readonly
     {
         get
         {
@@ -177,18 +177,13 @@ public sealed class EnumSelect<T> : SelectBase<T> where T : struct, Enum
     }
 }
 
-internal sealed class SelectText : TextBase, IMouseRegion, IFocusable
+[BindableWidget]
+internal sealed partial class SelectText : TextBase, IMouseRegion, IFocusable
 {
     public MouseRegion MouseRegion { get; } = new();
     public FocusNode FocusNode { get; } = new();
 
-    private State<bool>? _readonly;
-
-    public State<bool>? Readonly
-    {
-        get => _readonly;
-        set => Bind(ref _readonly, value, Repaint);
-    }
+    [BindableProperty] public partial BindableProperty<bool> Readonly { get; set; }
 
     protected override bool ForceHeight => true;
 

@@ -1,6 +1,6 @@
 namespace PixUI;
 
-public sealed class FocusedDecoration : IDisposable
+public sealed class FocusedDecoration : IDisposable //TODO:改为范型<T> where T Widget, IFocusable
 {
     public FocusedDecoration(Widget widget, Func<ShapeBorder> focusedBorderBuilder,
         Func<ShapeBorder?>? unfocusedBorderBuilder = null)

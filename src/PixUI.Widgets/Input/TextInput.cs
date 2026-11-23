@@ -25,11 +25,11 @@ public sealed class TextInput : InputBase<EditableText>
         }
     }
 
-    // public TextWidgetStyle Style
-    // {
-    //     get => Editor.Style;
-    //     set => Editor.Style = value;
-    // }
+    public TextWidgetStyle TextStyle
+    {
+        get => Editor.Style;
+        set => Editor.Style = value;
+    }
 
     public Widget? Prefix
     {
@@ -41,7 +41,7 @@ public sealed class TextInput : InputBase<EditableText>
         set => SuffixWidget = value;
     }
 
-    public override State<bool>? Readonly
+    public override BindableProperty<bool> Readonly
     {
         get => Editor.Readonly;
         set => Editor.Readonly = value;

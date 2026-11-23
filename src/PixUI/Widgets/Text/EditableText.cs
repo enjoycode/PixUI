@@ -1,6 +1,7 @@
 namespace PixUI;
 
-public sealed class EditableText : TextBase, IMouseRegion, IFocusable
+[BindableWidget]
+public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable
 {
     public EditableText()
     {
@@ -26,15 +27,11 @@ public sealed class EditableText : TextBase, IMouseRegion, IFocusable
 
     private IParagraph? _hintParagraph;
     private string? _hintText;
-    private State<bool>? _readonly;
 
-    public State<bool>? Readonly
-    {
-        get => _readonly;
-        set => Bind(ref _readonly, value, OnReadonlyChanged);
-    }
+    [BindableProperty(listener: "OnReadonlyChanged")]
+    public partial BindableProperty<bool> Readonly { get; set; }
 
-    internal bool IsReadonly => _readonly != null && _readonly.Value;
+    internal bool IsReadonly => Readonly.Value;
 
     public MouseRegion MouseRegion { get; }
     public FocusNode FocusNode { get; }
@@ -70,6 +67,14 @@ public sealed class EditableText : TextBase, IMouseRegion, IFocusable
     public Action<string>? CommitChanges { get; set; }
 
     #region ====Event Handlers====
+
+    private void OnReadonlyChanged(State? state)
+    {
+        if (IsReadonly)
+            Root?.Window.StopTextInput();
+        else
+            Root?.Window.StartTextInput();
+    }
 
     private void _OnFocusChanged(FocusChangedEvent e)
     {
@@ -298,14 +303,6 @@ public sealed class EditableText : TextBase, IMouseRegion, IFocusable
 
         var text = IsObscure ? new string('●', Text.Value.Length) : Text.Value;
         BuildParagraph(text, float.PositiveInfinity);
-    }
-
-    private void OnReadonlyChanged(State state)
-    {
-        if (IsReadonly)
-            Root?.Window.StopTextInput();
-        else
-            Root?.Window.StartTextInput();
     }
 
     protected override void OnLayout(Size maxSize)

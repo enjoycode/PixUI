@@ -29,7 +29,7 @@ public sealed class ColorPicker : InputBase<EditableText>
 
     protected override EdgeInsets Padding => EdgeInsets.Only(4, 4, 0, 4);
 
-    public override State<bool>? Readonly
+    public override BindableProperty<bool> Readonly
     {
         get => Editor.Readonly;
         set => Editor.Readonly = value;

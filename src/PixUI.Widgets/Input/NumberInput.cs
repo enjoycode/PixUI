@@ -28,7 +28,7 @@ public sealed class NumberInput<T> : InputBase<EditableText> where T : struct, I
         init => Bind(ref _nullable!, value, OnNullableChanged, true);
     }
 
-    public override State<bool>? Readonly
+    public override BindableProperty<bool> Readonly
     {
         get => Editor.Readonly;
         set => Editor.Readonly = value;

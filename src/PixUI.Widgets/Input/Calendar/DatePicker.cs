@@ -51,7 +51,11 @@ public sealed class DatePicker : InputBase<EditableText>
 
     protected override EdgeInsets Padding => EdgeInsets.Only(4, 4, 0, 4);
 
-    public override State<bool>? Readonly { get; set; }
+    public override BindableProperty<bool> Readonly
+    {
+        get;
+        set => SetBindableProperty(ref field, value, Repaint);
+    }
 
     protected override void OnUnmounted() => HidePopup();
 
@@ -104,5 +108,10 @@ public sealed class DatePicker : InputBase<EditableText>
         if (DateTime.TryParseExact(Editor.Text.Value, FORMAT,
                 CultureInfo.InvariantCulture, DateTimeStyles.None, out var dateTime))
             _value.Value = dateTime;
+    }
+
+    protected override void DisposeStates()
+    {
+        Readonly.State?.RemoveByTarget(this);
     }
 }
