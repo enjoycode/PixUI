@@ -311,8 +311,6 @@ internal sealed class TreeNodeRow<T> : Widget, IDraggable, IDroppable
         canvas.Translate(child.X, child.Y);
         child.OnPaint(canvas);
         canvas.Translate(-child.X, -child.Y);
-
-        PaintDebugger.PaintWidgetBorder(child, canvas);
     }
 
     public override string ToString()

@@ -7,7 +7,7 @@ internal sealed class NotificationEntry : SingleChildWidget
 {
     private readonly AnimationController _controller = new(100);
 
-    public NotificationEntry(Icon icon, Text text, State<Color> bgColor)
+    public NotificationEntry(Icon icon, Text text, Color bgColor)
     {
         _controller.ValueChanged += OnAnimationValueChanged;
         _controller.StatusChanged += OnAnimationStateChanged;
@@ -15,7 +15,7 @@ internal sealed class NotificationEntry : SingleChildWidget
         Child = new Card
         {
             Width = 280,
-            Color = bgColor,
+            Style = { Color = bgColor },
             Child = new Row(VerticalAlignment.Middle, 5)
             {
                 Children =
@@ -126,14 +126,7 @@ public sealed class Notification : Popup
 
     #region ====Static Show Methods====
 
-    //TODO: use Theme's color
-    private static readonly State<Color> TextColor = Colors.White;
-    private static readonly State<Color> InfoBgColor = new Color(0xFF0288D1);
-    private static readonly State<Color> WarnBgColor = new Color(0xFFED6C02);
-    private static readonly State<Color> ErrorBgColor = new Color(0xFFD32F2F);
-    private static readonly State<Color> SuccessBgColor = new Color(0xFF2E7D32);
-
-    private static void Show(IconData icon, string text, State<Color> textColor, State<Color> bgColor)
+    private static void Show(IconData icon, string text, Color textColor, Color bgColor)
     {
         var iconWidget = new Icon(icon) { Style = { Size = 18, Color = textColor } };
         var textWidget = new Text(text) { Style = { TextColor = textColor }, MaxLines = 5 };
@@ -162,16 +155,16 @@ public sealed class Notification : Popup
     }
 
     public static void Info(string message) =>
-        Show(MaterialIcons.Info, message, TextColor, InfoBgColor);
+        Show(MaterialIcons.Info, message, Theme.BackgroundColor, Theme.InfoColor);
 
     public static void Success(string message) =>
-        Show(MaterialIcons.CheckCircle, message, TextColor, SuccessBgColor);
+        Show(MaterialIcons.CheckCircle, message, Theme.BackgroundColor, Theme.SuccessColor);
 
     public static void Warn(string message) =>
-        Show(MaterialIcons.Warning, message, TextColor, WarnBgColor);
+        Show(MaterialIcons.Warning, message, Theme.BackgroundColor, Theme.WarnColor);
 
     public static void Error(string message) =>
-        Show(MaterialIcons.Error, message, TextColor, ErrorBgColor);
+        Show(MaterialIcons.Error, message, Theme.BackgroundColor, Theme.ErrorColor);
 
     #endregion
 }

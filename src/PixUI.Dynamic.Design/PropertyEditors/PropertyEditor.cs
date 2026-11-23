@@ -63,13 +63,15 @@ public sealed class PropertyEditor : Widget
     private readonly Button? _deleteButton;
     private readonly Button? _bindButton;
     private readonly State<Color>? _bindingColorState; //用于表示状态属性是否绑定
-    private static readonly State<float> ButtonSize = 20f;
+
+    private static readonly ButtonStyle ButtonStyle = new() {Fill = ButtonFill.Transparent};
+    private static readonly float ButtonSize = 20f;
 
     private Button BuildBindButton()
     {
         var button = new Button(icon: MaterialIcons.Link)
         {
-            Style = { Fill = ButtonFill.Transparent },
+            Style = ButtonStyle,
             Width = ButtonSize,
             Height = ButtonSize
         };
@@ -81,7 +83,7 @@ public sealed class PropertyEditor : Widget
     {
         var button = new Button(icon: MaterialIcons.Clear)
         {
-            Style = { Fill = ButtonFill.Transparent },
+            Style =  ButtonStyle,
             Width = ButtonSize,
             Height = ButtonSize,
         };
@@ -292,21 +294,21 @@ public sealed class PropertyEditor : Widget
 
     protected override void OnLayout(Size maxSize)
     {
-        _targetEditor.PerformLayout(new(maxSize.Width - ButtonSize.Value * 2, maxSize.Height));
+        _targetEditor.PerformLayout(new(maxSize.Width - ButtonSize * 2, maxSize.Height));
         _targetEditor.SetLayoutLocation(0, 0);
         SetLayoutSize(maxSize.Width, _targetEditor.H);
 
         // 按钮固定位置
         if (_deleteButton != null)
         {
-            _deleteButton.PerformLayout(new(ButtonSize.Value, ButtonSize.Value));
-            _deleteButton.SetLayoutLocation(maxSize.Width - ButtonSize.Value, (H - _deleteButton.H) / 2f);
+            _deleteButton.PerformLayout(new(ButtonSize, ButtonSize));
+            _deleteButton.SetLayoutLocation(maxSize.Width - ButtonSize, (H - _deleteButton.H) / 2f);
         }
 
         if (_bindButton != null)
         {
-            _bindButton.PerformLayout(new(ButtonSize.Value, ButtonSize.Value));
-            _bindButton.SetLayoutLocation(maxSize.Width - ButtonSize.Value * 2, (H - _bindButton.H) / 2f);
+            _bindButton.PerformLayout(new(ButtonSize, ButtonSize));
+            _bindButton.SetLayoutLocation(maxSize.Width - ButtonSize * 2, (H - _bindButton.H) / 2f);
         }
     }
 

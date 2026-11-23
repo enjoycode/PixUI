@@ -370,8 +370,6 @@ public sealed class TreeNode<T> : Widget, IDataTransferItem
         canvas.Translate(child.X, child.Y);
         child.OnPaint(canvas, area?.ToChild(child));
         canvas.Translate(-child.X, -child.Y);
-
-        PaintDebugger.PaintWidgetBorder(child, canvas);
     }
 
     public override string ToString()

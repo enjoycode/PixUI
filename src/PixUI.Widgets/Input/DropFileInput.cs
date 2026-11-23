@@ -2,7 +2,8 @@ using System;
 
 namespace PixUI;
 
-public sealed class DropFileInput : SingleChildWidget, IDroppable
+[BindableWidget]
+public sealed partial class DropFileInput : SingleChildWidget, IDroppable, ISizable
 {
     public DropFileInput()
     {
@@ -27,12 +28,18 @@ public sealed class DropFileInput : SingleChildWidget, IDroppable
     public MouseRegion MouseRegion { get; }
     private readonly Action<IDataTransferItem>? _onDrop;
 
+    [BindableProperty(validator: "{0} >= 0", listener: "Repaint")]
+    public partial BindableProperty<float?> Width { get; set; }
+
+    [BindableProperty(validator: "{0} >= 0", listener: "Repaint")]
+    public partial BindableProperty<float?> Height { get; set; }
+
     public Action<IDataTransferItem> OnDrop
     {
         init => _onDrop = value;
     }
 
-    private static readonly float[] Intervals = { 5f, 5f };
+    private static readonly float[] Intervals = [5f, 5f];
 
     bool IDroppable.AllowDrop(DragEvent dragEvent)
     {
@@ -46,17 +53,20 @@ public sealed class DropFileInput : SingleChildWidget, IDroppable
 
     void IDroppable.OnDrop(DragEvent dragEvent, Point local) => _onDrop?.Invoke(dragEvent.TransferItem);
 
+    public override float? GetWidth() => Width.Value;
+    public override float? GetHeight() => Height.Value;
+
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
     {
         //Draw background
         var rect = RRect.FromRectAndRadius(Rect.FromLTWH(0, 0, W, H), 5, 5);
-        var paint = PixUI.Paint.Shared(new Color(0xFFF2F2F2));
+        var paint = Paint.Shared(new Color(0xFFF2F2F2));
         canvas.DrawRRect(rect, paint);
 
         base.OnPaint(canvas, area);
 
         //Draw dash border
-        paint = PixUI.Paint.Shared(Colors.Gray, PaintStyle.Stroke, 2f);
+        paint = Paint.Shared(Colors.Gray, PaintStyle.Stroke, 2f);
         using var dash = PathEffect.CreateDash(Intervals, 10);
         paint.PathEffect = dash;
         canvas.DrawRRect(rect, paint);

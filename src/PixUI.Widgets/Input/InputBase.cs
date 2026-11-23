@@ -2,7 +2,8 @@ using System;
 
 namespace PixUI;
 
-public abstract class InputBase<T> : Widget where T : Widget //, IFocusable
+[BindableWidget]
+public abstract partial class InputBase<T> : Widget, ISizable where T : Widget //, IFocusable
 {
     protected InputBase()
     {
@@ -55,6 +56,16 @@ public abstract class InputBase<T> : Widget where T : Widget //, IFocusable
         get => _fillColor;
         set => Bind(ref _fillColor, value, Repaint);
     }
+    
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial BindableProperty<float?> Width { get; set; }
+
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial BindableProperty<float?> Height { get; set; }
+    
+    public sealed override float? GetWidth() => Width.Value;
+    
+    public sealed override float? GetHeight() => Height.Value;
 
     protected Widget? PrefixWidget
     {

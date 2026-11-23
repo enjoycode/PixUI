@@ -2,7 +2,8 @@ using System;
 
 namespace PixUI;
 
-public sealed class Row : MultiChildWidget<Widget>
+[BindableWidget]
+public sealed partial class Row : MultiChildWidget<Widget>, ISizable
 {
     public Row() { }
 
@@ -36,6 +37,16 @@ public sealed class Row : MultiChildWidget<Widget>
             if (IsMounted) Relayout();
         }
     }
+    
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial BindableProperty<float?> Width { get; set; }
+
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial BindableProperty<float?> Height { get; set; }
+    
+    public override float? GetWidth() => Width.Value;
+    
+    public override float? GetHeight() => Height.Value;
 
     protected override void OnLayout(Size maxSize)
     {

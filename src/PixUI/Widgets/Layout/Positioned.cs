@@ -1,12 +1,12 @@
 namespace PixUI;
 
-public sealed class Positioned : Widget
+/// <summary>
+/// 仅用于作为Stack组件的子组件在Stack内定位
+/// </summary>
+[BindableWidget]
+public sealed partial class Positioned : Widget, ISizable
 {
     private Widget? _child;
-    private State<float>? _left;
-    private State<float>? _top;
-    private State<float>? _right;
-    private State<float>? _bottom;
 
     public Widget? Child
     {
@@ -23,50 +23,38 @@ public sealed class Positioned : Widget
         }
     }
 
-    public State<float>? Left
-    {
-        get => _left;
-        set
-        {
-            Bind(ref _left, value, Relayout);
-            Parent?.Repaint(); //TODO: remove when impl OnChildBoundsChanged
-        }
-    }
+    [BindableProperty(validator: "{0} >= 0", listener: "OnLayoutChanged")]
+    public partial BindableProperty<float?> Width { get; set; }
 
-    public State<float>? Right
-    {
-        get => _right;
-        set
-        {
-            Bind(ref _right, value, Relayout);
-            Parent?.Repaint(); //TODO:
-        }
-    }
+    [BindableProperty(validator: "{0} >= 0", listener: "OnLayoutChanged")]
+    public partial BindableProperty<float?> Height { get; set; }
 
-    public State<float>? Top
-    {
-        get => _top;
-        set
-        {
-            Bind(ref _top, value, Relayout);
-            Parent?.Repaint(); //TODO:
-        }
-    }
+    [BindableProperty(listener: "OnLayoutChanged")]
+    public partial BindableProperty<float?> Left { get; set; }
 
-    public State<float>? Bottom
+    [BindableProperty(listener: "OnLayoutChanged")]
+    public partial BindableProperty<float?> Right { get; set; }
+
+    [BindableProperty(listener: "OnLayoutChanged")]
+    public partial BindableProperty<float?> Top { get; set; }
+
+    [BindableProperty(listener: "OnLayoutChanged")]
+    public partial BindableProperty<float?> Bottom { get; set; }
+
+    private void OnLayoutChanged(State? state)
     {
-        get => _bottom;
-        set
-        {
-            Bind(ref _bottom, value, Relayout);
-            Parent?.Repaint(); //TODO:
-        }
+        Relayout();
+        Parent?.Repaint(); //TODO: remove when impl OnChildBoundsChanged
     }
 
     public override void VisitChildren<TVisitor>(ref TVisitor visitor)
     {
         if (_child != null) visitor.Visit(_child);
     }
+
+    public override float? GetWidth() => Width.Value;
+
+    public override float? GetHeight() => Height.Value;
 
     protected override void OnLayout(Size maxSize)
     {
@@ -79,42 +67,42 @@ public sealed class Positioned : Widget
 
         var x = 0f;
         var y = 0f;
-        var w = Width?.Value;
-        var h = Height?.Value;
+        var w = Width.Value;
+        var h = Height.Value;
         var calcXAfterLayoutChild = false;
         var calcYAfterLayoutChild = false;
 
-        if (_left != null && _right != null)
+        if (Left.Value != null && Right.Value != null)
         {
-            x = _left.Value;
-            w = maxSize.Width - x - _right.Value;
+            x = Left.Value.Value;
+            w = maxSize.Width - x - Right.Value.Value;
         }
         else
         {
-            if (_left != null)
-                x = _left.Value;
-            else if (_right != null)
+            if (Left.Value != null)
+                x = Left.Value.Value;
+            else if (Right.Value != null)
             {
                 if (w.HasValue)
-                    x = maxSize.Width - w.Value - _right.Value;
+                    x = maxSize.Width - w.Value - Right.Value.Value;
                 else
                     calcXAfterLayoutChild = true;
             }
         }
 
-        if (_top != null && _bottom != null)
+        if (Top.Value != null && Bottom.Value != null)
         {
-            y = _top.Value;
-            h = maxSize.Height - y - _bottom.Value;
+            y = Top.Value.Value;
+            h = maxSize.Height - y - Bottom.Value.Value;
         }
         else
         {
-            if (_top != null)
-                y = _top.Value;
-            else if (_bottom != null)
+            if (Top.Value != null)
+                y = Top.Value.Value;
+            else if (Bottom.Value != null)
             {
                 if (h.HasValue)
-                    y = maxSize.Height - h.Value - _bottom.Value;
+                    y = maxSize.Height - h.Value - Bottom.Value.Value;
                 else
                     calcYAfterLayoutChild = true;
             }
@@ -127,17 +115,17 @@ public sealed class Positioned : Widget
         }
 
         //注意优先顺序 (_child.Width, _child.Height) > (w,h) > (availableWidth, availableHeight)
-        _child.PerformLayout(new(_child.Width?.Value ?? (w ?? maxSize.Width),
-            _child.Height?.Value ?? (h ?? maxSize.Height)));
+        _child.PerformLayout(new(_child.GetWidth() ?? (w ?? maxSize.Width),
+            _child.GetHeight() ?? (h ?? maxSize.Height)));
         _child.SetLayoutLocation(0, 0);
 
         w ??= _child.W;
         h ??= _child.H;
 
         if (calcXAfterLayoutChild)
-            x = maxSize.Width - w.Value - _right!.Value;
+            x = maxSize.Width - w.Value - Right.Value!.Value;
         if (calcYAfterLayoutChild)
-            y = maxSize.Height - h.Value - _bottom!.Value;
+            y = maxSize.Height - h.Value - Bottom.Value!.Value;
 
         SetLayoutLocation(x, y);
         SetLayoutSize(w.Value, h.Value);

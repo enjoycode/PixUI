@@ -3,7 +3,8 @@ namespace PixUI;
 /// <summary>
 /// 可点击选择的列表项组件
 /// </summary>
-public sealed class SelectableItem : SingleChildWidget, IMouseRegion
+[BindableWidget]
+public sealed partial class SelectableItem : SingleChildWidget, IMouseRegion, ISizable
 {
     public SelectableItem(int index, State<int> selectState)
     {
@@ -23,6 +24,12 @@ public sealed class SelectableItem : SingleChildWidget, IMouseRegion
     private bool _isSelected;
 
     public MouseRegion MouseRegion { get; }
+    
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial BindableProperty<float?> Width { get; set; }
+
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial BindableProperty<float?> Height { get; set; }
 
     private void OnHoverChanged(bool isHover)
     {
@@ -47,8 +54,8 @@ public sealed class SelectableItem : SingleChildWidget, IMouseRegion
 
     protected override void OnLayout(Size maxSize)
     {
-        var fixedWidth = Width?.Value ?? AvailableSize.Width;
-        var fixedHeight = Height?.Value ?? 20;
+        var fixedWidth = Width.Value ?? AvailableSize.Width;
+        var fixedHeight = Height.Value ?? 20;
         const float paddingX = 3f; //暂直接指定，考虑属性
         if (Child != null)
         {

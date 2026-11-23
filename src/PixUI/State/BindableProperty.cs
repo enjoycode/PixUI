@@ -22,7 +22,7 @@ public readonly struct BindableProperty<T>
 
     public T Value => _state == null ? _value : _state.Value;
 
-    internal State<T>? State => _state;
+    public State<T>? State => _state;
 
     public bool IsBinding => _state != null;
 

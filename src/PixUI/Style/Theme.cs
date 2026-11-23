@@ -18,6 +18,15 @@ public static class Theme
 
     public static Color AccentColor { get; private set; } = 0xFFF7821B;
 
+    public static Color BackgroundColor { get; private set; } = Colors.White;
+
+    public static Color ShadowColor { get; private set; } = Colors.Black;
+
+    public static Color InfoColor { get; private set; } = 0xFF0288D1;
+    public static Color WarnColor { get; set; } = 0xFFED6C02;
+    public static Color ErrorColor { get; set; } = 0xFFD32F2F;
+    public static Color SuccessColor { get; set; } = 0xFF2E7D32;
+
     /// <summary>
     /// 禁用的组件的背景色
     /// </summary>

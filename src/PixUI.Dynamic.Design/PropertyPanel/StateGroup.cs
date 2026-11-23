@@ -32,12 +32,13 @@ internal sealed class StateGroup : View
                 },
                 new Card
                 {
-                    Child = new DataGrid<DynamicState>(_designController.StatesController) { Height = 119 }
+                    Height = 119 + 6 * 2,
+                    Child = new DataGrid<DynamicState>(_designController.StatesController)
                         .AddTextColumn("Name", s => s.Name)
                         .AddTextColumn("Type", s => s.Type.ToString())
                         .AddButtonColumn("Value", (s, _) => new Button(icon: MaterialIcons.Edit)
                         {
-                            Style = { Fill = ButtonFill.Transparent, Shape = ButtonShape.Pills },
+                            Style = _editValueButtonStyle,
                             OnTap = _ => OnEditState(s),
                         }, 50)
                 }
@@ -46,6 +47,9 @@ internal sealed class StateGroup : View
     }
 
     private readonly DesignController _designController;
+
+    private readonly ButtonStyle _editValueButtonStyle =
+        new() { Fill = ButtonFill.Transparent, Shape = ButtonShape.Pills };
 
     private async void OnAddState(PointerEvent e)
     {

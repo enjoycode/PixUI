@@ -12,9 +12,7 @@ public abstract class UIWindow
 
         Overlay = new Overlay(this);
         RootWidget = new Root(this, child);
-
-        PaintDebugger.EnableChanged += () => RootWidget.Repaint();
-
+        
         Current = this; //TODO:暂单窗体
     }
 

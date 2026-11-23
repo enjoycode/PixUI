@@ -1,26 +1,32 @@
 namespace PixUI;
 
-public sealed class Container : SingleChildWidget
+[BindableWidget]
+public sealed partial class Container : SingleChildWidget, ISizable
 {
     public Container()
     {
         IsLayoutTight = false; //暂默认布局时充满可用空间
     }
 
-    private State<Color>? _fillColor;
+    public override bool IsOpaque => FillColor.Value is { IsOpaque: true };
 
-    public override bool IsOpaque => _fillColor != null && _fillColor.Value.IsOpaque;
+    [BindableProperty(listener: "Repaint")]
+    public partial BindableProperty<Color?> FillColor { get; set; }
+    
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial BindableProperty<float?> Width { get; set; }
 
-    public State<Color>? FillColor
-    {
-        get => _fillColor;
-        set => Bind(ref _fillColor, value, Repaint);
-    }
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial BindableProperty<float?> Height { get; set; }
+    
+    public override float? GetWidth() => Width.Value;
+    
+    public override float? GetHeight() => Height.Value;
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
     {
-        if (_fillColor != null)
-            canvas.DrawRect(Rect.FromLTWH(0, 0, W, H), Paint.Shared(_fillColor.Value));
+        if (FillColor.Value != null)
+            canvas.DrawRect(Rect.FromLTWH(0, 0, W, H), Paint.Shared(FillColor.Value.Value));
 
         PaintChildren(canvas, area);
     }

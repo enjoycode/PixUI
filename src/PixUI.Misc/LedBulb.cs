@@ -1,29 +1,30 @@
 namespace PixUI;
 
-public sealed class LedBulb : Widget
+[BindableWidget]
+public sealed partial class LedBulb : Widget, ISizable
 {
     public LedBulb()
     {
         Width = Height = 30;
     }
 
-    private State<Color> _color = new Color(153, 255, 54);
-    private State<bool> _on = true;
+    [BindableProperty(validator: "{0} >= 0")]
+    public partial BindableProperty<float?> Width { get; set; }
 
-    public State<Color> Color
-    {
-        get => _color;
-        set => Bind(ref _color!, value, Repaint);
-    }
+    [BindableProperty(validator: "{0} >= 0")]
+    public partial BindableProperty<float?> Height { get; set; }
 
-    private Color DarkColor => Colors.Dark(_color.Value);
-    private Color DarkDarkColor => Colors.DarkDark(_color.Value);
+    [BindableProperty(defaultValue: "new Color(153, 255, 54)")]
+    public partial BindableProperty<Color> Color { get; set; }
 
-    public State<bool> On
-    {
-        get => _on;
-        set => Bind(ref _on!, value, Repaint);
-    }
+    private Color DarkColor => Colors.Dark(Color.Value);
+    private Color DarkDarkColor => Colors.DarkDark(Color.Value);
+
+    [BindableProperty(defaultValue: "true")]
+    public partial BindableProperty<bool> On { get; set; }
+
+    public override float? GetWidth() => Width.Value;
+    public override float? GetHeight() => Height.Value;
 
     protected override void OnLayout(Size maxSize)
     {
@@ -33,8 +34,8 @@ public sealed class LedBulb : Widget
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
     {
         // Is the bulb on or off
-        var lightColor = _on.Value ? Color.Value : DarkColor.WithAlpha(150);
-        var darkColor = _on.Value ? DarkColor : DarkDarkColor;
+        var lightColor = On.Value ? Color.Value : DarkColor.WithAlpha(150);
+        var darkColor = On.Value ? DarkColor : DarkDarkColor;
 
         // Calculate the dimensions of the bulb
         var width = W /*- (this.Padding.Left + this.Padding.Right)*/;
@@ -46,14 +47,14 @@ public sealed class LedBulb : Widget
 
         // Draw the background ellipse
         var rectangle = Rect.FromLTWH(0 /*this.Padding.Left*/, 0 /*this.Padding.Top*/, diameter, diameter);
-        var paint = PixUI.Paint.Shared(darkColor);
+        var paint = Paint.Shared(darkColor);
         paint.IsAntialias = true;
         canvas.DrawOval(rectangle, paint);
 
         // Draw the glow gradient
         using var gradient1 = Shader.CreateRadialGradient(rectangle.Center, rectangle.Width / 2f,
-            new[] { lightColor, lightColor.WithAlpha(0) }, null, TileMode.Clamp);
-        paint = PixUI.Paint.Shared();
+            [lightColor, lightColor.WithAlpha(0)], null, TileMode.Clamp);
+        paint = Paint.Shared();
         paint.Shader = gradient1;
         paint.IsAntialias = true;
         canvas.DrawOval(rectangle, paint);
@@ -66,15 +67,15 @@ public sealed class LedBulb : Widget
         var surroundColor = new Color(255, 255, 255, 0);
         using var gradient2 = Shader.CreateRadialGradient(whiteRect.Center, whiteRect.Width / 2f,
             [reflectionColor, surroundColor], null, TileMode.Clamp);
-        paint = PixUI.Paint.Shared();
+        paint = Paint.Shared();
         paint.Shader = gradient2;
         paint.IsAntialias = true;
         canvas.DrawOval(whiteRect, paint);
 
         // Draw the border
-        if (_on.Value)
+        if (On.Value)
         {
-            paint = PixUI.Paint.Shared(Colors.Black.WithAlpha(85), PaintStyle.Stroke);
+            paint = Paint.Shared(Colors.Black.WithAlpha(85), PaintStyle.Stroke);
             paint.IsAntialias = true;
             canvas.DrawOval(rectangle, paint);
         }

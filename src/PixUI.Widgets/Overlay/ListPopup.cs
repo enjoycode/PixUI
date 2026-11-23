@@ -20,7 +20,7 @@ public class ListPopup<T> : Popup
         _listViewController = new ListViewController<T>();
         _child = new Card
         {
-            Width = popupWidth, Elevation = 8,
+            Width = popupWidth, Style = { Elevation = 8 },
             Child = new ListView<T>(BuildItem, null, _listViewController)
         };
         _child.Parent = this;
@@ -143,12 +143,11 @@ public class ListPopup<T> : Popup
         if (DataSource == null) return;
 
         //计算弹窗的高度
+        var cardStyle = _child.GetStyle();
         var maxHeight = Math.Min(_itemExtent * _maxShowItems, DataSource.Count * _itemExtent);
-        var cardMarginTotalHeight = _child.Margin == null
-            ? Card.DefaultMargin * 2
-            : _child.Margin.Value.Top + _child.Margin.Value.Bottom;
+        var cardMarginTotalHeight = cardStyle.Margin.Value.Top + cardStyle.Margin.Value.Bottom;
 
-        _child.PerformLayout(_child.Width!.Value, maxHeight + cardMarginTotalHeight);
+        _child.PerformLayout(_child.Width.Value!.Value, maxHeight + cardMarginTotalHeight);
         SetLayoutSize(_child.W, _child.H);
     }
 

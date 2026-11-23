@@ -1,14 +1,20 @@
 namespace PixUI;
 
 [BindableWidget, StylableWidget<TextWidgetStyle>]
-public abstract partial class TextBase : Widget
+public abstract partial class TextBase : Widget, ISizable
 {
     private int _maxLines = 1;
 
     protected IParagraph? CachedParagraph { get; private set; }
 
-    [BindableProperty(defaultValue: "string.Empty", listener: nameof(OnTextChanged))]
+    [BindableProperty(defaultValue: "string.Empty", listener: "OnTextChanged")]
     public partial BindableProperty<string> Text { get; set; }
+
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial BindableProperty<float?> Width { get; set; }
+
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial BindableProperty<float?> Height { get; set; }
 
     protected virtual bool ForceHeight { get; } = false;
 
@@ -62,11 +68,15 @@ public abstract partial class TextBase : Widget
         return TextPainter.BuildParagraph(text, width, style.FontSize.Value, color, fontStyle, _maxLines, ForceHeight);
     }
 
+    public sealed override float? GetWidth() => Width.Value;
+
+    public sealed override float? GetHeight() => Height.Value;
+
     protected override void OnLayout(Size maxSize)
     {
         if (string.IsNullOrEmpty(Text.Value) || Text.Value.Length == 0)
         {
-            SetLayoutSize(Width == null ? 0 : maxSize.Width, Height == null ? 0 : maxSize.Height);
+            SetLayoutSize(Width.Value == null ? 0 : maxSize.Width, Height.Value == null ? 0 : maxSize.Height);
             return;
         }
 
@@ -80,8 +90,8 @@ public abstract partial class TextBase : Widget
         var textWidth = CachedParagraph!.MaxIntrinsicWidth;
         var textHeight = CachedParagraph.Height;
         SetLayoutSize(
-            Width == null ? Math.Min(maxSize.Width, textWidth) : maxSize.Width,
-            Height == null ? Math.Min(maxSize.Height, textHeight) : maxSize.Height
+            Width.Value == null ? Math.Min(maxSize.Width, textWidth) : maxSize.Width,
+            Height.Value == null ? Math.Min(maxSize.Height, textHeight) : maxSize.Height
         );
     }
 
@@ -91,9 +101,9 @@ public abstract partial class TextBase : Widget
 
         if (CachedParagraph == null) //可能颜色改变后导致的缓存丢失，可以简单重建
         {
-            var width = Width == null
+            var width = Width.Value == null
                 ? AvailableSize.Width
-                : Math.Min(Math.Max(0, Width.Value), AvailableSize.Width);
+                : Math.Min(Math.Max(0f, Width.Value.Value), AvailableSize.Width);
             BuildParagraph(Text.Value, width);
         }
 

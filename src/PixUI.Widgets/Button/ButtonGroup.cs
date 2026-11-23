@@ -4,8 +4,6 @@ namespace PixUI;
 
 public sealed class ButtonGroup : MultiChildWidget<Button>
 {
-    private readonly State<float> _buttonHeight = Button.DefaultHeight;
-
     private readonly ButtonStyle _buttonStyle = new() { Shape = ButtonShape.Square };
 
     #region ====Widget Overrides====
@@ -13,18 +11,18 @@ public sealed class ButtonGroup : MultiChildWidget<Button>
     protected override void OnLayout(Size maxSize)
     {
         var xPos = 0f;
-        _buttonHeight.Value = Math.Min(maxSize.Height, Button.DefaultHeight); //暂强制同高
+        var buttonHeight = Math.Min(maxSize.Height, Button.DefaultHeight); //暂强制同高
         for (var i = 0; i < _children.Count; i++)
         {
-            _children[i].Height = _buttonHeight;
+            _children[i].Height = buttonHeight;
             _children[i].Style = _buttonStyle;
-            _children[i].PerformLayout(new(Math.Max(0, maxSize.Width - xPos), _buttonHeight.Value));
+            _children[i].PerformLayout(new(Math.Max(0, maxSize.Width - xPos), buttonHeight));
             _children[i].SetLayoutLocation(xPos, 0);
 
             xPos += _children[i].W;
         }
 
-        SetLayoutSize(xPos, _buttonHeight.Value);
+        SetLayoutSize(xPos, buttonHeight);
     }
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)

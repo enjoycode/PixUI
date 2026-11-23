@@ -48,7 +48,7 @@ public sealed class EventEditor : Widget
     private readonly DesignElement _element;
     private readonly DynamicEventMeta _eventMeta;
 
-    private static readonly State<float> _buttonSize = 20f;
+    private static readonly float _buttonSize = 20f;
     private readonly State<string> _actionName;
     private readonly Button _editButton;
     private readonly Button _deleteButton;
@@ -78,12 +78,12 @@ public sealed class EventEditor : Widget
 
     protected override void OnLayout(Size maxSize)
     {
-        _editButton.PerformLayout(new(maxSize.Width - _buttonSize.Value * 2, maxSize.Height));
+        _editButton.PerformLayout(new(maxSize.Width - _buttonSize * 2, maxSize.Height));
         _editButton.SetLayoutLocation(0, 0);
         SetLayoutSize(maxSize.Width, _editButton.H);
 
-        _deleteButton.PerformLayout(new(_buttonSize.Value, _buttonSize.Value));
-        _deleteButton.SetLayoutLocation(maxSize.Width - _buttonSize.Value, (H - _deleteButton.H) / 2f);
+        _deleteButton.PerformLayout(new(_buttonSize, _buttonSize));
+        _deleteButton.SetLayoutLocation(maxSize.Width - _buttonSize, (H - _deleteButton.H) / 2f);
     }
 
     #endregion

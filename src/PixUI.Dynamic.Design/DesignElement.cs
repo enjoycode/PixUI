@@ -7,7 +7,8 @@ namespace PixUI.Dynamic.Design;
 /// <summary>
 /// 设计时包装目标Widget
 /// </summary>
-public sealed class DesignElement : Widget, IDroppable, IDesignElement
+[BindableWidget]
+public sealed partial class DesignElement : Widget, IDroppable, IDesignElement, ISizable
 {
     /// <summary>
     /// Ctor for Root DesignElement or Deserialize
@@ -120,6 +121,16 @@ public sealed class DesignElement : Widget, IDroppable, IDesignElement
         }
     }
 
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial BindableProperty<float?> Width { get; set; }
+
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial BindableProperty<float?> Height { get; set; }
+
+    public override float? GetWidth() => Width.Value;
+
+    public override float? GetHeight() => Height.Value;
+
     #region ====Meta & Property Value====
 
     /// <summary>
@@ -157,8 +168,8 @@ public sealed class DesignElement : Widget, IDroppable, IDesignElement
 
     Widget IDesignElement.CreatePlaceHolder(string slotName, Size? size, DynamicWidgetMeta? meta, Widget? child)
     {
-        State<float>? width = size?.Width;
-        State<float>? height = size?.Height;
+        BindableProperty<float?> width = size?.Width;
+        BindableProperty<float?> height = size?.Height;
 
         var placeHolder = meta == null
             ? new DesignElement(Controller, slotName) { Width = width, Height = height }
@@ -353,7 +364,7 @@ public sealed class DesignElement : Widget, IDroppable, IDesignElement
         }
         else
         {
-            Width = Height = null; //需要清除占位大小
+            Width = Height = new BindableProperty<float?>(null); //需要清除占位大小
             ChangeMeta(meta, !meta.IsReversedWrapElement);
             meta.OnAddToCanvas?.Invoke(this);
             Controller.OnSelectionChanged(); //强制刷新属性面板

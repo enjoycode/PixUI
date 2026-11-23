@@ -80,11 +80,11 @@ partial class DynamicWidgetManager
         catalog: CatalogLayout,
         properties:
         [
-            new(nameof(Card.Margin), typeof(State<EdgeInsets>), true),
+            // new(nameof(Card.Margin), typeof(State<EdgeInsets>), true),
             new(nameof(Card.Padding), typeof(State<EdgeInsets>), true),
-            new(nameof(Card.Color), typeof(State<Color>), true),
-            new(nameof(Card.ShadowColor), typeof(State<Color>), true),
-            new(nameof(Card.Elevation), typeof(State<float>), true)
+            // new(nameof(Card.Color), typeof(State<Color>), true),
+            // new(nameof(Card.ShadowColor), typeof(State<Color>), true),
+            // new(nameof(Card.Elevation), typeof(State<float>), true)
         ],
         slots:
         [

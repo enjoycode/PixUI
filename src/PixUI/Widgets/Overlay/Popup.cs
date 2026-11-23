@@ -2,7 +2,8 @@ namespace PixUI;
 
 public delegate Widget PopupTransitionBuilder(Animation<double> animation, Widget child, Offset? origin);
 
-public abstract class Popup : Widget, IEventHook
+[BindableWidget]
+public abstract partial class Popup : Widget, IEventHook, ISizable
 {
     protected Popup(Overlay overlay)
     {
@@ -20,6 +21,16 @@ public abstract class Popup : Widget, IEventHook
     /// 弹出纠正X坐标适配窗体宽度
     /// </summary>
     public bool AutoFitInWindowWidth { get; set; }
+    
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial BindableProperty<float?> Width { get; set; }
+
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial BindableProperty<float?> Height { get; set; }
+    
+    public override float? GetWidth() => Width.Value;
+    
+    public override float? GetHeight() => Height.Value;
 
     /// <summary>
     /// 默认的沿Y缩放的打开动画

@@ -42,9 +42,9 @@ public sealed class DynamicWidgetMeta
         {
             var len = properties?.Length ?? 0;
             Properties = new DynamicPropertyMeta[len + 2];
-            Properties[0] = new DynamicPropertyMeta(nameof(Widget.Width), typeof(State<float>),
+            Properties[0] = new DynamicPropertyMeta(nameof(ISizable.Width), typeof(State<float>),
                 true, initValue: initWidth);
-            Properties[1] = new DynamicPropertyMeta(nameof(Widget.Height), typeof(State<float>),
+            Properties[1] = new DynamicPropertyMeta(nameof(ISizable.Height), typeof(State<float>),
                 true, initValue: initHeight);
             for (var i = 0; i < len; i++)
             {

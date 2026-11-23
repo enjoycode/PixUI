@@ -26,7 +26,7 @@ public abstract class Dialog : Popup
         _body = BuildBody();
         _child = new Card
         {
-            Elevation = 20,
+            Style = { Elevation = 20 },
             Child = new Column
             {
                 Children =
@@ -233,7 +233,7 @@ public abstract class Dialog : Popup
     protected override void OnLayout(Size maxSize)
     {
         TryBuildChild();
-        _child!.PerformLayout(Width?.Value ?? AvailableSize.Width, Height?.Value ?? AvailableSize.Height);
+        _child!.PerformLayout(Width.Value ?? AvailableSize.Width, Height.Value ?? AvailableSize.Height);
         //不用设置_child位置,显示时设置自身位置，另外不能设置自身大小为无限，因为弹出动画需要
         SetLayoutSize(_child.W, _child.H);
     }

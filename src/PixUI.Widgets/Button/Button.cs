@@ -3,7 +3,7 @@ using System;
 namespace PixUI;
 
 [StylableWidget<ButtonStyle>, BindableWidget]
-public sealed partial class Button : Widget, IMouseRegion, IFocusable
+public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
 {
     public Button()
     {
@@ -42,6 +42,12 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable
 
     [BindableProperty(defaultValue: "true", listener: "OnEnabledChanged")]
     public partial BindableProperty<bool> Enabled { get; set; }
+
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial BindableProperty<float?> Width { get; set; }
+
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial BindableProperty<float?> Height { get; set; }
 
     public MouseRegion MouseRegion { get; }
     public FocusNode FocusNode { get; }
@@ -148,6 +154,9 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable
         if (_iconWidget != null) visitor.Visit(_iconWidget);
     }
 
+    public override float? GetWidth() => Width.Value;
+    public override float? GetHeight() => Height.Value;
+
     /// <summary>
     /// 没有指定宽高充满可用空间, 仅指定高则使用Icon+Text的宽度
     /// </summary>
@@ -160,7 +169,7 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable
         _iconWidget?.PerformLayout(new(width, height));
         _textWidget?.PerformLayout(new(width - (_iconWidget?.W ?? 0), height));
         var contentWidth = (_iconWidget?.W ?? 0) + (_textWidget?.W ?? 0);
-        SetLayoutSize(Width == null ? Math.Max(DefaultHeight, contentWidth + 16 /*padding*/) : width, height);
+        SetLayoutSize(Width.Value == null ? Math.Max(DefaultHeight, contentWidth + 16 /*padding*/) : width, height);
 
         //TODO: 根据icon位置计算
         // var contentHeight = Math.Max(_iconWidget?.H ?? 0, _textWidget?.H ?? 0);

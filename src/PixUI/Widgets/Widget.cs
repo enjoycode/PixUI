@@ -9,9 +9,6 @@ public abstract partial class Widget : IDisposable
     private int _flag;
     private Widget? _parent;
 
-    private State<float>? _width;
-    private State<float>? _height;
-
     private Point _layoutLocation = Point.Empty;
     private Size _layoutSize = Size.Empty;
     private Size _availableSize = Size.Empty;
@@ -58,7 +55,7 @@ public abstract partial class Widget : IDisposable
             return null;
         }
     }
-    
+
     public Overlay? Overlay => Root?.Window.Overlay;
 
     /// <summary>
@@ -84,27 +81,9 @@ public abstract partial class Widget : IDisposable
     protected internal Size AvailableSize => _availableSize;
 
     /// <summary>
-    /// 期望的布局宽度
-    /// </summary>
-    public State<float>? Width
-    {
-        get => _width;
-        set => Bind(ref _width, value, Relayout);
-    }
-
-    /// <summary>
-    /// 期望的布局高度
-    /// </summary>
-    public State<float>? Height
-    {
-        get => _height;
-        set => Bind(ref _height, value, Relayout);
-    }
-
-    /// <summary>
     /// 是否布局计算出来的大小，即非同时指定宽高
     /// </summary>
-    protected bool AutoSize => _width == null || _height == null;
+    protected bool AutoSize => GetWidth() == null || GetHeight() == null;
 
     /// <summary>
     /// 布局计算后相对于上级的位置，允许覆写以支持动态计算
@@ -116,10 +95,10 @@ public abstract partial class Widget : IDisposable
     /// </summary>
     protected internal virtual Size LayoutSize => _layoutSize;
 
-    protected internal float X => LayoutLocation.X;
-    protected internal float Y => LayoutLocation.Y;
-    protected internal float W => LayoutSize.Width;
-    protected internal float H => LayoutSize.Height;
+    protected internal float X => _layoutLocation.X;
+    protected internal float Y => _layoutLocation.Y;
+    protected internal float W => _layoutSize.Width;
+    protected internal float H => _layoutSize.Height;
 
     public Rect LayoutBounds => Rect.FromLS(LayoutLocation, LayoutSize);
 
@@ -236,6 +215,18 @@ public abstract partial class Widget : IDisposable
     #region ====Layout Methods====
 
     /// <summary>
+    /// 获取期望的布局宽度
+    /// </summary>
+    /// <returns>null=没有指定</returns>
+    public virtual float? GetWidth() => null;
+
+    /// <summary>
+    /// 获取期望的布局高度
+    /// </summary>
+    /// <returns>null=没有指定</returns>
+    public virtual float? GetHeight() => null;
+
+    /// <summary>
     /// 用于布局计算完后设置相对于上级的位置
     /// </summary>
     protected internal void SetLayoutLocation(float x, float y) => _layoutLocation = new Point(x, y);
@@ -276,13 +267,15 @@ public abstract partial class Widget : IDisposable
 
         //缓存可用大小，并根据是否指定宽度高度取指定值与可用值的小值
         _availableSize = new Size(Math.Max(0, availableSize.Width), Math.Max(0, availableSize.Height));
-        var maxW = Width == null
+        var width = GetWidth();
+        var height = GetHeight();
+        var maxW = width == null
             ? _availableSize.Width
-            : Math.Min(Math.Max(0, Width.Value), _availableSize.Width);
+            : Math.Min(Math.Max(0, width.Value), _availableSize.Width);
 
-        var maxH = Height == null
+        var maxH = height == null
             ? _availableSize.Height
-            : Math.Min(Math.Max(0, Height.Value), _availableSize.Height);
+            : Math.Min(Math.Max(0, height.Value), _availableSize.Height);
 
         OnLayout(new Size(maxW, maxH));
     }
@@ -368,15 +361,12 @@ public abstract partial class Widget : IDisposable
     }
 
     // TODO: ****
-    // public Matrix4 GetTotalTransform()
-    // {
-    //     
-    // }
+    // public Matrix4 GetTotalTransform() { }
 
     #endregion
 
     #region ====Style Methods====
-    
+
     /// <summary>
     /// 获取本地样式属性，如无则创建实例
     /// </summary>
@@ -490,7 +480,7 @@ public abstract partial class Widget : IDisposable
     #endregion
 
     #region ====State & Invalidate====
-    
+
     protected static void SetBindableProperty<T>(ref BindableProperty<T> property, in BindableProperty<T> newValue,
         Action<State?> action)
     {
@@ -508,7 +498,7 @@ public abstract partial class Widget : IDisposable
             if (changed) action(property.State);
         }
     }
-    
+
     /// <summary>
     /// 绑定状态,在状态变更时执行相应的操作
     /// </summary>
@@ -564,4 +554,13 @@ public abstract partial class Widget : IDisposable
     public override string ToString() => string.IsNullOrEmpty(DebugLabel)
         ? $"{GetType().Name}"
         : $"{GetType().Name}[\"{DebugLabel}\"]";
+}
+
+public static class WidgetExtensions
+{
+    public static TWidget RefBy<TWidget>(this TWidget widget, ref TWidget by) where TWidget : Widget
+    {
+        by = widget;
+        return widget;
+    }
 }

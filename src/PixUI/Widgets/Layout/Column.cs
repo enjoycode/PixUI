@@ -2,7 +2,8 @@ using System.Diagnostics;
 
 namespace PixUI;
 
-public sealed class Column : MultiChildWidget<Widget>
+[BindableWidget]
+public sealed partial class Column : MultiChildWidget<Widget>, ISizable
 {
     public Column() { }
 
@@ -18,6 +19,12 @@ public sealed class Column : MultiChildWidget<Widget>
     private HorizontalAlignment _alignment = HorizontalAlignment.Center;
     private float _spacing;
     private float _totalFlex;
+    
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial BindableProperty<float?> Width { get; set; }
+
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial BindableProperty<float?> Height { get; set; }
 
     public HorizontalAlignment Alignment
     {
@@ -114,6 +121,10 @@ public sealed class Column : MultiChildWidget<Widget>
         SetLayoutSize(maxWidthOfChild, Math.Min(maxSize.Height, totalHeight));
     }
 
+    public override float? GetWidth() => Width.Value;
+    
+    public override float? GetHeight() => Height.Value;
+
     protected internal override void OnChildSizeChanged(Widget child, float dx, float dy, AffectsByRelayout affects)
     {
         Debug.Assert(AutoSize);
@@ -121,12 +132,12 @@ public sealed class Column : MultiChildWidget<Widget>
         var oldWidth = W;
         var oldHeight = H;
 
-        var width = Width == null
+        var width = Width.Value == null
             ? AvailableSize.Width
-            : Math.Min(Width.Value, AvailableSize.Width);
-        var height = Height == null
+            : Math.Min(Width.Value.Value, AvailableSize.Width);
+        var height = Height.Value == null
             ? AvailableSize.Height
-            : Math.Min(Height.Value, AvailableSize.Height);
+            : Math.Min(Height.Value.Value, AvailableSize.Height);
 
         //TODO:可优化变窄或变宽但不是原来最宽的
 

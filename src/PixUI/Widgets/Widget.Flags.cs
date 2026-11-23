@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace PixUI;
 
 partial class Widget
@@ -66,6 +68,7 @@ partial class Widget
         set => SetFlagValue(!value, InvisibleMask);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void SetFlagValue(bool value, int mask)
     {
         if (value)

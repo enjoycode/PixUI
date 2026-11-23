@@ -34,8 +34,8 @@ public sealed class MoveElementsCommand : DesignCommand
             var moveable = element.Target is Positioned ? element : (DesignElement)element.Parent!;
             var target = moveable.Child as DesignElement;
             var positioned = (Positioned)moveable.Target!;
-            var oldX = positioned.Left?.Value ?? positioned.X;
-            var oldY = positioned.Top?.Value ?? positioned.Y;
+            var oldX = positioned.Left.Value ?? positioned.X;
+            var oldY = positioned.Top.Value ?? positioned.Y;
 
             // Log.Debug($"old={oldX}, {oldY} delta={e.DeltaX}, {e.DeltaY}");
             moveable.SetPropertyValue(moveable.Data.SetPropertyValue("Left", oldX + _dx));

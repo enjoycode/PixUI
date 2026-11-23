@@ -9,7 +9,7 @@ public sealed class DatePickerPopup : Popup
         AutoFitInWindowWidth = true;
         _child = new Card
         {
-            Elevation = 8,
+            Style = { Elevation = 8 },
             Child = new Calendar(value) { OnSelectedChangedByUser = hideAction }
         };
         _child.Parent = this;

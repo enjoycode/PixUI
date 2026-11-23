@@ -101,7 +101,16 @@ public class SourceGenerator : IIncrementalGenerator
         sb.AppendLine();
 
         sb.AppendLine($"namespace {namespaceName};");
-        sb.AppendLine($"partial class {className}");
+        sb.Append($"partial class {className}");
+        if (classInfo.ClassDeclaration.TypeParameterList is not null)
+        {
+            sb.Append('<');
+            sb.Append(string.Join(", ", classInfo.ClassDeclaration.TypeParameterList.Parameters
+                .Select(p => p.Identifier.Text)));
+            sb.Append('>');
+        }
+
+        sb.AppendLine();
         sb.AppendLine("{");
 
         if (classInfo.GenType.HasFlag(SourceGenClassType.StylableWidget))
@@ -134,7 +143,7 @@ public class SourceGenerator : IIncrementalGenerator
                     sb.AppendFormat(propInfo.Validator!, "value.Value");
                     sb.AppendLine("))");
                     sb.AppendLine(
-                        $"\t\t\t\tthrow new PropertyValueInvalidException(nameof({className}), nameof({propertyName}), \"{propInfo.Validator}\");");
+                        $"\t\t\t\tthrow new PropertyValueInvalidException(\"{className}\", \"{propertyName}\", \"{propInfo.Validator}\");");
 
                     sb.AppendLine($"\t\t\tSetBindableProperty(ref {fieldName}, value, {propInfo.Listener});");
 
@@ -259,7 +268,7 @@ public class SourceGenerator : IIncrementalGenerator
                 sb.AppendFormat(propInfo.Validator!, "value.Value");
                 sb.AppendLine("))");
                 sb.AppendLine(
-                    $"\t\t\t\tthrow new PropertyValueInvalidException(nameof({className}), nameof({propertyName}), \"{propInfo.Validator}\");");
+                    $"\t\t\t\tthrow new PropertyValueInvalidException(\"{className}\", \"{propertyName}\", \"{propInfo.Validator}\");");
             }
 
             sb.AppendLine($"\t\t\t_IsSet{propertyName} = true;");

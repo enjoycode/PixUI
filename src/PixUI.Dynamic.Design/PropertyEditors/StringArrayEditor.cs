@@ -41,7 +41,8 @@ public sealed class StringArrayDialog : Dialog
     }
 
     private readonly List<string> _list;
-    private static readonly State<float> _buttonSize = 18f;
+    private static readonly float _buttonSize = 18f;
+    private static readonly ButtonStyle _buttonStyle = new () {Fill = ButtonFill.Transparent};
     private readonly ListViewController<string> _listController = new();
 
     protected override Widget BuildBody() => new Container
@@ -72,21 +73,21 @@ public sealed class StringArrayDialog : Dialog
                         new Expanded(new TextInput(text)),
                         new Button(icon: MaterialIcons.Clear)
                         {
-                            Style = { Fill = ButtonFill.Transparent },
+                            Style = _buttonStyle,
                             Width = _buttonSize,
                             Height = _buttonSize,
                             OnTap = _ => OnRemove(i),
                         },
                         new IfConditional(notFirst, () => new Button(icon: MaterialIcons.ArrowUpward)
                         {
-                            Style = { Fill = ButtonFill.Transparent },
+                            Style = _buttonStyle,
                             Width = _buttonSize,
                             Height = _buttonSize,
                             OnTap = _ => OnMoveUp(i),
                         }, () => new Container() { Width = _buttonSize, Height = _buttonSize }),
                         new IfConditional(notLast, () => new Button(icon: MaterialIcons.ArrowDownward)
                         {
-                            Style = { Fill = ButtonFill.Transparent },
+                            Style = _buttonStyle,
                             Width = _buttonSize,
                             Height = _buttonSize,
                             OnTap = _ => OnMoveDonw(i),

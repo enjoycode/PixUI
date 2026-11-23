@@ -56,7 +56,6 @@ public sealed class DemoRoute : View
                 MenuItem.Item("Forward", MaterialIcons.ArrowForward, null)
             ]),
             MenuItem.SubMenu("Debug", MaterialIcons.BugReport, [
-                MenuItem.Item("Outline", null, PaintDebugger.Switch),
                 MenuItem.SubMenu("Help", MaterialIcons.HelpOutline, [
                     MenuItem.Item("About"),
                     MenuItem.Item("Window")
