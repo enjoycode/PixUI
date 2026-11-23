@@ -1,6 +1,6 @@
 namespace PixUI;
 
-public sealed class FocusedDecoration
+public sealed class FocusedDecoration : IDisposable
 {
     public FocusedDecoration(Widget widget, Func<ShapeBorder> focusedBorderBuilder,
         Func<ShapeBorder?>? unfocusedBorderBuilder = null)
@@ -24,6 +24,12 @@ public sealed class FocusedDecoration
     {
         if (widget is IFocusable focusable)
             focusable.FocusNode.FocusChanged += _OnFocusChanged;
+    }
+
+    public void DetachFocusChangedEvent()
+    {
+        if (Widget is IFocusable focusable)
+            focusable.FocusNode.FocusChanged -= _OnFocusChanged;
     }
 
     private void _OnFocusChanged(FocusChangedEvent e)
@@ -51,6 +57,8 @@ public sealed class FocusedDecoration
         ((Overlay)_decorator.Parent!).Remove(_decorator);
         _decorator = null;
     }
+
+    public void Dispose() => DetachFocusChangedEvent();
 }
 
 internal sealed class FocusedDecorator : FlowDecorator<Widget>

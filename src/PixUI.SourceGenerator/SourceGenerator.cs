@@ -64,20 +64,24 @@ public class SourceGenerator : IIncrementalGenerator
 
             // 'Identifier' means the token of the node. Get class name from the syntax node.
             var className = item.ClassDeclaration.Identifier.Text;
+            var genericParaCount = item.ClassDeclaration.TypeParameterList == null
+                ? 0
+                : item.ClassDeclaration.TypeParameterList.Parameters.Count;
+            var fileName = genericParaCount == 0 ? $"{className}.g.cs" : $"{className}`{genericParaCount}.g.cs";
 
             if (item.GenType is SourceGenClassType.StyleObject or SourceGenClassType.BaseStyleObject)
             {
                 var sb = new StringBuilder();
                 GenerateStyleObject(sb, namespaceName, className, item, semanticModel);
                 // Add the source code to the compilation.
-                context.AddSource($"{className}.g.cs", SourceText.From(sb.ToString(), Encoding.UTF8));
+                context.AddSource(fileName, SourceText.From(sb.ToString(), Encoding.UTF8));
             }
             else if (item.GenType.HasFlag(SourceGenClassType.StylableWidget) ||
                      item.GenType.HasFlag(SourceGenClassType.BindableWidget))
             {
                 var sb = new StringBuilder();
                 GenerateWidgetObject(sb, item, namespaceName, className, semanticModel);
-                context.AddSource($"{className}.g.cs", SourceText.From(sb.ToString(), Encoding.UTF8));
+                context.AddSource(fileName, SourceText.From(sb.ToString(), Encoding.UTF8));
             }
         }
     }

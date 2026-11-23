@@ -19,8 +19,6 @@ public sealed class ColorPicker : InputBase<EditableText>
             Style = { Fill = ButtonFill.Transparent, TextColor = Colors.Black, },
             OnTap = _ => SwitchPopup(),
         };
-
-        Padding = EdgeInsets.Only(4, 4, 0, 4);
     }
 
     private readonly State<Color> _state;
@@ -28,6 +26,8 @@ public sealed class ColorPicker : InputBase<EditableText>
 
     private bool _showing;
     private ColorPickerPopup? _popup;
+
+    protected override EdgeInsets Padding => EdgeInsets.Only(4, 4, 0, 4);
 
     public override State<bool>? Readonly
     {

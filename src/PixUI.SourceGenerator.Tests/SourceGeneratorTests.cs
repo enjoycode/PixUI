@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -15,18 +16,6 @@ public class SourceGeneratorTests
         _testOutputHelper = testOutputHelper;
     }
 
-    private const string StyleObjectCode =
-        """
-        namespace PixUI;
-
-        [StyleObject<Button>]
-        public partial class ButtonStyle
-        {
-            [BindableProperty(defaultValue: "12f", validator: "{0} > 0 && {0} < 100", listener: "OnFontSizeChanged")]
-            public partial BindableProperty<float> FontSize { get; set; }
-        }";
-        """;
-
     private const string BaseStyleObjectCode =
         """
         namespace PixUI;
@@ -41,13 +30,30 @@ public class SourceGeneratorTests
             protected abstract void OnFontSizeChanged(TWidget widget);
         }
         """;
+    
+    private const string StyleObjectCode =
+        """
+        namespace PixUI;
+
+        [StyleObject<Button>]
+        public partial class ButtonStyle
+        {
+            [BindableProperty(defaultValue: "12f", validator: "{0} > 0 && {0} < 100", listener: "OnFontSizeChanged")]
+            public partial BindableProperty<float> FontSize { get; set; }
+        }";
+        """;
 
     private const string StylableWidgetCode =
         """
         namespace PixUI;
+        
+        [StylableWidget<ButtonStyle>]
+        public abstract partial class Button
+        {
+        }
 
-        [StylableWidget<ButtonStyle>, BindableWidget]
-        public partial class Button 
+        [BindableWidget]
+        public partial class Button<T> : Button
         {
             [BindableProperty(defaultValue: "12f", validator: "{0} > 0 && {0} < 100")]
             public partial BindableProperty<float> FontSize { get; set; }
@@ -79,12 +85,11 @@ public class SourceGeneratorTests
         var runResult = driver.RunGenerators(compilation).GetRunResult();
 
         // All generated files can be found in 'RunResults.GeneratedTrees'.
-        var generatedStyleObject = runResult.GeneratedTrees.Single(t => t.FilePath.EndsWith("ButtonStyle.g.cs"));
-        _testOutputHelper.WriteLine(generatedStyleObject.GetText().ToString());
-        var generatedBaseStyleObject = runResult.GeneratedTrees.Single(t => t.FilePath.EndsWith("BaseTextStyle.g.cs"));
-        _testOutputHelper.WriteLine(generatedBaseStyleObject.GetText().ToString());
-        var generatedStylableObject = runResult.GeneratedTrees.Single(t => t.FilePath.EndsWith("Button.g.cs"));
-        _testOutputHelper.WriteLine(generatedStylableObject.GetText().ToString());
+        foreach (var syntaxTree in runResult.GeneratedTrees)
+        {
+           _testOutputHelper.WriteLine(syntaxTree.FilePath);
+           _testOutputHelper.WriteLine(syntaxTree.GetText().ToString());
+        }
 
         // Complex generators should be tested using text comparison.
         // Assert.Equal(ExpectedGeneratedClassText, generatedFileSyntax.GetText().ToString(),

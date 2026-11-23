@@ -5,6 +5,8 @@ namespace PixUI;
 
 public static class DataGridExtensions
 {
+    private static readonly InputStyle _NoBorderInputStyle = new() { Border = null };
+
     public static DataGrid<T> AddRowNumColumn<T>(this DataGrid<T> grid, string label, ColumnWidth? width = null,
         bool frozen = true)
     {
@@ -65,7 +67,7 @@ public static class DataGridExtensions
     {
         var column = new DataGridHostColumn<T>(label, (item, _) => new TextInput(
                 new RxProxy<string>(() => textGetter(item), v => textSetter(item, v))
-            ) { Border = null }
+            ) { Style = _NoBorderInputStyle }
         );
         if (width != null)
             column.Width = width;
@@ -78,7 +80,7 @@ public static class DataGridExtensions
     {
         var column = new DataGridHostColumn<T>(label, (item, _) => new TextInput(
                 new RxProxy<string>(() => textGetter(item), v => textSetter(item, v))
-            ) { Border = null }
+            ) { Style = _NoBorderInputStyle }
         );
         if (width != null)
             column.Width = width;
@@ -93,7 +95,7 @@ public static class DataGridExtensions
     {
         var column = new DataGridHostColumn<T>(label, (item, _) => new NumberInput<TNumber>(
                 new RxProxy<TNumber>(() => valueGetter(item), v => valueSetter(item, v))
-            ) { Border = null }
+            ) { Style = _NoBorderInputStyle }
         );
         if (width != null)
             column.Width = width;
@@ -107,7 +109,7 @@ public static class DataGridExtensions
     {
         var column = new DataGridHostColumn<T>(label, (item, _) => new NumberInput<TNumber>(
                 new RxProxy<TNumber>(() => valueGetter(item), v => valueSetter(item, v))
-            ) { Border = null }
+            ) { Style = _NoBorderInputStyle }
         );
         if (width != null)
             column.Width = width;

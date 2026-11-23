@@ -88,7 +88,7 @@ public sealed class DemoPage : View
                             Width = 200,
                             Prefix = new Icon(MaterialIcons.Person),
                             Suffix = new Icon(MaterialIcons.Search),
-                            Border = new UnderlineInputBorder(Colors.Gray),
+                            Style = { Border = new UnderlineInputBorder(Colors.Gray) },
                         },
                         new TextInput("")
                         {

@@ -25,11 +25,11 @@ public sealed class TextInput : InputBase<EditableText>
         }
     }
 
-    public TextWidgetStyle Style
-    {
-        get => Editor.Style;
-        set => Editor.Style = value;
-    }
+    // public TextWidgetStyle Style
+    // {
+    //     get => Editor.Style;
+    //     set => Editor.Style = value;
+    // }
 
     public Widget? Prefix
     {

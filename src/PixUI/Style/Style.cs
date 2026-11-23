@@ -119,7 +119,7 @@ public abstract class Style<TWidget, TStyle> : Style, IDisposable
     /// <summary>
     /// 样式属性值变更时通知相关Widget进行相应的操作
     /// </summary>
-    private void OnStyleValueChanged(Action<TWidget> action)
+    protected void OnStyleValueChanged(Action<TWidget> action)
     {
         if (_widgets == null || _widgets.Count == 0) return;
 

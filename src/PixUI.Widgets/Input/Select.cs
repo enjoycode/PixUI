@@ -8,7 +8,7 @@ namespace PixUI;
 /// <summary>
 /// 弹出选择列表，仅支持单选
 /// </summary>
-public abstract class SelectBase<T> : InputBase<Widget>
+public abstract class SelectBase<T> : InputBase<TextBase>
 {
     protected SelectBase(bool filterable)
     {
@@ -63,10 +63,10 @@ public abstract class SelectBase<T> : InputBase<Widget>
 
     public BindableProperty<Color> TextColor
     {
-        get => ((TextBase)Editor).GetStyle().TextColor;
+        get => Editor.GetStyle().TextColor;
         set
         {
-            ((TextBase)Editor).Style.TextColor = value;
+            Editor.Style.TextColor = value;
             _iconColor.NotifyValueChanged();
         }
     }

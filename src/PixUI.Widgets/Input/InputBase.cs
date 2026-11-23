@@ -2,8 +2,14 @@ using System;
 
 namespace PixUI;
 
+[StylableWidget<InputStyle>]
+public abstract partial class InputBase : Widget
+{
+    protected virtual EdgeInsets Padding => EdgeInsets.All(4);
+}
+
 [BindableWidget]
-public abstract partial class InputBase<T> : Widget, ISizable where T : Widget //, IFocusable
+public abstract partial class InputBase<TEditor> : InputBase, ISizable where TEditor : Widget //, IFocusable
 {
     protected InputBase()
     {
@@ -12,14 +18,10 @@ public abstract partial class InputBase<T> : Widget, ISizable where T : Widget /
 
     private Widget? _prefix;
     private Widget? _suffix;
-    private readonly T _editor = null!;
-
-    private InputBorder? _border = InputBorder.DefaultOutline;
-    private State<Color>? _fillColor;
-    private State<EdgeInsets>? _padding;
+    private readonly TEditor _editor = null!;
     private readonly FocusedDecoration _focusedDecoration;
 
-    protected T Editor
+    protected TEditor Editor
     {
         get => _editor;
         init
@@ -31,40 +33,18 @@ public abstract partial class InputBase<T> : Widget, ISizable where T : Widget /
         }
     }
 
-    public State<EdgeInsets>? Padding
-    {
-        get => _padding;
-        set => Bind(ref _padding, value, Relayout);
-    }
-
     public abstract State<bool>? Readonly { get; set; }
 
     public bool IsReadonly => Readonly is { Value: true };
 
-    public InputBorder? Border
-    {
-        get => _border;
-        set
-        {
-            _border = value;
-            Relayout();
-        }
-    }
-
-    public State<Color>? FillColor
-    {
-        get => _fillColor;
-        set => Bind(ref _fillColor, value, Repaint);
-    }
-    
     [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Width { get; set; }
 
     [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Height { get; set; }
-    
+
     public sealed override float? GetWidth() => Width.Value;
-    
+
     public sealed override float? GetHeight() => Height.Value;
 
     protected Widget? PrefixWidget
@@ -101,11 +81,11 @@ public abstract partial class InputBase<T> : Widget, ISizable where T : Widget /
 
     #region ====FocusedDecoration====
 
-    private ShapeBorder GetUnFocusedBorder() => _border ?? InputBorder.DefaultOutline;
+    private ShapeBorder GetUnFocusedBorder() => GetStyle().Border ?? InputBorder.DefaultOutline;
 
     private ShapeBorder GetFocusedBorder()
     {
-        var border = _border ?? InputBorder.DefaultOutline;
+        var border = GetStyle().Border ?? InputBorder.DefaultOutline;
         var borderSide = new BorderSide(Theme.FocusedColor, Theme.FocusedBorderWidth);
         return border switch
         {
@@ -136,7 +116,7 @@ public abstract partial class InputBase<T> : Widget, ISizable where T : Widget /
     {
         var width = maxSize.Width;
         var height = maxSize.Height;
-        var padding = _padding?.Value ?? EdgeInsets.All(4);
+        var padding = Padding;
 
         // 扣除padding的宽高
         var lw = width - padding.Horizontal;
@@ -175,12 +155,13 @@ public abstract partial class InputBase<T> : Widget, ISizable where T : Widget /
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
     {
+        var style = GetStyle();
         var bounds = Rect.FromLTWH(0, 0, W, H);
 
         //画背景及边框
-        var fillColor = _fillColor?.Value ?? Colors.White;
-        if (_border != null)
-            _border.Paint(canvas, bounds, IsReadonly ? Theme.DisabledBgColor : fillColor);
+        var fillColor = style.FillColor.Value;
+        if (style.Border != null)
+            style.Border.Paint(canvas, bounds, IsReadonly ? Theme.DisabledBgColor : fillColor);
         else
             canvas.DrawRect(bounds, Paint.Shared(fillColor));
 
@@ -188,4 +169,24 @@ public abstract partial class InputBase<T> : Widget, ISizable where T : Widget /
     }
 
     #endregion
+}
+
+[StyleObject<InputBase>]
+public sealed partial class InputStyle : Style<InputBase, InputStyle>, IStyle<InputStyle>
+{
+    public static InputStyle? Default { get; set; }
+
+    public InputBorder? Border
+    {
+        get;
+        set
+        {
+            field = value;
+            OnStyleValueChanged(Relayout);
+        }
+    }
+
+    [BindableProperty(defaultValue: "Theme.BackgroundColor")]
+    public partial BindableProperty<Color> FillColor { get; set; }
+
 }

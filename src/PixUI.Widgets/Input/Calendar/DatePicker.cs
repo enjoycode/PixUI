@@ -8,8 +8,6 @@ public sealed class DatePicker : InputBase<EditableText>
 {
     public DatePicker()
     {
-        Padding = new RxValue<EdgeInsets>(EdgeInsets.Only(4, 4, 0, 4));
-
         Editor = new EditableText { Text = _editorText /*must assign*/ };
         Editor.FocusNode.FocusChanged += OnFocusChanged;
         _editorText.AddListener(OnTextChanged);
@@ -50,6 +48,8 @@ public sealed class DatePicker : InputBase<EditableText>
     //         _iconColor.NotifyValueChanged();
     //     }
     // }
+
+    protected override EdgeInsets Padding => EdgeInsets.Only(4, 4, 0, 4);
 
     public override State<bool>? Readonly { get; set; }
 
