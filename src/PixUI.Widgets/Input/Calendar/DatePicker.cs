@@ -1,43 +1,56 @@
 using System;
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
 namespace PixUI;
 
-public sealed class DatePicker : InputBase<EditableText>
+[BindableWidget]
+public sealed partial class DatePicker : InputBase<EditableText>
 {
     public DatePicker()
     {
-        Editor = new EditableText { Text = _editorText /*must assign*/ };
+        Editor = new EditableText { Text = "" /*must assign*/ };
+        Editor.CommitChanges = OnCommitChanges;
         Editor.FocusNode.FocusChanged += OnFocusChanged;
-        _editorText.AddListener(OnTextChanged);
 
-        _iconColor = new RxProxy<Color>(() => Editor.GetStyle().TextColor.Value);
         SuffixWidget = new Button(icon: MaterialIcons.CalendarMonth)
         {
-            Style = { Fill = ButtonFill.Transparent, TextColor = _iconColor },
+            Style = { Fill = ButtonFill.Transparent, TextColor = Theme.TextColor },
             OnTap = _ => SwitchPopup(),
-        };
+        }.RefBy(ref _button);
     }
 
-    private readonly State<string> _editorText = string.Empty;
+    public DatePicker(DateTime? dateTime) : this()
+    {
+        NullableDate = dateTime;
+    }
 
-    [SetsRequiredMembers]
+    public DatePicker(State<DateTime> value) : this()
+    {
+        Date = value;
+    }
+
     public DatePicker(State<DateTime?> value) : this()
     {
-        Value = value;
+        NullableDate = value;
     }
 
-    private readonly State<DateTime?> _value = null!;
-    private readonly State<Color> _iconColor;
+    private readonly Button _button = null!;
     private const string FORMAT = "yyyy-MM-dd";
     private bool _showing;
     private DatePickerPopup? _popup;
 
-    public required State<DateTime?> Value
+    public BindableProperty<DateTime> Date
     {
-        init => Bind(ref _value!, value, OnValueChanged, true);
+        get => NullableDate.Value ?? default;
+        set
+        {
+            if (value.State == null) NullableDate = value.Value;
+            else NullableDate = value.State.ToNullable();
+        }
     }
+
+    [BindableProperty(listener: "OnValueChanged")]
+    public partial BindableProperty<DateTime?> NullableDate { get; set; }
 
     // public State<Color>? TextColor
     // {
@@ -45,7 +58,7 @@ public sealed class DatePicker : InputBase<EditableText>
     //     set
     //     {
     //         Editor.TextColor = value;
-    //         _iconColor.NotifyValueChanged();
+    //         _button.TextColor = value;
     //     }
     // }
 
@@ -69,7 +82,8 @@ public sealed class DatePicker : InputBase<EditableText>
     {
         if (_showing) return;
         _showing = true;
-        _popup = new DatePickerPopup(Overlay!, _value, HidePopup);
+        var state = NullableDate.State ?? new RxProxy<DateTime?>(() => NullableDate.Value, v => NullableDate = v);
+        _popup = new DatePickerPopup(Overlay!, state, HidePopup);
         _popup.Show(this, new Offset(-4, 0), Popup.DefaultTransitionBuilder);
     }
 
@@ -87,7 +101,7 @@ public sealed class DatePicker : InputBase<EditableText>
         if (!e.IsFocused)
         {
             // restore edit text to DateTime format
-            Editor.Text = _value.Value == null ? string.Empty : _value.Value.Value.ToString(FORMAT);
+            Editor.Text = GetEditorText();
             // maybe lost focus by tap button
             if (!ReferenceEquals(e.NewFocusedWidget, SuffixWidget))
                 HidePopup();
@@ -98,20 +112,33 @@ public sealed class DatePicker : InputBase<EditableText>
         }
     }
 
-    private void OnValueChanged(State state)
+    private void OnValueChanged(State? state)
     {
-        Editor.Text = _value.Value == null ? string.Empty : _value.Value.Value.ToString(FORMAT);
+        Editor.Readonly = NullableDate.State?.Readonly ?? false;
+        Editor.Text = GetEditorText();
     }
 
-    private void OnTextChanged(State state)
+    private string GetEditorText() =>
+        NullableDate.Value?.ToString(FORMAT, CultureInfo.CurrentCulture) ?? string.Empty;
+
+    private void OnCommitChanges(string text)
     {
-        if (DateTime.TryParseExact(Editor.Text.Value, FORMAT,
-                CultureInfo.InvariantCulture, DateTimeStyles.None, out var dateTime))
-            _value.Value = dateTime;
+        if (string.IsNullOrEmpty(text))
+        {
+            NullableDate = default;
+            return;
+        }
+
+        if (DateTime.TryParseExact(text, FORMAT, CultureInfo.CurrentCulture,
+                DateTimeStyles.None, out var value))
+            NullableDate = value;
+        else
+            OnValueChanged(null); //restore it
     }
 
-    protected override void DisposeStates()
+    protected override void DisposeInternal()
     {
         Readonly.State?.RemoveByTarget(this);
+        base.DisposeInternal();
     }
 }

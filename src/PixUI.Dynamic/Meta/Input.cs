@@ -41,7 +41,7 @@ partial class DynamicWidgetManager
         catalog: CatalogInput,
         properties:
         [
-            new(nameof(DatePicker.Value), typeof(State<DateTime?>), false, true,
+            new(nameof(DatePicker.Date), typeof(State<DateTime?>), false, true,
                 initValue: DateTime.Today, editorName: "DateEditor"),
             // new(nameof(DatePicker.TextColor), typeof(State<Color>), true),
             // new(nameof(DatePicker.FillColor), typeof(State<Color>), true),

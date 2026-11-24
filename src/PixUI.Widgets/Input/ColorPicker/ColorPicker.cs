@@ -13,7 +13,7 @@ public sealed partial class ColorPicker : InputBase<EditableText>
         PrefixWidget = new ColorRect().RefBy(ref _colorBox);
         SuffixWidget = new Button(icon: MaterialIcons.ColorLens)
         {
-            Style = { Fill = ButtonFill.Transparent, TextColor = Colors.Black, },
+            Style = { Fill = ButtonFill.Transparent, TextColor = Theme.TextColor },
             OnTap = _ => SwitchPopup(),
         };
     }
@@ -25,13 +25,11 @@ public sealed partial class ColorPicker : InputBase<EditableText>
 
     public ColorPicker(State<Color> state) : this()
     {
-        Editor.Readonly = state.Readonly;
         Color = state;
     }
 
     public ColorPicker(State<Color?> state) : this()
     {
-        Editor.Readonly = state.Readonly;
         NullableColor = state;
     }
 
@@ -62,6 +60,7 @@ public sealed partial class ColorPicker : InputBase<EditableText>
 
     private void OnValueChanged(State? state)
     {
+        Editor.Readonly = NullableColor.State?.Readonly ?? false;
         Editor.Text = NullableColor.Value?.ToHexString() ?? string.Empty;
         _colorBox.Color = NullableColor.Value;
     }
