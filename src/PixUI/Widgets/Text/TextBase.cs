@@ -38,6 +38,7 @@ public abstract partial class TextBase : Widget, ISizable
 
     protected virtual void OnTextChanged(State? state)
     {
+        ClearCachedParagraph();
         DebugLabel = Text.Value;
         if (this is EditableText)
             Repaint(state);

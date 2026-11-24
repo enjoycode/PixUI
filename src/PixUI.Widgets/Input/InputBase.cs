@@ -184,9 +184,8 @@ public sealed partial class InputStyle : Style<InputBase, InputStyle>, IStyle<In
             field = value;
             OnStyleValueChanged(Relayout);
         }
-    }
+    } = InputBorder.DefaultOutline;
 
     [BindableProperty(defaultValue: "Theme.BackgroundColor")]
     public partial BindableProperty<Color> FillColor { get; set; }
-
 }

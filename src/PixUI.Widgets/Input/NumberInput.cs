@@ -1,9 +1,10 @@
-using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Numerics;
 
 namespace PixUI;
 
-public sealed class NumberInput<T> : InputBase<EditableText> where T : struct, INumber<T>, IMinMaxValue<T>
+[BindableWidget]
+public sealed partial class NumberInput<T> : InputBase<EditableText> where T : struct, INumber<T>, IMinMaxValue<T>
 {
     public NumberInput()
     {
@@ -12,21 +13,33 @@ public sealed class NumberInput<T> : InputBase<EditableText> where T : struct, I
         Editor.CommitChanges = OnCommitChanges;
     }
 
-    [SetsRequiredMembers]
-    public NumberInput(T numberValue) : this(new RxValue<T>(numberValue)) { }
-
-    [SetsRequiredMembers]
-    public NumberInput(State<T> number) : this(number.ToNullable()) { }
-
-    [SetsRequiredMembers]
-    public NumberInput(State<T?> number) : this() => Number = number;
-
-    private readonly State<T?> _nullable = null!;
-
-    public required State<T?> Number
+    public NumberInput(T? value) : this()
     {
-        init => Bind(ref _nullable!, value, OnNullableChanged, true);
+        NullableNumber = value;
     }
+
+    public NumberInput(State<T?> value) : this()
+    {
+        NullableNumber = value;
+    }
+
+    public NumberInput(State<T> value) : this()
+    {
+        Number = value;
+    }
+
+    public BindableProperty<T> Number
+    {
+        get => NullableNumber.Value ?? default;
+        set
+        {
+            if (value.State == null) NullableNumber = value.Value;
+            else NullableNumber = value.State.ToNullable();
+        }
+    }
+
+    [BindableProperty(listener: "OnNullableValueChanged")]
+    public partial BindableProperty<T?> NullableNumber { get; set; }
 
     public override BindableProperty<bool> Readonly
     {
@@ -34,11 +47,12 @@ public sealed class NumberInput<T> : InputBase<EditableText> where T : struct, I
         set => Editor.Readonly = value;
     }
 
+    //TODO: Formatter property
     public int Decimals { get; init; } = 0;
 
     private bool OnPreviewInput(string text)
     {
-        if (!T.TryParse(text, null, out var result))
+        if (!T.TryParse(text, CultureInfo.CurrentCulture, out _))
             return false;
 
         //TODO:检查超出值范围
@@ -50,18 +64,18 @@ public sealed class NumberInput<T> : InputBase<EditableText> where T : struct, I
     {
         if (string.IsNullOrEmpty(text))
         {
-            _nullable.Value = null;
+            NullableNumber = default;
             return;
         }
 
-        if (!T.TryParse(text, null, out var result))
+        if (!T.TryParse(text, CultureInfo.CurrentCulture, out var result))
             return;
 
-        _nullable.Value = result;
+        NullableNumber = result;
     }
 
-    private void OnNullableChanged(State state)
+    private void OnNullableValueChanged(State? state)
     {
-        Editor.Text = state.ToString() ?? string.Empty;
+        Editor.Text = NullableNumber.ToString();
     }
 }
