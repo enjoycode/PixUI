@@ -34,10 +34,10 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
     private Action<PointerEvent>? _tapAction;
     private readonly HoverDecoration _hoverDecoration;
 
-    [BindableProperty(defaultValue: "string.Empty", listener: "Relayout")]
+    [BindableProperty(defaultValue: "string.Empty", listener: "OnTextChanged")]
     public partial BindableProperty<string> Text { get; set; }
 
-    [BindableProperty(listener: "Relayout")]
+    [BindableProperty(listener: "OnIconChanged")]
     public partial BindableProperty<IconData> Icon { get; set; }
 
     [BindableProperty(defaultValue: "true", listener: "OnEnabledChanged")]
@@ -59,6 +59,78 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
 
     #region ====EventHandlers====
 
+    private void OnTextChanged(State? state)
+    {
+        if (string.IsNullOrEmpty(Text.Value))
+        {
+            if (_textWidget != null)
+            {
+                _textWidget.Parent = null;
+                _textWidget.Dispose();
+                _textWidget = null;
+            }
+        }
+        else
+        {
+            var style = GetStyle();
+            if (_textWidget == null)
+            {
+                _textWidget = new Text();
+                _textWidget.Parent = this;
+                if (!style.IsDefault)
+                {
+                    _textWidget.Style.TextColor = style.TextColor;
+                    _textWidget.Style.FontSize = style.FontSize;
+                }
+                else
+                {
+                    _textWidget.Style.TextColor =
+                        style.Fill.Value == ButtonFill.Solid ? Theme.BackgroundColor : Theme.TextColor;
+                }
+            }
+
+            _textWidget.Text = Text.Value;
+        }
+
+        Relayout();
+    }
+
+    private void OnIconChanged(State? state)
+    {
+        if (Icon.Value.IsEmpty)
+        {
+            if (_iconWidget != null)
+            {
+                _iconWidget.Parent = null;
+                _iconWidget.Dispose();
+                _iconWidget = null;
+            }
+        }
+        else
+        {
+            var style = GetStyle();
+            if (_iconWidget == null)
+            {
+                _iconWidget = new Icon();
+                _iconWidget.Parent = this;
+                if (!style.IsDefault)
+                {
+                    _iconWidget.Style.Color = style.TextColor;
+                    _iconWidget.Style.Size = style.FontSize;
+                }
+                else
+                {
+                    _iconWidget.Style.Color =
+                        style.Fill.Value == ButtonFill.Solid ? Theme.BackgroundColor : Theme.TextColor;
+                }
+            }
+
+            _iconWidget.Data = Icon.Value;
+        }
+
+        Relayout();
+    }
+
     internal void OnFontSizeChanged()
     {
         var style = GetStyle();
@@ -75,7 +147,7 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
         if (IsLocalStyle && style.TextColor.IsBinding)
             return;
 
-        var textColor = style.Fill.Value == ButtonFill.Solid ? Colors.White : Colors.Black;
+        var textColor = style.Fill.Value == ButtonFill.Solid ? Theme.BackgroundColor : Theme.TextColor;
         _textWidget?.Style.TextColor = textColor;
         _iconWidget?.Style.Color = textColor;
         Repaint();
@@ -165,7 +237,6 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
         var width = maxSize.Width;
         var height = maxSize.Height;
 
-        TryBuildContent();
         _iconWidget?.PerformLayout(new(width, height));
         _textWidget?.PerformLayout(new(width - (_iconWidget?.W ?? 0), height));
         var contentWidth = (_iconWidget?.W ?? 0) + (_textWidget?.W ?? 0);
@@ -177,26 +248,6 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
         // var contentOffsetY = (H - contentHeight) / 2;
         _iconWidget?.SetLayoutLocation(contentOffsetX, (H - _iconWidget!.H) / 2);
         _textWidget?.SetLayoutLocation(contentOffsetX + (_iconWidget?.W ?? 0), (H - _textWidget!.H) / 2);
-    }
-
-    private void TryBuildContent()
-    {
-        if (string.IsNullOrEmpty(Text.Value) && Icon.Value.IsEmpty) return;
-
-        //_textColor ??= Fill == ButtonFill.Solid ? Colors.White : Colors.Black;
-
-        var style = GetStyle();
-        if (!string.IsNullOrEmpty(Text.Value) && _textWidget == null)
-        {
-            _textWidget = new Text(Text) { Style = { TextColor = style.TextColor, FontSize = style.FontSize } };
-            _textWidget.Parent = this;
-        }
-
-        if (!Icon.Value.IsEmpty && _iconWidget == null)
-        {
-            _iconWidget = new Icon(Icon) { Style = { Color = style.TextColor, Size = style.FontSize } };
-            _iconWidget.Parent = this;
-        }
     }
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
@@ -308,7 +359,6 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
             return base.ToString();
         return $"{nameof(Button)}[\"{Text.Value}\"]";
     }
-
 
     protected override void DisposeInternal()
     {

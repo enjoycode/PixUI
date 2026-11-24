@@ -12,7 +12,7 @@ public class StyleTest
         var bytesBefore = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < list.Length; i++)
         {
-            list[i] = new Button() { Text = i.ToString(), Style = { FontSize = 16 } };
+            list[i] = new Button() { Text = i.ToString(), Style = { FontSize = 18f } };
         }
 
         var allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - bytesBefore;

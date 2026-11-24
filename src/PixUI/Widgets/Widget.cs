@@ -491,6 +491,9 @@ public abstract partial class Widget : IDisposable
         }
         else
         {
+            if (property.State != null && newValue.State != null && ReferenceEquals(property.State, newValue.State))
+                return;
+            
             var changed = !EqualityComparer<T>.Default.Equals(property.Value, newValue.Value);
             property.State?.RemoveListener(action);
             property = newValue.State is UnbindState<T> ? newValue.Value : newValue;

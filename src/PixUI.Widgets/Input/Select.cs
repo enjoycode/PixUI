@@ -89,7 +89,7 @@ public abstract class SelectBase<T> : InputBase<TextBase>
     {
         if (_selectedValue == null!) return;
 
-        var editor = (TextBase)Editor;
+        var editor = Editor;
         editor.Text = _labelGetter == null
             ? _selectedValue.ToStateOfString()
             : _selectedValue.ToComputed(v => v == null ? string.Empty : _labelGetter(v));

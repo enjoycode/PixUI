@@ -47,7 +47,10 @@ internal sealed class DesignerPad : View
                        {
                            public HelloView()
                            {
-                               Child = new Center() { Child = new Text("Hello World!") };
+                               Child = new Center() 
+                               { 
+                                   Child = new Text("Hello World!") 
+                               };
                            }
                        }
                        """;
