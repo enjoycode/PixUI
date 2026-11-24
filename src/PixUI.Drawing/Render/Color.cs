@@ -173,6 +173,8 @@ public readonly struct Color : IEquatable<Color>
 
     public override string ToString() => $"#{Alpha:x2}{Red:x2}{Green:x2}{Blue:x2}";
 
+    public string ToHexString() => _color.ToString("X8");
+
     public bool Equals(Color obj) => obj._color == _color;
 
     public override bool Equals(object? other) => other is Color f && Equals(f);

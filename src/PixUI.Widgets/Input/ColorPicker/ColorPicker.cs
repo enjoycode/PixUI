@@ -2,18 +2,15 @@ using System.Globalization;
 
 namespace PixUI;
 
-public sealed class ColorPicker : InputBase<EditableText>
+[BindableWidget]
+public sealed partial class ColorPicker : InputBase<EditableText>
 {
-    public ColorPicker(State<Color> state)
+    public ColorPicker()
     {
-        Bind(ref _state!, state, OnValueChanged, true);
-
         Editor = new EditableText();
-        Editor.Text = _hexValue;
-        Editor.Readonly = _hexValue.Readonly;
         Editor.CommitChanges = OnCommitChanges;
 
-        PrefixWidget = new ColorRect(_state);
+        PrefixWidget = new ColorRect().RefBy(ref _colorBox);
         SuffixWidget = new Button(icon: MaterialIcons.ColorLens)
         {
             Style = { Fill = ButtonFill.Transparent, TextColor = Colors.Black, },
@@ -21,13 +18,41 @@ public sealed class ColorPicker : InputBase<EditableText>
         };
     }
 
-    private readonly State<Color> _state;
-    private readonly State<string> _hexValue = string.Empty;
+    public ColorPicker(Color? color)
+    {
+        NullableColor = color;
+    }
 
+    public ColorPicker(State<Color> state) : this()
+    {
+        Editor.Readonly = state.Readonly;
+        Color = state;
+    }
+
+    public ColorPicker(State<Color?> state) : this()
+    {
+        Editor.Readonly = state.Readonly;
+        NullableColor = state;
+    }
+
+    private readonly ColorRect _colorBox = null!;
     private bool _showing;
     private ColorPickerPopup? _popup;
 
     protected override EdgeInsets Padding => EdgeInsets.Only(4, 4, 0, 4);
+
+    public BindableProperty<Color> Color
+    {
+        get => NullableColor.Value ?? PixUI.Color.Empty;
+        set
+        {
+            if (value.State == null) NullableColor = value.Value;
+            else NullableColor = value.State.ToNullable();
+        }
+    }
+
+    [BindableProperty(listener: "OnValueChanged")]
+    public partial BindableProperty<Color?> NullableColor { get; set; }
 
     public override BindableProperty<bool> Readonly
     {
@@ -35,27 +60,28 @@ public sealed class ColorPicker : InputBase<EditableText>
         set => Editor.Readonly = value;
     }
 
-    private void OnValueChanged(State state)
+    private void OnValueChanged(State? state)
     {
-        _hexValue.Value = ((uint)_state.Value).ToString("X8");
+        Editor.Text = NullableColor.Value?.ToHexString() ?? string.Empty;
+        _colorBox.Color = NullableColor.Value;
     }
 
     private void OnCommitChanges(string text)
     {
         if (string.IsNullOrEmpty(text))
         {
-            OnValueChanged(_state);
+            NullableColor = default;
             return;
         }
 
         if (uint.TryParse(text, NumberStyles.HexNumber, null, out var value))
         {
-            _state.Value = new Color(value);
+            NullableColor = new Color(value);
         }
         else
         {
             Notification.Warn("Color hex格式错误");
-            OnValueChanged(_state); //restore it
+            OnValueChanged(null); //restore it
         }
     }
 
@@ -71,7 +97,8 @@ public sealed class ColorPicker : InputBase<EditableText>
     {
         if (_showing) return;
         _showing = true;
-        _popup = new ColorPickerPopup(Overlay!, _state, HidePopup);
+        var state = new RxProxy<Color>(() => NullableColor.Value ?? PixUI.Color.Empty, v => NullableColor = v);
+        _popup = new ColorPickerPopup(Overlay!, state, HidePopup);
         _popup.Show(this, new Offset(-4, 0), Popup.DefaultTransitionBuilder);
     }
 
@@ -86,15 +113,18 @@ public sealed class ColorPicker : InputBase<EditableText>
 
     private class ColorRect : Widget
     {
-        public ColorRect(State<Color> state)
-        {
-            _state = state;
-            _state.AddListener(_ => Repaint());
-        }
-
-        private readonly State<Color> _state;
         private const float SIZE = 16;
         private const float RADIUS = 3;
+
+        internal Color? Color
+        {
+            get;
+            set
+            {
+                field = value;
+                Repaint();
+            }
+        }
 
         protected override void OnLayout(Size maxSize)
         {
@@ -110,8 +140,11 @@ public sealed class ColorPicker : InputBase<EditableText>
 
             OpacitySlider.DrawChessBoards(canvas, rect);
 
-            var paint = PixUI.Paint.Shared(_state.Value);
-            canvas.DrawRect(rect, paint);
+            if (Color.HasValue)
+            {
+                var paint = Paint.Shared(Color.Value);
+                canvas.DrawRect(rect, paint);
+            }
 
             canvas.Restore();
         }
