@@ -509,7 +509,7 @@ public abstract partial class Widget : IDisposable
     /// <param name="newState">新的状态</param>
     /// <param name="action">状态变更时的操作</param>
     /// <param name="forceAction">是否强制执行一次变更操作，否则只有已挂载时执行</param>
-    protected void Bind<T>(ref T? state, T? newState, Action<State> action, bool forceAction = false)
+    protected void Bind<T>(ref T? state, T? newState, Action<State?> action, bool forceAction = false)
         where T : State
     {
         if (ReferenceEquals(state, newState)) return;
@@ -519,7 +519,7 @@ public abstract partial class Widget : IDisposable
         state?.AddListener(action);
 
         //暂强制调用一次变更
-        if (forceAction || IsMounted) action(state ?? State.Empty);
+        if (forceAction || IsMounted) action(state);
     }
 
     /// <summary>

@@ -5,11 +5,6 @@ namespace PixUI;
 public abstract class State : IDisposable
 {
     private List<Action<State>>? _bindings;
-    private static readonly EmptyState EmptyState = new EmptyState();
-
-    public static State Empty => EmptyState;
-
-    public abstract object? BoxedValue { get; }
 
     public abstract bool Readonly { get; }
 
@@ -43,13 +38,6 @@ public abstract class State : IDisposable
     public static State<TValue> Unbind<TValue>(TValue value) => new UnbindState<TValue>(value);
 
     public virtual void Dispose() => _bindings?.Clear();
-}
-
-internal sealed class EmptyState : State
-{
-    public override bool Readonly => true;
-
-    public override object? BoxedValue => null;
 }
 
 public abstract class State<T> : State
@@ -88,7 +76,7 @@ public abstract class State<T> : State
 }
 
 /// <summary>
-/// 专门用于BindableProperty解除绑定的状态
+/// 用于BindableProperty or StyleProperty解除绑定的状态
 /// </summary>
 /// <typeparam name="T"></typeparam>
 internal sealed class UnbindState<T> : State<T>
@@ -101,8 +89,6 @@ internal sealed class UnbindState<T> : State<T>
     private readonly T _value;
 
     public override bool Readonly => true;
-
-    public override object? BoxedValue => Value;
 
     public override T Value
     {
