@@ -8,11 +8,7 @@ public sealed class HslColorPanel : Widget, IMouseRegion
     {
         _hsl = hsl;
         _hue = hue;
-        _hue.AddListener(_ =>
-        {
-            _hsl.Value = Color.FromHsl(_hue.Value, _s, _l);
-            Repaint();
-        });
+        _hue.AddListener(this, static (w, _) => ((HslColorPanel)w).OnHueChanged());
 
         _s = hsl.Value.GetSaturation();
         _l = hsl.Value.GetBrightness();
@@ -34,6 +30,12 @@ public sealed class HslColorPanel : Widget, IMouseRegion
     public MouseRegion MouseRegion { get; }
 
     #region ====Event Handlers====
+
+    private void OnHueChanged()
+    {
+        _hsl.Value = Color.FromHsl(_hue.Value, _s, _l);
+        Repaint();
+    }
 
     private void OnPointerDown(PointerEvent e)
     {
@@ -69,7 +71,7 @@ public sealed class HslColorPanel : Widget, IMouseRegion
         using var linear1 = Shader.CreateLinearGradient(new Point(0, 0), new Point(W - PADDING * 2, 0),
             [Colors.White, noSlColor], Positions, TileMode.Clamp);
 
-        var paint = PixUI.Paint.Shared();
+        var paint = Paint.Shared();
         paint.Shader = linear1;
         canvas.DrawRect(PADDING, PADDING, W - PADDING * 2, H - PADDING * 2, paint);
 

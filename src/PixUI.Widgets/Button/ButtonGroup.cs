@@ -4,7 +4,7 @@ namespace PixUI;
 
 public sealed class ButtonGroup : MultiChildWidget<Button>
 {
-    private readonly ButtonStyle _buttonStyle = new() { Shape = ButtonShape.Square };
+    private readonly DefaultStyle<ButtonShape> _squareShape = ButtonShape.Square;
 
     #region ====Widget Overrides====
 
@@ -15,7 +15,7 @@ public sealed class ButtonGroup : MultiChildWidget<Button>
         for (var i = 0; i < _children.Count; i++)
         {
             _children[i].Height = buttonHeight;
-            _children[i].Style = _buttonStyle;
+            _children[i].Shape = _squareShape;
             _children[i].PerformLayout(new(Math.Max(0, maxSize.Width - xPos), buttonHeight));
             _children[i].SetLayoutLocation(xPos, 0);
 

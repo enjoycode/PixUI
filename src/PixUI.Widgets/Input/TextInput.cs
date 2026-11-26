@@ -25,12 +25,6 @@ public sealed class TextInput : InputBase<EditableText>
         }
     }
 
-    public TextWidgetStyle TextStyle
-    {
-        get => Editor.Style;
-        set => Editor.Style = value;
-    }
-
     public Widget? Prefix
     {
         set => PrefixWidget = value;

@@ -8,7 +8,7 @@ public sealed class PropertyGroup : SingleChildWidget
     {
         Child = new Collapse
         {
-            Title = new Text(title) { Style = DesignController.BoldTextStyle },
+            Title = new Text(title) { FontWeight = DesignController.BoldText },
             Body = new Form { LabelWidth = 108 }.RefBy(ref _formRef)
         };
     }

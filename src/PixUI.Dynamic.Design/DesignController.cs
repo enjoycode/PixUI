@@ -230,7 +230,7 @@ public sealed class DesignController
 
     #region =====Shared Styles====
 
-    internal static readonly TextWidgetStyle BoldTextStyle = new() { FontWeight = FontWeight.Bold };
+    internal static readonly DefaultStyle<FontWeight> BoldText = FontWeight.Bold;
 
     #endregion
 }

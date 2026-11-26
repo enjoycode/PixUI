@@ -3,7 +3,7 @@ namespace PixUI;
 /// <summary>
 /// 字体图标组件
 /// </summary>
-[StylableWidget<IconStyle>, BindableWidget]
+[StylableWidget, BindableWidget]
 public sealed partial class Icon : Widget
 {
     public Icon() { }
@@ -18,32 +18,38 @@ public sealed partial class Icon : Widget
     [BindableProperty(listener: "OnDataChanged")]
     public partial BindableProperty<IconData> Data { get; set; }
 
-    private void OnDataChanged(State? state)
+    [BindableProperty(defaultValue: "Theme.FontSize", listener: "OnSizeChanged")]
+    public partial StyleProperty<float> Size { get; set; }
+
+    [BindableProperty(defaultValue: "Theme.IconColor")]
+    public partial StyleProperty<Color> Color { get; set; }
+
+    private void OnDataChanged(State? _)
     {
         if (_glyph.Font == null)
-            _glyph = new IconGlyph(Data.Value, GetStyle().Size.Value);
+            _glyph = new IconGlyph(Data.Value, Size.Value);
         else
             _glyph.GlyphId = _glyph.Font.GetGlyph(Data.Value.CodePoint);
         Repaint();
     }
 
-    internal void OnSizeChanged()
+    private void OnSizeChanged(State<float>? _)
     {
         if (_glyph.Font == null) return;
-        _glyph.Font.Size = GetStyle().Size.Value;
+        _glyph.Font.Size = Size.Value;
         Relayout();
     }
 
     protected override void OnLayout(Size maxSize)
     {
-        var size = GetStyle().Size.Value; //TODO: measure font size
+        var size = Size.Value; //TODO: measure font size
         SetLayoutSize(Math.Max(0, Math.Min(maxSize.Width, size)),
             Math.Max(0, Math.Min(maxSize.Height, size)));
     }
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
     {
-        var color = GetStyle().Color.Value;
+        var color = Color.Value;
         _glyph.Paint(canvas, color);
     }
 
@@ -52,18 +58,4 @@ public sealed partial class Icon : Widget
         _glyph.Dispose();
         base.DisposeInternal();
     }
-}
-
-[StyleObject<Icon>]
-public sealed partial class IconStyle : Style<Icon, IconStyle>, IStyle<IconStyle>
-{
-    public static IconStyle? Default { get; set; }
-
-    [BindableProperty(defaultValue: "Theme.FontSize", listener: "OnSizeChanged")]
-    public partial BindableProperty<float> Size { get; set; }
-
-    [BindableProperty(defaultValue: "new PixUI.Color(0xFF5F6368)")]
-    public partial BindableProperty<Color> Color { get; set; }
-
-    private static void OnSizeChanged(Icon icon) => icon.OnSizeChanged();
 }

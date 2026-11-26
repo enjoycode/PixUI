@@ -11,15 +11,15 @@ public sealed partial class DropFileInput : SingleChildWidget, IDroppable, ISiza
         Height = 60;
         MouseRegion = new MouseRegion(opaque: true);
 
-        var color = Colors.Gray;
+        State<Color> color = Colors.Gray;
         Child = new Center
         {
             Child = new Column
             {
                 Children =
                 {
-                    new Icon(MaterialIcons.SaveAlt) { Style = { Size = 30, Color = color } },
-                    new Text("Drop file here") { Style = { TextColor = color } },
+                    new Icon(MaterialIcons.SaveAlt) {  Size = 30, Color = color  },
+                    new Text("Drop file here") { TextColor = color  },
                 }
             }
         };

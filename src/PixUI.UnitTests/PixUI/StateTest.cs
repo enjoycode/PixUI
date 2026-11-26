@@ -25,7 +25,7 @@ public class StateTest
         //var proxy = new RxProxy<string>(person, "Name");
         var proxy = person.Observe<string>("Name");
         var hasChanged = false;
-        proxy.AddListener(s => hasChanged = true);
+        proxy.AddListener(this, (_,_) => hasChanged = true);
         
         //改变目标属性值
         person.Name = "Eric";
@@ -55,7 +55,7 @@ public class StateTest
         public required State<DateTime?> Value
         {
             get => _value;
-            init => Bind(ref _value!, value, Repaint);
+            init => SetStateProperty(ref _value!, value, Repaint);
         }
     }
 

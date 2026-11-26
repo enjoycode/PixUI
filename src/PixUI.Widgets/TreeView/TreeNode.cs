@@ -14,7 +14,7 @@ public sealed class TreeNode<T> : Widget, IDataTransferItem
         _row = new TreeNodeRow<T>();
         _row.Parent = this;
 
-        IsSelected.AddListener(OnIsSelectedChanged);
+        IsSelected.AddListener(this, static (w, s) => ((TreeNode<T>)w).OnIsSelectedChanged(s));
     }
 
     #region ====Fields & Properties====
@@ -36,8 +36,7 @@ public sealed class TreeNode<T> : Widget, IDataTransferItem
         set
         {
             _row.Icon = value;
-            if (!_row.Icon.IsLocalStyle)
-                _row.Icon.Style = Controller.NormalIconStyle;
+            _row.Icon.Color = Controller.NormalColor;
         }
     }
 
@@ -47,7 +46,7 @@ public sealed class TreeNode<T> : Widget, IDataTransferItem
         {
             _row.Label = value;
             if (_row.Label is Text text)
-                text.Style = Controller.NormalTextStyle;
+                text.TextColor = Controller.NormalColor;
         }
     }
 
@@ -85,12 +84,11 @@ public sealed class TreeNode<T> : Widget, IDataTransferItem
 
     #endregion
 
-    private void OnIsSelectedChanged(State state)
+    private void OnIsSelectedChanged(State? state)
     {
-        if (_row.Icon is { IsLocalStyle: true })
-            _row.Icon.Style = IsSelected.Value ? Controller.SelectedIconStyle : Controller.NormalIconStyle;
+        _row.Icon?.Color = IsSelected.Value ? Controller.SelectedColor : Controller.NormalColor;
         if (_row.Label is Text text)
-            text.Style = IsSelected.Value ? Controller.SelectedTextStyle : Controller.NormalTextStyle;
+            text.TextColor = IsSelected.Value ? Controller.SelectedColor : Controller.NormalColor;
     }
 
     #region ====Expand & Collapse=====

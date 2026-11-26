@@ -38,11 +38,11 @@ public sealed class Visible : SingleChildWidget
         {
             _visibility = value;
             _oldVisibility = _visibility.Value;
-            Bind(ref _visibility!, value, OnVisibilityChanged, true);
+            SetStateProperty(ref _visibility!, value, static (w, s) => ((Visible)w).OnVisibilityChanged(s));
         }
     }
 
-    private void OnVisibilityChanged(State state)
+    private void OnVisibilityChanged(State? state)
     {
         var currentVisibility = _visibility.Value;
         switch (currentVisibility)

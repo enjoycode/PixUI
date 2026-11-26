@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 
 namespace PixUI.Dynamic.Design;
@@ -37,7 +36,7 @@ public sealed class EventEditor : Widget
         _editButton.Parent = this;
         _deleteButton = new Button(icon: MaterialIcons.Clear)
         {
-            Style = { Fill = ButtonFill.Transparent },
+            Fill = ButtonFill.Transparent,
             Width = _buttonSize,
             Height = _buttonSize,
             OnTap = _ => OnDelete()

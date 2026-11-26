@@ -1,13 +1,30 @@
 namespace PixUI;
 
-[StylableWidget<CardStyle>, BindableWidget]
+[StylableWidget, BindableWidget]
 public sealed partial class Card : SingleChildWidget, ISizable
 {
+    internal static readonly DefaultStyle<ShapeBorder> DefaultShape =
+        new RoundedRectangleBorder(null, BorderRadius.All(Radius.Circular(4)));
+    
     [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Width { get; set; }
 
     [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Height { get; set; }
+    
+    [BindableProperty(defaultValue: "Theme.BackgroundColor")]
+    public partial StyleProperty<Color> Color { get; set; }
+
+    [BindableProperty(defaultValue: "Theme.ShadowColor")]
+    public partial StyleProperty<Color> ShadowColor { get; set; }
+
+    [BindableProperty(defaultValue: "2f")] public partial BindableProperty<float> Elevation { get; set; }
+
+    [BindableProperty(defaultValue: "EdgeInsets.All(4)", listener: "Relayout")]
+    public partial StyleProperty<EdgeInsets> Margin { get; set; }
+
+    [BindableProperty(defaultValue: "Card.DefaultShape", listener: "Relayout")]
+    public partial StyleProperty<ShapeBorder> Shape { get; set; }
 
     public override float? GetWidth() => Width.Value;
 
@@ -26,8 +43,7 @@ public sealed partial class Card : SingleChildWidget, ISizable
             return;
         }
 
-        var style = GetStyle();
-        var margin = style.Margin.Value;
+        var margin = Margin.Value;
         var padding = Padding?.Value ?? EdgeInsets.All(0);
 
         Child.PerformLayout(new(maxSize.Width - margin.Horizontal - padding.Horizontal,
@@ -36,21 +52,20 @@ public sealed partial class Card : SingleChildWidget, ISizable
         SetLayoutSize(Child.W + margin.Horizontal + padding.Horizontal, Child.H + margin.Vertical + padding.Vertical);
     }
 
-    private Rect GetChildRect(CardStyle style)
+    private Rect GetChildRect()
     {
-        var margin = style.Margin.Value;
+        var margin = Margin.Value;
         return Rect.FromLTWH(margin.Left, margin.Top, W - margin.Left - margin.Right,
             H - margin.Top - margin.Bottom);
     }
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
     {
-        var style = GetStyle();
-        var color = style.Color.Value;
-        var shadowColor = style.ShadowColor.Value;
-        var elevation = style.Elevation.Value;
-        var rect = GetChildRect(style);
-        var shape = style.Shape.Value;
+        var color = Color.Value;
+        var shadowColor = ShadowColor.Value;
+        var elevation = Elevation.Value;
+        var rect = GetChildRect();
+        var shape = Shape.Value;
         var outerPath = shape.GetOuterPath(rect);
 
         //先画阴影
@@ -76,27 +91,4 @@ public sealed partial class Card : SingleChildWidget, ISizable
     }
 
     #endregion
-}
-
-[StyleObject<Card>]
-public sealed partial class CardStyle : Style<Card, CardStyle>, IStyle<CardStyle>
-{
-    public static CardStyle? Default { get; set; }
-
-    private static readonly ShapeBorder DefaultShape =
-        new RoundedRectangleBorder(null, BorderRadius.All(Radius.Circular(4)));
-
-    [BindableProperty(defaultValue: "Theme.BackgroundColor")]
-    public partial BindableProperty<Color> Color { get; set; }
-
-    [BindableProperty(defaultValue: "Theme.ShadowColor")]
-    public partial BindableProperty<Color> ShadowColor { get; set; }
-
-    [BindableProperty(defaultValue: "2f")] public partial BindableProperty<float> Elevation { get; set; }
-
-    [BindableProperty(defaultValue: "EdgeInsets.All(4)", listener: "Relayout")]
-    public partial BindableProperty<EdgeInsets> Margin { get; set; }
-
-    [BindableProperty(defaultValue: "DefaultShape", listener: "Relayout")]
-    public partial BindableProperty<ShapeBorder> Shape { get; set; }
 }

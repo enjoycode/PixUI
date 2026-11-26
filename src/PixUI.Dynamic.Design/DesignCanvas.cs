@@ -13,7 +13,7 @@ public sealed class DesignCanvas : View, IDynamicContext
             Padding = EdgeInsets.All(10),
             Child = new Card
             {
-                Style = { Elevation = 10 },
+                Elevation = 10,
                 Child = new Transform(Matrix4.CreateIdentity())
                 {
                     Child = new DesignElement(controller, string.Empty)

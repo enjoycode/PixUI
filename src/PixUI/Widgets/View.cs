@@ -7,10 +7,10 @@ public abstract class View : SingleChildWidget
     public State<Color>? FillColor
     {
         get => _fillColor;
-        set => Bind(ref _fillColor, value, Repaint);
+        set => SetStateProperty(ref _fillColor, value, Repaint);
     }
 
-    public override bool IsOpaque => _fillColor != null && _fillColor.Value.IsOpaque;
+    public override bool IsOpaque => _fillColor is { Value.IsOpaque: true };
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
     {

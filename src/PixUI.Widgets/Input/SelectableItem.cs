@@ -10,7 +10,7 @@ public sealed partial class SelectableItem : SingleChildWidget, IMouseRegion, IS
     {
         _index = index;
         _selectState = selectState;
-        _selectState.AddListener(OnSelectChanged);
+        _selectState.AddListener(this, static (w, s) => ((SelectableItem)w).OnSelectChanged(s));
         _isSelected = _selectState.Value == _index;
 
         MouseRegion = new MouseRegion(() => Cursors.Hand);
@@ -24,7 +24,7 @@ public sealed partial class SelectableItem : SingleChildWidget, IMouseRegion, IS
     private bool _isSelected;
 
     public MouseRegion MouseRegion { get; }
-    
+
     [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Width { get; set; }
 
@@ -37,7 +37,7 @@ public sealed partial class SelectableItem : SingleChildWidget, IMouseRegion, IS
         Repaint();
     }
 
-    private void OnSelectChanged(State state)
+    private void OnSelectChanged(State? state)
     {
         if (_isSelected)
         {

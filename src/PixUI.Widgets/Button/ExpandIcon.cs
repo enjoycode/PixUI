@@ -16,17 +16,13 @@ public sealed class ExpandIcon : SingleChildWidget, IMouseRegion
     {
         MouseRegion = new MouseRegion();
 
-        var iconStyle = Theme.GetDefaultStyle<IconStyle>();
-        if (size != null || color != null)
-        {
-            iconStyle = new IconStyle();
-            if (size != null) iconStyle.Size = size.Value;
-            if (color != null) iconStyle.Color = color.Value;
-        }
+        var icon = new Icon(MaterialIcons.ExpandMore); //TODO: use path
+        if (size != null) icon.Size = size.Value;
+        if (color != null) icon.Color = color.Value;
 
         Child = new RotationTransition(turns)
         {
-            Child = new Icon(MaterialIcons.ExpandMore) { Style = iconStyle }
+            Child = icon
         };
     }
 }

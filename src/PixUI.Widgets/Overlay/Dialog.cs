@@ -26,7 +26,7 @@ public abstract class Dialog : Popup
         _body = BuildBody();
         _child = new Card
         {
-            Style = { Elevation = 20 },
+            Elevation = 20,
             Child = new Column
             {
                 Children =
@@ -94,8 +94,8 @@ public abstract class Dialog : Popup
                 {
                     Children =
                     [
-                        new Icon(MaterialIcons.Help) { Style = { Size = 25, Color = Colors.Red } },
-                        new Text(message) { Style = { TextColor = Colors.Red } }
+                        new Icon(MaterialIcons.Help) { Size = 25, Color = Colors.Red },
+                        new Text(message) { TextColor = Colors.Red }
                     ]
                 }
             },
@@ -261,7 +261,7 @@ public abstract class Dialog : Popup
                     },
                     new Button(null, MaterialIcons.Close)
                     {
-                        Style = { Fill = ButtonFill.Transparent },
+                        Fill = ButtonFill.Transparent,
                         OnTap = _ => _owner.Close(DialogResult.None),
                     },
                 }

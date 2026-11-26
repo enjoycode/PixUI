@@ -16,47 +16,18 @@ public class SourceGeneratorTests
         _testOutputHelper = testOutputHelper;
     }
 
-    private const string BaseStyleObjectCode =
-        """
-        namespace PixUI;
-        
-        [BaseStyleObject("TWidget", "TStyle")]
-        public abstract partial class BaseTextStyle<TWidget, TStyle> : Style<TWidget, TStyle>
-            where TWidget : Widget where TStyle : BaseTextStyle<TWidget, TStyle>, IStyle<TStyle>, new()
-        {
-            [BindableProperty(defaultValue: "Theme.FontSize", listener: "OnFontSizeChanged")]
-            public partial BindableProperty<float> FontSize { get; set; }
-            
-            protected abstract void OnFontSizeChanged(TWidget widget);
-        }
-        """;
-    
-    private const string StyleObjectCode =
-        """
-        namespace PixUI;
-
-        [StyleObject<Button>]
-        public partial class ButtonStyle
-        {
-            [BindableProperty(defaultValue: "12f", validator: "{0} > 0 && {0} < 100", listener: "OnFontSizeChanged")]
-            public partial BindableProperty<float> FontSize { get; set; }
-        }";
-        """;
-
     private const string StylableWidgetCode =
         """
         namespace PixUI;
-        
-        [StylableWidget<ButtonStyle>]
-        public abstract partial class Button
-        {
-        }
 
-        [BindableWidget]
-        public partial class Button<T> : Button
+        [BindableWidget, StylableWidget("ButtonStyle")]
+        public partial class Button<T> : Widget
         {
-            [BindableProperty(defaultValue: "12f", validator: "{0} > 0 && {0} < 100")]
+            [BindableProperty(defaultValue: "12f", validator: "{0} > 0 && {0} < 100", listener: "OnFontSizeChanged")]
             public partial BindableProperty<float> FontSize { get; set; }
+            
+            [BindableProperty(defaultValue: "13", listener: "OnFontSizeChanged")]
+            public partial StyleProperty<int> FontWeight { get; set; }
         }
         """;
 
@@ -72,8 +43,6 @@ public class SourceGeneratorTests
         // We need to create a compilation with the required source code.
         var compilation = CSharpCompilation.Create(nameof(SourceGeneratorTests),
             [
-                CSharpSyntaxTree.ParseText(StyleObjectCode),
-                CSharpSyntaxTree.ParseText(BaseStyleObjectCode),
                 CSharpSyntaxTree.ParseText(StylableWidgetCode)
             ],
             [
@@ -87,8 +56,8 @@ public class SourceGeneratorTests
         // All generated files can be found in 'RunResults.GeneratedTrees'.
         foreach (var syntaxTree in runResult.GeneratedTrees)
         {
-           _testOutputHelper.WriteLine(syntaxTree.FilePath);
-           _testOutputHelper.WriteLine(syntaxTree.GetText().ToString());
+            _testOutputHelper.WriteLine(syntaxTree.FilePath);
+            _testOutputHelper.WriteLine(syntaxTree.GetText().ToString());
         }
 
         // Complex generators should be tested using text comparison.

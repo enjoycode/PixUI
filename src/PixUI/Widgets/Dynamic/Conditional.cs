@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-
 namespace PixUI;
 
 internal sealed class WhenBuilder<T>
@@ -29,7 +26,8 @@ public class Conditional<T> : DynamicView //where T: IEquatable<T>
     public Conditional(State<T> state)
     {
         IsLayoutTight = true;
-        Bind(ref _state!, state, OnStateChanged);
+        SetStateProperty(ref _state!, state, 
+            static (w, s) => ((Conditional<T>)w).OnStateChanged(s));
     }
 
     private readonly State<T> _state;
@@ -58,7 +56,7 @@ public class Conditional<T> : DynamicView //where T: IEquatable<T>
         return this;
     }
 
-    private void OnStateChanged(State state)
+    private void OnStateChanged(State? _)
     {
         var newChild = MakeChildByCondition();
         ReplaceTo(newChild);

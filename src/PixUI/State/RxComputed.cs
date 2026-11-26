@@ -14,37 +14,37 @@ public sealed class RxComputed<T> : State<T>
     private readonly Func<T> _getter;
     private readonly Action<T>? _setter;
 
-    public static RxComputed<string> MakeAsString<R>(State<R> s,
-        Func<R, string>? formatter = null, Func<string, R>? parser = null)
+    public static RxComputed<string> MakeAsString<TR>(State<TR> s,
+        Func<TR, string>? formatter = null, Func<string, TR>? parser = null)
     {
         var computed = new RxComputed<string>(
             formatter == null ? s.ToString : () => formatter(s.Value),
             parser == null ? null : v => s.Value = parser(v)
         );
-        s.AddListener(computed.OnStateChanged);
+        s.AddListener(computed, OnStateChanged);
         return computed;
     }
 
-    public static RxComputed<R> Make<TS, R>(State<TS> source, Func<TS, R> getter, Action<R>? setter = null)
+    public static RxComputed<TR> Make<TS, TR>(State<TS> source, Func<TS, TR> getter, Action<TR>? setter = null)
     {
-        var computed = new RxComputed<R>(() => getter(source.Value), setter);
-        source.AddListener(computed.OnStateChanged);
+        var computed = new RxComputed<TR>(() => getter(source.Value), setter);
+        source.AddListener(computed, OnStateChanged);
         return computed;
     }
 
     public static RxComputed<TS?> MakeNullable<TS>(State<TS> source) where TS : struct
     {
         var computed = new RxComputed<TS?>(() => source.Value, v => source.Value = v ?? default(TS));
-        source.AddListener(computed.OnStateChanged);
+        source.AddListener(computed, OnStateChanged);
         return computed;
     }
 
-    public static RxComputed<R> Make<T1, T2, R>(State<T1> s1, State<T2> s2,
-        Func<T1, T2, R> getter, Action<R>? setter = null)
+    public static RxComputed<TR> Make<T1, T2, TR>(State<T1> s1, State<T2> s2,
+        Func<T1, T2, TR> getter, Action<TR>? setter = null)
     {
-        var computed = new RxComputed<R>(() => getter(s1.Value, s2.Value), setter);
-        s1.AddListener(computed.OnStateChanged);
-        s2.AddListener(computed.OnStateChanged);
+        var computed = new RxComputed<TR>(() => getter(s1.Value, s2.Value), setter);
+        s1.AddListener(computed, OnStateChanged);
+        s2.AddListener(computed, OnStateChanged);
         return computed;
     }
 
@@ -66,9 +66,9 @@ public sealed class RxComputed<T> : State<T>
         }
     }
 
-    private void OnStateChanged(State state)
+    private static void OnStateChanged(object source, State state)
     {
         //考虑加入旧值变量，判断旧值与新值是否变更再通知
-        NotifyValueChanged();
+        ((State)source).NotifyValueChanged();
     }
 }

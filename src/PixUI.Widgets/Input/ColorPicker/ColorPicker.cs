@@ -13,7 +13,7 @@ public sealed partial class ColorPicker : InputBase<EditableText>
         PrefixWidget = new ColorRect().RefBy(ref _colorBox);
         SuffixWidget = new Button(icon: MaterialIcons.ColorLens)
         {
-            Style = { Fill = ButtonFill.Transparent, TextColor = Theme.TextColor },
+            Fill = ButtonFill.Transparent, TextColor = Theme.TextColor,
             OnTap = _ => SwitchPopup(),
         };
     }

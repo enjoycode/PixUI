@@ -8,6 +8,11 @@ public enum SourceGenClassType
     None = 0,
     StylableWidget = 1,
     BindableWidget = 2,
-    StyleObject = 4,
-    BaseStyleObject = 8,
+}
+
+public enum PropertyType
+{
+    BindableProperty = 0,
+    StyleProperty = 1,
+    StateProperty = 2,
 }

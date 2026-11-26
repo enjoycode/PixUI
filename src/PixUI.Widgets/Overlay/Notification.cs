@@ -15,7 +15,7 @@ internal sealed class NotificationEntry : SingleChildWidget
         Child = new Card
         {
             Width = 280,
-            Style = { Color = bgColor },
+            Color = bgColor,
             Child = new Row(VerticalAlignment.Middle, 5)
             {
                 Children =
@@ -24,7 +24,7 @@ internal sealed class NotificationEntry : SingleChildWidget
                     new Expanded() { Child = text },
                     new Button(null, MaterialIcons.Close)
                     {
-                        Style = { Fill = ButtonFill.Transparent, Shape = ButtonShape.Pills },
+                        Fill = ButtonFill.Transparent, Shape = ButtonShape.Pills,
                         OnTap = _ => _controller.Reverse()
                     }
                 }
@@ -128,8 +128,8 @@ public sealed class Notification : Popup
 
     private static void Show(IconData icon, string text, Color textColor, Color bgColor)
     {
-        var iconWidget = new Icon(icon) { Style = { Size = 18, Color = textColor } };
-        var textWidget = new Text(text) { Style = { TextColor = textColor }, MaxLines = 5 };
+        var iconWidget = new Icon(icon) { Size = 18, Color = textColor };
+        var textWidget = new Text(text) { TextColor = textColor, MaxLines = 5 };
 
         var win = UIWindow.Current;
         var exists = win.Overlay.FindEntry(e => e is Notification);

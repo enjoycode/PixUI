@@ -10,6 +10,7 @@ internal sealed class NaviBar : View
 {
     private readonly State<Color> _buttonColor = Colors.White;
     private readonly State<float> _buttonSize = 25;
+    private readonly State<ButtonFill> _buttonFill = ButtonFill.Transparent;
     private readonly PlaygroundContext _context;
 
     public NaviBar(PlaygroundContext context)
@@ -46,12 +47,14 @@ internal sealed class NaviBar : View
     {
         var color = _buttonColor;
         if (type != null)
+        {
             color = _context.ActiveSidePad.ToComputed(s =>
                 s == type ? new Color(0xFF4AC5EA) : new Color(0xFF6A7785));
+        }
 
         return new Button(null, icon)
         {
-            Style = { FontSize = _buttonSize, TextColor = color, Fill = ButtonFill.Transparent },
+            FontSize = _buttonSize, TextColor = color, Fill = _buttonFill,
             OnTap = e => OnClick(type)
         };
     }

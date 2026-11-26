@@ -2,14 +2,8 @@ using System;
 
 namespace PixUI;
 
-[StylableWidget<InputStyle>]
-public abstract partial class InputBase : Widget
-{
-    protected virtual EdgeInsets Padding => EdgeInsets.All(4);
-}
-
-[BindableWidget]
-public abstract partial class InputBase<TEditor> : InputBase, ISizable where TEditor : Widget //, IFocusable
+[BindableWidget, StylableWidget("InputStyle")]
+public abstract partial class InputBase<TEditor> : Widget, ISizable where TEditor : Widget //, IFocusable
 {
     protected InputBase()
     {
@@ -33,9 +27,17 @@ public abstract partial class InputBase<TEditor> : InputBase, ISizable where TEd
         }
     }
 
+    protected virtual EdgeInsets Padding => EdgeInsets.All(4);
+
     public abstract BindableProperty<bool> Readonly { get; set; }
 
     public bool IsReadonly => Readonly is { Value: true };
+
+    [BindableProperty(defaultValue: "Theme.BackgroundColor")]
+    public partial StyleProperty<Color> FillColor { get; set; }
+
+    [BindableProperty(defaultValue: "InputBorder.DefaultOutline", listener: "Relayout")]
+    public partial StyleProperty<InputBorder?> Border { get; set; }
 
     [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Width { get; set; }
@@ -81,11 +83,11 @@ public abstract partial class InputBase<TEditor> : InputBase, ISizable where TEd
 
     #region ====FocusedDecoration====
 
-    private ShapeBorder GetUnFocusedBorder() => GetStyle().Border ?? InputBorder.DefaultOutline;
+    private ShapeBorder GetUnFocusedBorder() => Border.Value ?? InputBorder.DefaultOutline;
 
     private ShapeBorder GetFocusedBorder()
     {
-        var border = GetStyle().Border ?? InputBorder.DefaultOutline;
+        var border = Border.Value ?? InputBorder.DefaultOutline;
         var borderSide = new BorderSide(Theme.FocusedColor, Theme.FocusedBorderWidth);
         return border switch
         {
@@ -155,13 +157,13 @@ public abstract partial class InputBase<TEditor> : InputBase, ISizable where TEd
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
     {
-        var style = GetStyle();
         var bounds = Rect.FromLTWH(0, 0, W, H);
 
         //画背景及边框
-        var fillColor = style.FillColor.Value;
-        if (style.Border != null)
-            style.Border.Paint(canvas, bounds, IsReadonly ? Theme.DisabledBgColor : fillColor);
+        var fillColor = FillColor.Value;
+        var border = Border.Value;
+        if (border != null)
+            border.Paint(canvas, bounds, IsReadonly ? Theme.DisabledBgColor : fillColor);
         else
             canvas.DrawRect(bounds, Paint.Shared(fillColor));
 
@@ -169,23 +171,4 @@ public abstract partial class InputBase<TEditor> : InputBase, ISizable where TEd
     }
 
     #endregion
-}
-
-[StyleObject<InputBase>]
-public sealed partial class InputStyle : Style<InputBase, InputStyle>, IStyle<InputStyle>
-{
-    public static InputStyle? Default { get; set; }
-
-    public InputBorder? Border
-    {
-        get;
-        set
-        {
-            field = value;
-            OnStyleValueChanged(Relayout);
-        }
-    } = InputBorder.DefaultOutline;
-
-    [BindableProperty(defaultValue: "Theme.BackgroundColor")]
-    public partial BindableProperty<Color> FillColor { get; set; }
 }

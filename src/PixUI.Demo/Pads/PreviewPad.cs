@@ -10,7 +10,7 @@ internal sealed class PreviewPad : View
             Padding = EdgeInsets.All(10),
             Child = new Card()
             {
-                Style = { Elevation = 10 },
+                Elevation = 10,
                 Child = new Transform(_scale)
                 {
                     Child = new EmbedPreviewer(context)

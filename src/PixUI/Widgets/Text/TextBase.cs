@@ -1,6 +1,6 @@
 namespace PixUI;
 
-[BindableWidget, StylableWidget<TextWidgetStyle>]
+[BindableWidget, StylableWidget("TextStyle")]
 public abstract partial class TextBase : Widget, ISizable
 {
     private int _maxLines = 1;
@@ -15,6 +15,15 @@ public abstract partial class TextBase : Widget, ISizable
 
     [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Height { get; set; }
+
+    [BindableProperty(defaultValue: "Theme.FontSize", validator: "{0} >= 0", listener: "OnFontSizeChanged")]
+    public partial StyleProperty<float> FontSize { get; set; }
+    
+    [BindableProperty(defaultValue: "PixUI.FontWeight.Normal", listener: "OnFontWeightChanged")]
+    public partial StyleProperty<FontWeight> FontWeight { get; set; }
+
+    [BindableProperty(defaultValue: "Theme.TextColor", listener: "OnTextColorChanged")]
+    public partial StyleProperty<Color> TextColor { get; set; }
 
     protected virtual bool ForceHeight { get; } = false;
 
@@ -36,14 +45,32 @@ public abstract partial class TextBase : Widget, ISizable
         }
     }
 
-    protected virtual void OnTextChanged(State? state)
+    protected virtual void OnTextChanged(State? _)
     {
         ClearCachedParagraph();
         DebugLabel = Text.Value;
         if (this is EditableText)
-            Repaint(state);
+            Repaint();
         else
-            Relayout(state);
+            Relayout();
+    }
+
+    private void OnFontSizeChanged(State<float>? _)
+    {
+        ClearCachedParagraph();
+        Relayout();
+    }
+
+    private void OnFontWeightChanged(State<FontWeight>? _)
+    {
+        ClearCachedParagraph();
+        Repaint();
+    }
+
+    private void OnTextColorChanged(State<Color>? _)
+    {
+        ClearCachedParagraph(); //TODO: fast change paragraph color
+        Repaint();
     }
 
     public void ClearCachedParagraph()
@@ -58,15 +85,14 @@ public abstract partial class TextBase : Widget, ISizable
         //if (_cachedParagraph != null) return;
         CachedParagraph?.Dispose();
 
-        var color = GetStyle().TextColor.Value;
+        var color = TextColor.Value;
         CachedParagraph = BuildParagraphInternal(text, width, color);
     }
 
     protected IParagraph BuildParagraphInternal(string text, float width, in Color color)
     {
-        var style = GetStyle();
-        FontStyle? fontStyle = new FontStyle(style.FontWeight.Value, FontSlant.Upright);
-        return TextPainter.BuildParagraph(text, width, style.FontSize.Value, color, fontStyle, _maxLines, ForceHeight);
+        FontStyle? fontStyle = new FontStyle(FontWeight.Value, FontSlant.Upright);
+        return TextPainter.BuildParagraph(text, width, FontSize.Value, color, fontStyle, _maxLines, ForceHeight);
     }
 
     public sealed override float? GetWidth() => Width.Value;
@@ -128,28 +154,5 @@ public abstract partial class TextBase : Widget, ISizable
     {
         ClearCachedParagraph();
         base.DisposeInternal();
-    }
-}
-
-public sealed class TextWidgetStyle : BaseTextStyle<TextBase, TextWidgetStyle>, IStyle<TextWidgetStyle>
-{
-    public static TextWidgetStyle? Default { get; set; }
-
-    protected override void OnFontSizeChanged(TextBase widget)
-    {
-        widget.ClearCachedParagraph();
-        widget.Relayout();
-    }
-
-    protected override void OnFontWeightChanged(TextBase widget)
-    {
-        widget.ClearCachedParagraph();
-        widget.Repaint();
-    }
-
-    protected override void OnTextColorChanged(TextBase widget)
-    {
-        widget.ClearCachedParagraph();
-        widget.Repaint();
     }
 }

@@ -63,10 +63,10 @@ public abstract class SelectBase<T> : InputBase<TextBase>
 
     public BindableProperty<Color> TextColor
     {
-        get => Editor.GetStyle().TextColor;
+        get => Editor.TextColor.Value;
         set
         {
-            Editor.Style.TextColor = value;
+            Editor.TextColor = value;
             _iconColor.NotifyValueChanged();
         }
     }
@@ -118,7 +118,7 @@ public abstract class SelectBase<T> : InputBase<TextBase>
             {
                 var color = selected.ToComputed(i => i == index ? Colors.White : Colors.Black);
                 return new Text(_labelGetter != null ? _labelGetter(data) : data?.ToString() ?? "")
-                    { Style = { TextColor = color } };
+                    { TextColor = color };
             });
         _listPopup = new ListPopup<T>(Overlay!, optionBuilder, W + 8, Theme.FontSize + 8);
         _listPopup.DataSource = new List<T>(Options);
@@ -191,7 +191,7 @@ internal sealed partial class SelectText : TextBase, IMouseRegion, IFocusable
     {
         BuildParagraph(Text.Value, maxSize.Width);
 
-        var fontHeight = GetStyle().FontSize.Value + 4;
+        var fontHeight = FontSize.Value + 4;
         SetLayoutSize(maxSize.Width, Math.Min(maxSize.Height, fontHeight));
     }
 

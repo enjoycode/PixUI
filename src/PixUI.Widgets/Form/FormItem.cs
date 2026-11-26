@@ -99,16 +99,16 @@ public sealed class FormItem : Widget
     public State<bool>? Visible
     {
         get;
-        init => Bind(ref field, value, OnVisibleChanged, true);
+        init => SetStateProperty(ref field, value, static (w,s) => ((FormItem)w).OnVisibleChanged((State<bool>?)s));
     } = null;
 
     internal void ClearCache() => _cachedLabelParagraph = null;
 
     #region ====Widget Overrides====
 
-    private void OnVisibleChanged(State state)
+    private void OnVisibleChanged(State<bool>? state)
     {
-        IsVisible = ((State<bool>)state).Value;
+        IsVisible = state?.Value ?? true;
         Parent?.Relayout();
     }
 

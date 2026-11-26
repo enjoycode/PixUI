@@ -24,7 +24,6 @@ internal static class TypeHelper
         // Go through all attributes of the class.
         var genClassType = SourceGenClassType.None;
         string? styleType = null;
-        string? widgetType = null;
         foreach (var attributeListSyntax in classDeclarationSyntax.AttributeLists)
         foreach (var attributeSyntax in attributeListSyntax.Attributes)
         {
@@ -35,55 +34,38 @@ internal static class TypeHelper
             var attributeName = attributeSymbol.ContainingType.ToDisplayString();
 
             // Check the full name of the attribute.
-
             if (attributeName == $"{Namespace}.{nameof(SourceGenAttributes.BindableWidgetAttribute)}")
             {
                 genClassType |= SourceGenClassType.BindableWidget;
             }
-            else if (attributeName.StartsWith($"{Namespace}.{nameof(SourceGenAttributes.StylableWidgetAttribute)}<"))
+
+            if (attributeName == $"{Namespace}.{nameof(SourceGenAttributes.StylableWidgetAttribute)}")
             {
-                styleType = GetGenericType(attributeSymbol);
+                GetStyleType(attributeSyntax, out styleType);
                 genClassType |= SourceGenClassType.StylableWidget;
             }
-            else if (attributeName.StartsWith($"{Namespace}.{nameof(SourceGenAttributes.StyleObjectAttribute)}<"))
-            {
-                widgetType = GetGenericType(attributeSymbol);
-                genClassType = SourceGenClassType.StyleObject;
-            }
-            else if (attributeName == $"{Namespace}.{nameof(SourceGenAttributes.BaseStyleObjectAttribute)}")
-            {
-                GetBaseStyleObjectTypes(attributeSyntax, out widgetType, out styleType);
-                genClassType = SourceGenClassType.BaseStyleObject;
-            }
         }
 
-        return new(classDeclarationSyntax, genClassType, widgetType, styleType);
+        return new(classDeclarationSyntax, genClassType, styleType);
     }
 
-    private static string GetGenericType(IMethodSymbol attributeSymbol)
-    {
-        var containingType = attributeSymbol.ContainingType;
-        return containingType is { TypeArguments.Length: > 0 }
-            ? containingType.TypeArguments[0].Name
-            : throw new Exception("Not a GenericType");
-    }
+    // private static string GetGenericType(IMethodSymbol attributeSymbol)
+    // {
+    //     var containingType = attributeSymbol.ContainingType;
+    //     return containingType is { TypeArguments.Length: > 0 }
+    //         ? containingType.TypeArguments[0].Name
+    //         : throw new Exception("Not a GenericType");
+    // }
 
-    private static void GetBaseStyleObjectTypes(AttributeSyntax attribute,
-        out string? widgetType, out string? styleType)
+    private static void GetStyleType(AttributeSyntax attribute, out string? styleType)
     {
-        string? w = null;
         string? s = null;
-        if (attribute.ArgumentList is not null)
+        if (attribute.ArgumentList is not null && attribute.ArgumentList.Arguments.Any())
         {
-            for (var i = 0; i < attribute.ArgumentList.Arguments.Count; i++)
-            {
-                var argument = attribute.ArgumentList.Arguments[i];
-                if (i == 0) w = GetLiteralStringValue(argument.Expression);
-                if (i == 1) s = GetLiteralStringValue(argument.Expression);
-            }
+            var argument = attribute.ArgumentList.Arguments[0];
+            s = GetLiteralStringValue(argument.Expression);
         }
 
-        widgetType = w;
         styleType = s;
     }
 
@@ -100,6 +82,7 @@ internal static class TypeHelper
                 if (ModelExtensions.GetDeclaredSymbol(semanticModel, property) is not IPropertySymbol propertySymbol)
                     continue;
 
+                var propertyType = PropertyType.StateProperty;
                 string? defaultValue = null;
                 string? validator = null;
                 string? listener = null;
@@ -173,17 +156,15 @@ internal static class TypeHelper
 internal readonly struct SourceGenClassInfo
 {
     public SourceGenClassInfo(ClassDeclarationSyntax classDeclaration,
-        SourceGenClassType genType, string? widgetType = null, string? styleType = null)
+        SourceGenClassType genType, string? styleType = null)
     {
         ClassDeclaration = classDeclaration;
         GenType = genType;
-        WidgetType = widgetType;
         StyleType = styleType;
     }
 
     public ClassDeclarationSyntax ClassDeclaration { get; }
     public SourceGenClassType GenType { get; }
-    public string? WidgetType { get; }
     public string? StyleType { get; }
 }
 
@@ -197,9 +178,21 @@ internal readonly struct BindablePropertyInfo
         DefaultValue = defaultValue ?? "default";
         Validator = validator;
         Listener = string.IsNullOrEmpty(listener) ? "Repaint" : listener!;
+
+        if (propertySymbol.Type is INamedTypeSymbol propType)
+        {
+            //TODO: 暂简单判断名称
+            PropertyType = propType.Name switch
+            {
+                "BindableProperty" => PropertyType.BindableProperty,
+                "StyleProperty" => PropertyType.StyleProperty,
+                _ => PropertyType.StateProperty
+            };
+        }
     }
 
     public IPropertySymbol PropertySymbol { get; }
+    public PropertyType PropertyType { get; }
     public string Modifiers { get; }
     public string DefaultValue { get; }
     public string? Validator { get; }

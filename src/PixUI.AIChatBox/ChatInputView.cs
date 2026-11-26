@@ -13,17 +13,18 @@ internal sealed class ChatInputView : View
             {
                 Children =
                 [
-                    new TextInput(_input) { Style = { Border = null }, HintText = "Describe the task for the agent" },
+                    new TextInput(_input)
+                        { Border = new RxValue<InputBorder?>(null), HintText = "Describe the task for the agent" },
                     new Row()
                     {
                         Children =
                         [
                             new Button(icon: MaterialIcons.Add)
-                                { Style = { Fill = ButtonFill.Transparent, Shape = ButtonShape.Pills } },
+                                { Fill = ButtonFill.Transparent, Shape = ButtonShape.Pills },
                             new Expanded(),
                             new Button(icon: MaterialIcons.Upload)
                             {
-                                Style = { Fill = ButtonFill.Transparent, Shape = ButtonShape.Pills },
+                                Fill = ButtonFill.Transparent, Shape = ButtonShape.Pills,
                                 OnTap = _ => SendMessage()
                             }
                         ]

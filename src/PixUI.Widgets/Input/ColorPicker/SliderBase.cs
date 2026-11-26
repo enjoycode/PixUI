@@ -7,7 +7,7 @@ public abstract class SliderBase : Widget, IMouseRegion
     protected SliderBase(State<double> value)
     {
         _value = value;
-        _value.AddListener(_ => Repaint());
+        _value.AddListener(this, Repaint);
 
         MouseRegion = new MouseRegion();
         MouseRegion.PointerDown += OnPointerDown;

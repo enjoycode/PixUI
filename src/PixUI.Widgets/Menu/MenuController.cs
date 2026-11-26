@@ -2,8 +2,7 @@ namespace PixUI;
 
 internal sealed class MenuController
 {
-    internal TextWidgetStyle TextStyle { get; set; } = new();
-    internal IconStyle IconStyle { get; set; } = new();
+    internal State<Color> TextColor = Theme.TextColor.Value;
 
     public EdgeInsets ItemPadding { get; } = EdgeInsets.Only(8, 5, 8, 5);
 
@@ -13,11 +12,7 @@ internal sealed class MenuController
 
     public Color Color
     {
-        set
-        {
-            TextStyle.TextColor = value;
-            IconStyle.Color = value;
-        }
+        set => TextColor.Value = value;
     }
 
     public Color HoverColor { get; set; } = Theme.AccentColor;

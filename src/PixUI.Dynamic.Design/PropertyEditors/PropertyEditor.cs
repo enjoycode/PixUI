@@ -44,7 +44,7 @@ public sealed class PropertyEditor : Widget
             _bindingColorState = new RxProxy<Color>(() =>
                 Element.Data.HasBindToState(propertyMeta.Name, out _) ? 0xFF57A64A : Colors.Black);
             _bindButton = BuildBindButton();
-            _bindButton.Style.TextColor = _bindingColorState;
+            _bindButton.TextColor = _bindingColorState;
             _bindButton.OnTap = _ => BindPropertyToState(element, propertyMeta);
         }
 
@@ -64,14 +64,14 @@ public sealed class PropertyEditor : Widget
     private readonly Button? _bindButton;
     private readonly State<Color>? _bindingColorState; //用于表示状态属性是否绑定
 
-    private static readonly ButtonStyle ButtonStyle = new() {Fill = ButtonFill.Transparent};
+    private static readonly State<ButtonFill> ButtonFill = PixUI.ButtonFill.Transparent;
     private static readonly float ButtonSize = 20f;
 
     private Button BuildBindButton()
     {
         var button = new Button(icon: MaterialIcons.Link)
         {
-            Style = ButtonStyle,
+            Fill = ButtonFill,
             Width = ButtonSize,
             Height = ButtonSize
         };
@@ -83,7 +83,7 @@ public sealed class PropertyEditor : Widget
     {
         var button = new Button(icon: MaterialIcons.Clear)
         {
-            Style =  ButtonStyle,
+            Fill = ButtonFill,
             Width = ButtonSize,
             Height = ButtonSize,
         };

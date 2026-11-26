@@ -20,12 +20,12 @@ public class ListPopup<T> : Popup
         _listViewController = new ListViewController<T>();
         _child = new Card
         {
-            Width = popupWidth, Style = { Elevation = 8 },
+            Width = popupWidth, Elevation = 8,
             Child = new ListView<T>(BuildItem, null, _listViewController)
         };
         _child.Parent = this;
 
-        _selectState.AddListener(OnSelectChanged);
+        _selectState.AddListener(this, static (w, s) => ((ListPopup<T>)w).OnSelectChanged(s));
     }
 
     private readonly ListViewController<T> _listViewController;
@@ -96,7 +96,7 @@ public class ListPopup<T> : Popup
 
     #region ====EventHandlers====
 
-    private void OnSelectChanged(State state)
+    private void OnSelectChanged(State? state)
     {
         if (_selectByTap && _selectState.Value >= 0)
         {
@@ -143,9 +143,9 @@ public class ListPopup<T> : Popup
         if (DataSource == null) return;
 
         //计算弹窗的高度
-        var cardStyle = _child.GetStyle();
+        var margin = _child.Margin.Value;
         var maxHeight = Math.Min(_itemExtent * _maxShowItems, DataSource.Count * _itemExtent);
-        var cardMarginTotalHeight = cardStyle.Margin.Value.Top + cardStyle.Margin.Value.Bottom;
+        var cardMarginTotalHeight = margin.Top + margin.Bottom;
 
         _child.PerformLayout(_child.Width.Value!.Value, maxHeight + cardMarginTotalHeight);
         SetLayoutSize(_child.W, _child.H);

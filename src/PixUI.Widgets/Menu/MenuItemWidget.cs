@@ -34,17 +34,17 @@ internal sealed class MenuItemWidget : Widget, IMouseRegion
 
         if (MenuItem.Icon != null)
         {
-            _icon = new Icon(MenuItem.Icon.Value) { Style = _controller.IconStyle };
+            _icon = new Icon(MenuItem.Icon.Value) { Color = _controller.TextColor };
             _icon.Parent = this;
         }
 
-        _label = new Text(MenuItem.Label ?? string.Empty) { Style = _controller.TextStyle };
+        _label = new Text(MenuItem.Label ?? string.Empty) { TextColor = _controller.TextColor };
         _label.Parent = this;
 
         if (MenuItem.Type == MenuItemType.SubMenu)
         {
             _expander = new Icon(inPopup ? MaterialIcons.ChevronRight : MaterialIcons.ExpandMore)
-                { Style = _controller.IconStyle };
+                { Color = _controller.TextColor };
             _expander.Parent = this;
         }
     }

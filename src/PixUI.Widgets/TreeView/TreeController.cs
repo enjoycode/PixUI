@@ -38,10 +38,8 @@ public sealed class TreeController<T>
 
     #region ----Shared Node Styles----
 
-    internal readonly TextWidgetStyle SelectedTextStyle = new() { TextColor = Theme.FocusedColor};
-    internal readonly TextWidgetStyle NormalTextStyle = new() { TextColor = Colors.Black}; //TODO: fix color
-    internal readonly IconStyle SelectedIconStyle = new() { Color = Theme.FocusedColor };
-    internal readonly IconStyle NormalIconStyle = new() { Color = Colors.Black }; //TODO: fix color
+    internal readonly DefaultStyle<Color> SelectedColor = Theme.FocusedColor;
+    internal readonly DefaultStyle<Color> NormalColor = Theme.TextColor;
 
     #endregion
 

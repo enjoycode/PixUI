@@ -7,14 +7,14 @@ public sealed class EdgeInsetsEditor : ValueEditorBase
 {
     public EdgeInsetsEditor(State<EdgeInsets?> state, DesignElement element) : base(element)
     {
-        Bind(ref _state!, state, OnValueChanged, true);
+        SetStateProperty(ref _state!, state, static (w, s) => ((EdgeInsetsEditor)w).OnValueChanged(s));
         Child = new TextInput(_text) { OnCommitChanges = OnCommitChanges };
     }
 
     private readonly State<EdgeInsets?> _state;
     private readonly State<string> _text = string.Empty;
 
-    private void OnValueChanged(State state)
+    private void OnValueChanged(State? state)
     {
         if (_state.Value == null)
         {

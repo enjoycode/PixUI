@@ -8,12 +8,12 @@ public sealed class ColorEditor : ValueEditorBase
 
     public ColorEditor(State<Color?> state, DesignElement element) : base(element)
     {
-        Bind(ref _state!, state, OnValueChanged, true);
+        SetStateProperty(ref _state!, state, static (w, s) => ((ColorEditor)w).OnValueChanged(s));
 
         var colorState = state.ToNoneNullable(Color.Empty);
         Child = new TextInput(_text)
         {
-            Suffix = new Icon(MaterialIcons.Square) { Style = { Color = colorState } },
+            Suffix = new Icon(MaterialIcons.Square) { Color = colorState },
             OnCommitChanges = OnCommitChanges,
         };
     }
@@ -21,7 +21,7 @@ public sealed class ColorEditor : ValueEditorBase
     private readonly State<Color?> _state;
     private readonly State<string> _text = string.Empty;
 
-    private void OnValueChanged(State state)
+    private void OnValueChanged(State? state)
     {
         _text.Value = _state.Value == null ? string.Empty : ((uint)_state.Value).ToString("X8");
     }

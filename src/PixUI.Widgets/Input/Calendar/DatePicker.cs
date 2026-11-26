@@ -14,7 +14,7 @@ public sealed partial class DatePicker : InputBase<EditableText>
 
         SuffixWidget = new Button(icon: MaterialIcons.CalendarMonth)
         {
-            Style = { Fill = ButtonFill.Transparent, TextColor = Theme.TextColor },
+            Fill = ButtonFill.Transparent, TextColor = Theme.TextColor,
             OnTap = _ => SwitchPopup(),
         }.RefBy(ref _button);
     }
@@ -138,7 +138,7 @@ public sealed partial class DatePicker : InputBase<EditableText>
 
     protected override void DisposeInternal()
     {
-        Readonly.State?.RemoveByTarget(this);
+        Readonly.State?.RemoveAllListener(this);
         base.DisposeInternal();
     }
 }

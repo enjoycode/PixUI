@@ -12,7 +12,7 @@ public sealed class ImageBox : Widget
         init
         {
             _imgSrc = value;
-            _imgSrc.AddListener(OnImageSourceChanged);
+            SetStateProperty(ref _imgSrc!, value, static (w, s) => ((ImageBox)w).OnImageSourceChanged(s));
             _imgSrc.Value.OnLoaded = OnImageLoaded;
         }
     }
@@ -27,13 +27,13 @@ public sealed class ImageBox : Widget
         }
     }
 
-    private void OnImageSourceChanged(State imgSrc)
+    private void OnImageSourceChanged(State? imgSrc)
     {
         _imgSrc.Value.OnLoaded = OnImageLoaded;
-        Relayout(imgSrc);
+        Relayout();
     }
 
-    private void OnImageLoaded() => Relayout(_imgSrc);
+    private void OnImageLoaded() => Relayout();
 
     protected override void OnLayout(Size maxSize)
     {

@@ -10,7 +10,7 @@ public sealed class ColorPickerPopup : Popup
         AutoFitInWindowWidth = true;
         _child = new Card
         {
-            Style = { Elevation = 8 },
+            Elevation = 8,
             Padding = EdgeInsets.All(5),
             Child = new ColorPalette(value)
         };

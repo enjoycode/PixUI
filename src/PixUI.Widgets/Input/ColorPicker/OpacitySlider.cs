@@ -8,7 +8,7 @@ public sealed class OpacitySlider : SliderBase
         MaxValue = 255;
 
         _hsl = hsl;
-        _hsl.AddListener(_ => Repaint());
+        _hsl.AddListener(this, Repaint);
     }
 
     private readonly State<Color> _hsl;
@@ -25,7 +25,7 @@ public sealed class OpacitySlider : SliderBase
         DrawChessBoards(canvas, sliderRect);
 
         //Draw linear
-        var paint = PixUI.Paint.Shared();
+        var paint = Paint.Shared();
         var noAlphaColor = _hsl.Value;
         using var linear = Shader.CreateLinearGradient(new Point(sliderRect.X, 0), new Point(sliderRect.Right, 0),
             [Colors.Transparent, noAlphaColor], [0, 1], TileMode.Clamp);
@@ -46,7 +46,7 @@ public sealed class OpacitySlider : SliderBase
         var checkSize = 4f;
         var checkColor = new Color(0xFFD0D0D0);
         var line = 0;
-        var paint = PixUI.Paint.Shared(checkColor);
+        var paint = Paint.Shared(checkColor);
         while (y + checkSize <= rect.Bottom)
         {
             var check = line % 2 == 0;

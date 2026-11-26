@@ -1,43 +1,118 @@
-using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace PixUI;
 
 public abstract class State : IDisposable
 {
-    private List<Action<State>>? _bindings;
+    private ListenerInfo[]? _listeners;
+    private int _count;
+    private const int DefaultInitialCapacity = 2;
 
     public abstract bool Readonly { get; }
 
-    public void AddListener(Action<State> action)
+    protected virtual bool Listenable => true;
+
+    public void AddListener(object listener, Action<object, State> action)
     {
-        _bindings ??= new List<Action<State>>();
-        _bindings.Add(action);
+        if (!Listenable) return;
+        _listeners ??= new ListenerInfo[2];
+
+        if (_count >= _listeners.Length)
+        {
+            var newSize = _count == DefaultInitialCapacity
+                ? DefaultInitialCapacity * 2
+                : (int)(_count * 1.5);
+
+            var dest = new ListenerInfo[newSize];
+            Array.Copy(_listeners, 0, dest, 0, _count);
+            _listeners = dest;
+        }
+
+        UnsafeGetEntryRef(_count) = new ListenerInfo(listener, action);
+        _count++;
     }
 
-    public void RemoveListener(Action<State> action)
+    public void RemoveListener(object listener, Action<object, State> action)
     {
-        _bindings?.RemoveAll(b => ReferenceEquals(b, action));
+        if (!Listenable || _listeners == null) return;
+        for (var i = _count - 1; i >= 0; i--)
+        {
+            ref var item = ref UnsafeGetEntryRef(i);
+            if (ReferenceEquals(item.Listener, listener) && ReferenceEquals(item.Action, action))
+                RemoveAt(i);
+        }
     }
 
-    public void RemoveByTarget(object target)
+    public void RemoveAllListener(object listener)
     {
-        Debug.Assert(target != null);
-        _bindings?.RemoveAll(b => ReferenceEquals(b.Target, target));
+        if (!Listenable || _listeners == null) return;
+        for (var i = _count - 1; i >= 0; i--)
+        {
+            ref var entry = ref UnsafeGetEntryRef(i);
+            if (ReferenceEquals(entry.Listener, listener))
+                RemoveAt(i);
+        }
+    }
+
+    private void RemoveAt(int index)
+    {
+        if (index >= _count || index < 0) throw new IndexOutOfRangeException();
+
+        --_count;
+        if (index < _count)
+            Array.Copy(_listeners!, index + 1, _listeners!, index, _count - index);
+
+        UnsafeGetEntryRef(_count) = default;
     }
 
     public void NotifyValueChanged()
     {
-        if (_bindings == null || _bindings.Count == 0) return;
-
-        for (var i = 0; i < _bindings.Count; i++)
+        if (_listeners == null) return;
+        for (var i = 0; i < _count; i++)
         {
-            _bindings[i](this);
+            ref var entry = ref UnsafeGetEntryRef(i);
+            entry.Action.Invoke(entry.Listener, this);
         }
     }
 
-    public static State<TValue> Unbind<TValue>(TValue value) => new UnbindState<TValue>(value);
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private ref ListenerInfo UnsafeGetEntryRef(int index)
+    {
+#if !DEBUG
+        // This type is performance critical: in release mode, skip any bound check the JIT compiler couldn't elide.
+        // The index parameter should always be correct when calling this method: no unchecked user input should get here.
+        return ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_listeners!), (uint)index);
+#else
+        return ref _listeners![index];
+#endif
+    }
 
-    public virtual void Dispose() => _bindings?.Clear();
+    private readonly struct ListenerInfo
+    {
+        public ListenerInfo(object listener, Action<object, State> action)
+        {
+            Listener = listener;
+            Action = action;
+        }
+
+        public readonly object Listener;
+        public readonly Action<object, State> Action;
+    }
+
+    public static State<TValue> Unbind<TValue>(TValue value) => new UnbindState<TValue>(value);
+    public static State<TValue> DefaultStyle<TValue>(TValue value) => new DefaultStyle<TValue>(value);
+
+    public virtual void Dispose()
+    {
+        GC.SuppressFinalize(this);
+        if (_listeners == null) return;
+        for (var i = _count - 1; i >= 0; i--)
+        {
+            UnsafeGetEntryRef(i) = default;
+        }
+
+        _count = 0;
+    }
 }
 
 public abstract class State<T> : State
@@ -89,12 +164,38 @@ internal sealed class UnbindState<T> : State<T>
     private readonly T _value;
 
     public override bool Readonly => true;
+    protected override bool Listenable => false;
 
     public override T Value
     {
         get => _value;
         set => throw new InvalidOperationException("UnbindState cannot change the value.");
     }
+}
+
+/// <summary>
+/// 用于主题的默认样式
+/// </summary>
+public sealed class DefaultStyle<T> : State<T>
+{
+    public DefaultStyle(T value)
+    {
+        _value = value;
+    }
+
+    private readonly T _value;
+
+    public override bool Readonly => true;
+    protected override bool Listenable => false;
+
+    public override T Value
+    {
+        get => _value;
+        set => throw new InvalidOperationException("DefaultStyle cannot change the value.");
+    }
+
+    public static implicit operator DefaultStyle<T>(T value) => new(value);
+    public static implicit operator T(DefaultStyle<T> style) => style.Value;
 }
 
 public static class StateExtensions

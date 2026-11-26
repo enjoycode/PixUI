@@ -39,7 +39,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable
     /// <summary>
     /// 字体行高
     /// </summary>
-    private float FontHeight => GetStyle().FontSize.Value + 4;
+    private float FontHeight => FontSize.Value + 4;
 
     protected override bool ForceHeight => true;
 

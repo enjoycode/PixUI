@@ -2,7 +2,7 @@ using System;
 
 namespace PixUI;
 
-[StylableWidget<ButtonStyle>, BindableWidget]
+[StylableWidget, BindableWidget]
 public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
 {
     public Button()
@@ -34,6 +34,8 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
     private Action<PointerEvent>? _tapAction;
     private readonly HoverDecoration _hoverDecoration;
 
+    #region ====BindableProperties====
+
     [BindableProperty(defaultValue: "string.Empty", listener: "OnTextChanged")]
     public partial BindableProperty<string> Text { get; set; }
 
@@ -48,6 +50,33 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
 
     [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Height { get; set; }
+
+    #endregion
+
+    #region ====StyleProperties====
+
+    internal static readonly DefaultStyle<ButtonFill> DefaultButtonFill = ButtonFill.Solid;
+    internal static readonly DefaultStyle<ButtonShape> DefaultButtonShape = ButtonShape.Standard;
+    internal static readonly DefaultStyle<Color> DefaultFillColor = new Color(0xFF3880FF);
+    internal static readonly DefaultStyle<Color> DefaultLightTextColor = Theme.BackgroundColor;
+    internal static readonly DefaultStyle<Color> DefaultDarkTextColor = Theme.TextColor;
+
+    [BindableProperty(defaultValue: "Button.DefaultButtonFill", listener: "OnFillChanged")]
+    public partial StyleProperty<ButtonFill> Fill { get; set; }
+
+    [BindableProperty(defaultValue: "Button.DefaultButtonShape")]
+    public partial StyleProperty<ButtonShape> Shape { get; set; }
+
+    [BindableProperty(defaultValue: "Button.DefaultFillColor")]
+    public partial StyleProperty<Color> FillColor { get; set; }
+
+    [BindableProperty(defaultValue: "Theme.FontSize", validator: "{0} >= 0", listener: "OnFontSizeChanged")]
+    public partial StyleProperty<float> FontSize { get; set; }
+
+    [BindableProperty(defaultValue: "Button.DefaultLightTextColor", listener: "OnTextColorChanged")]
+    public partial StyleProperty<Color> TextColor { get; set; }
+
+    #endregion
 
     public MouseRegion MouseRegion { get; }
     public FocusNode FocusNode { get; }
@@ -72,21 +101,12 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
         }
         else
         {
-            var style = GetStyle();
             if (_textWidget == null)
             {
                 _textWidget = new Text();
                 _textWidget.Parent = this;
-                if (!style.IsDefault)
-                {
-                    _textWidget.Style.TextColor = style.TextColor;
-                    _textWidget.Style.FontSize = style.FontSize;
-                }
-                else
-                {
-                    _textWidget.Style.TextColor =
-                        style.Fill.Value == ButtonFill.Solid ? Theme.BackgroundColor : Theme.TextColor;
-                }
+                _textWidget.TextColor = TextColor;
+                _textWidget.FontSize = FontSize;
             }
 
             _textWidget.Text = Text.Value;
@@ -95,7 +115,7 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
         Relayout();
     }
 
-    private void OnIconChanged(State? state)
+    private void OnIconChanged(State? _)
     {
         if (Icon.Value.IsEmpty)
         {
@@ -108,21 +128,12 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
         }
         else
         {
-            var style = GetStyle();
             if (_iconWidget == null)
             {
                 _iconWidget = new Icon();
                 _iconWidget.Parent = this;
-                if (!style.IsDefault)
-                {
-                    _iconWidget.Style.Color = style.TextColor;
-                    _iconWidget.Style.Size = style.FontSize;
-                }
-                else
-                {
-                    _iconWidget.Style.Color =
-                        style.Fill.Value == ButtonFill.Solid ? Theme.BackgroundColor : Theme.TextColor;
-                }
+                _iconWidget.Color = TextColor;
+                _iconWidget.Size = FontSize;
             }
 
             _iconWidget.Data = Icon.Value;
@@ -131,36 +142,36 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
         Relayout();
     }
 
-    internal void OnFontSizeChanged()
+    private void OnFontSizeChanged(State? _)
     {
-        var style = GetStyle();
-        _textWidget?.Style.FontSize = style.FontSize;
-        _iconWidget?.Style.Size = style.FontSize;
+        _textWidget?.FontSize = FontSize;
+        _iconWidget?.Size = FontSize;
         Relayout();
     }
 
-    internal void OnFontWeightChanged() { }
+    private void OnFontWeightChanged(State? _) { }
 
-    internal void OnFillChanged()
+    private void OnFillChanged(State? _)
     {
-        var style = GetStyle();
-        if (IsLocalStyle && style.TextColor.IsBinding)
-            return;
+        if (!TextColor.IsDefault)
+        {
+            Repaint();
+            return; //已指定颜色
+        }
 
-        var textColor = style.Fill.Value == ButtonFill.Solid ? Theme.BackgroundColor : Theme.TextColor;
-        _textWidget?.Style.TextColor = textColor;
-        _iconWidget?.Style.Color = textColor;
+        var textColor = Fill.Value == ButtonFill.Solid ? DefaultLightTextColor : DefaultDarkTextColor;
+        _textWidget?.TextColor = textColor;
+        _iconWidget?.Color = textColor;
         Repaint();
     }
 
-    internal void OnTextColorChanged()
+    private void OnTextColorChanged(State? _)
     {
-        var style = GetStyle();
-        _textWidget?.Style.TextColor = style.TextColor;
-        _iconWidget?.Style.Color = style.TextColor;
+        _textWidget?.TextColor = TextColor;
+        _iconWidget?.Color = TextColor;
     }
 
-    private void OnEnabledChanged(State? state)
+    private void OnEnabledChanged(State? _)
     {
         //考虑修改MouseRegion的光标，并且禁止Hover装饰
         Repaint();
@@ -195,7 +206,7 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
 
     private ShapeBorder GetHoverShaper()
     {
-        switch (GetStyle().Shape.Value)
+        switch (Shape.Value)
         {
             case ButtonShape.Square:
                 return new RoundedRectangleBorder(); //TODO: use RectangleBorder
@@ -211,7 +222,7 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
     private Rect GetHoverBounds()
     {
         //Icon only 特殊处理
-        if (_iconWidget != null && _textWidget == null && GetStyle().Fill.Value == ButtonFill.Transparent)
+        if (_iconWidget != null && _textWidget == null && Fill.Value == ButtonFill.Transparent)
             return Rect.FromLTWH(_iconWidget.X, _iconWidget.Y, _iconWidget.W, _iconWidget.H);
         return Rect.FromLTWH(0, 0, W, H);
     }
@@ -252,8 +263,10 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
     {
-        var style = GetStyle();
-        PaintShape(canvas, style);
+        var fill = Fill.Value;
+        var fillColor = FillColor.Value;
+        var shape = Shape.Value;
+        PaintShape(canvas, shape, fill, fillColor);
 
         if (_iconWidget != null)
         {
@@ -270,22 +283,22 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
         }
 
         if (!Enabled.Value)
-            PaintMask(canvas, Colors.Gray.WithAlpha(128), style);
+            PaintMask(canvas, Colors.Gray.WithAlpha(128), shape, fill);
         else if (_drawMask)
-            PaintMask(canvas, Colors.Gray.WithAlpha(128), style);
+            PaintMask(canvas, Colors.Gray.WithAlpha(128), shape, fill);
     }
 
-    private void PaintShape(ICanvas canvas, ButtonStyle style)
+    private void PaintShape(ICanvas canvas, ButtonShape shape, ButtonFill fill, Color fillColor)
     {
-        if (style.Fill.Value == ButtonFill.Transparent) return;
+        if (fill == ButtonFill.Transparent) return;
 
         var paint = Paint.Shared();
-        paint.Style = style.Fill.Value == ButtonFill.Solid ? PaintStyle.Fill : PaintStyle.Stroke;
+        paint.Style = fill == ButtonFill.Solid ? PaintStyle.Fill : PaintStyle.Stroke;
         //paint.StrokeWidth = style.Fill == ButtonFill.Outline ? (_borderWidth?.Value ?? 2) : 0;
-        paint.IsAntialias = style.Shape.Value != ButtonShape.Square;
-        paint.Color = style.FillColor.Value;
+        paint.IsAntialias = shape != ButtonShape.Square;
+        paint.Color = fillColor;
 
-        switch (style.Shape.Value)
+        switch (shape)
         {
             case ButtonShape.Square:
                 canvas.DrawRect(Rect.FromLTWH(0, 0, W, H), paint);
@@ -308,16 +321,16 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
         }
     }
 
-    private void PaintMask(ICanvas canvas, Color color, ButtonStyle style)
+    private void PaintMask(ICanvas canvas, Color color, ButtonShape shape, ButtonFill fill)
     {
         var paint = Paint.Shared(color);
-        paint.IsAntialias = style.Shape.Value != ButtonShape.Square;
+        paint.IsAntialias = shape != ButtonShape.Square;
 
         var x = 0f;
         var y = 0f;
         var w = W;
         var h = H;
-        if (_iconWidget != null && _textWidget == null && style.Fill.Value == ButtonFill.Transparent)
+        if (_iconWidget != null && _textWidget == null && fill == ButtonFill.Transparent)
         {
             x = _iconWidget.X;
             y = _iconWidget.Y;
@@ -325,7 +338,7 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
             h = _iconWidget.H;
         }
 
-        switch (style.Shape.Value)
+        switch (shape)
         {
             case ButtonShape.Standard:
             {
@@ -368,31 +381,4 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
     }
 
     #endregion
-}
-
-[StyleObject<Button>]
-public sealed partial class ButtonStyle : BaseTextStyle<Button, ButtonStyle>, IStyle<ButtonStyle>
-{
-    public static ButtonStyle? Default { get; set; }
-
-    protected override Color DefaultTextColor => Colors.White;
-
-    //TODO: change to Shape property for lerp & BorderWidth & BorderColor
-
-    [BindableProperty(defaultValue: "ButtonFill.Solid", listener: "OnFillChanged")]
-    public partial BindableProperty<ButtonFill> Fill { get; set; }
-
-    [BindableProperty(defaultValue: "ButtonShape.Standard")]
-    public partial BindableProperty<ButtonShape> Shape { get; set; }
-
-    [BindableProperty(defaultValue: "new Color(0xFF3880FF)")]
-    public partial BindableProperty<Color> FillColor { get; set; }
-
-    private static void OnFillChanged(Button widget) => widget.OnFillChanged();
-
-    protected override void OnFontSizeChanged(Button widget) => widget.OnFontSizeChanged();
-
-    protected override void OnFontWeightChanged(Button widget) => widget.OnFontWeightChanged();
-
-    protected override void OnTextColorChanged(Button widget) => widget.OnTextColorChanged();
 }

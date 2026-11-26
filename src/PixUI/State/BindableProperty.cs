@@ -26,6 +26,8 @@ public readonly struct BindableProperty<T>
 
     public bool IsBinding => _state != null;
 
+    public void OnOwnerDispose(Widget owner) => _state?.RemoveAllListener(owner);
+
     public static implicit operator BindableProperty<T>(T value) => new(value);
 
     public static implicit operator BindableProperty<T>(State<T> state) => new(state);

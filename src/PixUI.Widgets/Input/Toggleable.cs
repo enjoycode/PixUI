@@ -20,7 +20,7 @@ public abstract class Toggleable : Widget, IMouseRegion
     protected void InitState(State<bool?> value, bool tristate)
     {
         _triState = tristate;
-        Bind(ref Value!, value, OnValueChanged);
+        SetStateProperty(ref Value!, value, static (w, s) => ((Toggleable)w).OnValueChanged(s));
         PositionController = new AnimationController(100, value.Value != null && value.Value.Value ? 1 : 0);
         PositionController.ValueChanged += OnPositionValueChanged;
     }
@@ -59,7 +59,7 @@ public abstract class Toggleable : Widget, IMouseRegion
 
     private void OnPositionValueChanged() => Repaint();
 
-    private void OnValueChanged(State state)
+    private void OnValueChanged(State? state)
     {
         ValueChanged?.Invoke(Value.Value);
         AnimateToValue();

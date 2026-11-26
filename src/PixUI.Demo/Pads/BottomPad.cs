@@ -16,7 +16,9 @@ internal sealed class BottomPad : View
             .AddButtonColumn("Goto",
                 (p, _) => new Button(icon: MaterialIcons.NextPlan)
                 {
-                    Style = _gotoStyle,
+                    Fill = _gotoFill,
+                    Shape = _gotoShape,
+                    FontSize = _gotoSize,
                     OnTap = _ => context.GotoProblem(p)
                 }, 80);
     }
@@ -28,8 +30,9 @@ internal sealed class BottomPad : View
             $"[{span.StartLinePosition.Line + 1}, {span.StartLinePosition.Character}] - [{span.EndLinePosition.Line + 1}, {span.EndLinePosition.Character}]";
     }
 
-    private readonly ButtonStyle _gotoStyle = new()
-        { Fill = ButtonFill.Transparent, Shape = ButtonShape.Pills, FontSize = 20 };
+    private readonly State<ButtonFill> _gotoFill = ButtonFill.Transparent;
+    private readonly State<ButtonShape> _gotoShape = ButtonShape.Pills;
+    private readonly State<float> _gotoSize = 20;
 
     private readonly CellStyle _errorCellStyle = new() { TextColor = Colors.Red };
     private readonly CellStyle _warnCellStyle = new() { TextColor = 0xFFFFC763 };

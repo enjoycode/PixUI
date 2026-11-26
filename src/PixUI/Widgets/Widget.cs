@@ -365,55 +365,91 @@ public abstract partial class Widget : IDisposable
 
     #endregion
 
-    #region ====Style Methods====
+    #region ====State & Style Methods====
 
     /// <summary>
-    /// 获取本地样式属性，如无则创建实例
+    /// 设置状态属性
     /// </summary>
-    protected static TStyle GetLocalStyleProperty<TWidget, TStyle>(TWidget widget, ref TStyle? local)
-        where TWidget : Widget where TStyle : Style<TWidget, TStyle>, new()
+    protected void SetStateProperty<TValue>(ref State<TValue>? field,
+        State<TValue>? newValue, Action<object, State?> action)
     {
-        if (local != null) return local;
-
-        local = new TStyle();
-        local.AddWidget(widget);
-        return local;
+        if (ReferenceEquals(field, newValue)) return;
+        var changed = field == null || newValue == null || newValue is UnbindState<string> ||
+                      !EqualityComparer<TValue>.Default.Equals(field.Value, newValue.Value);
+        field?.RemoveListener(this, action);
+        field = newValue;
+        field?.AddListener(this, action);
+        if (changed) action(this, field);
     }
 
     /// <summary>
-    /// 设置本地样式属性
+    /// 设置样式属性
     /// </summary>
-    /// <param name="widget"></param>
-    /// <param name="local"></param>
-    /// <param name="oldStyle"></param>
-    /// <param name="newStyle">如果等于主题默认，则设本地实例为NULL</param>
-    /// <typeparam name="TWidget"></typeparam>
-    /// <typeparam name="TStyle"></typeparam>
-    protected static void SetLocalStyleProperty<TWidget, TStyle>(TWidget widget, ref TStyle? local,
-        in TStyle oldStyle, in TStyle newStyle)
-        where TWidget : Widget where TStyle : Style<TWidget, TStyle>
+    protected void SetStyleProperty<TValue>(ref StylePropertyStore? store, StylePropertyId id,
+        StyleProperty<TValue> newValue, TValue oldValue, Action<object, State?> action)
     {
-        if (ReferenceEquals(local, newStyle)) return;
-
-        local?.RemoveWidget(widget);
-        if (!newStyle.IsDefault)
+        var changed = !EqualityComparer<TValue>.Default.Equals(oldValue, newValue.Value);
+        store ??= new StylePropertyStore();
+        if (newValue.State is UnbindState<TValue>)
         {
-            local = newStyle;
-            local.AddWidget(widget);
-            local.OnStyleChanged(widget, oldStyle);
+            if (store.RemoveValue(id, out var old))
+                old.RemoveListener(this, action);
         }
         else
         {
-            local = null;
-            newStyle.OnStyleChanged(widget, oldStyle);
+            var oldLocal = store.SetValue(id, newValue.State);
+            oldLocal?.RemoveListener(this, action);
+            newValue.State.AddListener(this, action);
+        }
+
+        if (changed) action(this, newValue.State);
+    }
+
+    // protected State<TValue> GetStyleProperty<TStyle,TValue>(StylePropertyStore? store, StylePropertyId id,
+    //     Func<TStyle, State<TValue>> getter)
+    //     where TStyle : Style, IStyle<TStyle>, new()
+    // {
+    //     if (store != null && store.TryGetValue<TValue>(id, out var exists))
+    //         return exists;
+    //     return getter(GetStyle<TStyle>());
+    // }
+
+    /// <summary>
+    /// 设置可绑定属性
+    /// </summary>
+    protected void SetBindableProperty<T>(ref BindableProperty<T> property, in BindableProperty<T> newValue,
+        Action<object, State?> action)
+    {
+        if (property.State != null && newValue.State == null)
+        {
+            //已经绑定且新值非状态,直接修改当前绑定状态的值
+            property.State.Value = newValue.Value;
+        }
+        else
+        {
+            if (property.State != null && newValue.State != null && ReferenceEquals(property.State, newValue.State))
+                return;
+
+            var changed = !EqualityComparer<T>.Default.Equals(property.Value, newValue.Value);
+            property.State?.RemoveListener(this, action);
+            property = newValue.State is UnbindState<T> ? newValue.Value : newValue;
+            property.State?.AddListener(this, action);
+            if (changed) action(this, property.State);
         }
     }
 
-    protected TStyle GetStyle<TStyle>() where TStyle : Style, IStyle<TStyle>, new()
+    /// <summary>
+    /// 供没有本地样式值时向上查找直至Theme默认样式
+    /// </summary>
+    protected internal TStyle GetStyle<TStyle>() where TStyle : Style, IStyle<TStyle>, new()
     {
-        //TODO: 暂简单实现，沿树向上查找样式表(StyleSheet)，都没有返回主题默认
+        //TODO: 沿树向上查找样式表(StyleSheet)，都没有返回主题默认
         return Theme.GetDefaultStyle<TStyle>();
     }
+    
+    protected static void Repaint(object widget, State? state) => ((Widget)widget).Repaint();
+
+    protected static void Relayout(object widget, State? state) => ((Widget)widget).Relayout();
 
     #endregion
 
@@ -479,48 +515,7 @@ public abstract partial class Widget : IDisposable
 
     #endregion
 
-    #region ====State & Invalidate====
-
-    protected static void SetBindableProperty<T>(ref BindableProperty<T> property, in BindableProperty<T> newValue,
-        Action<State?> action)
-    {
-        if (property.State != null && newValue.State == null)
-        {
-            //已经绑定且新值非状态,直接修改当前绑定状态的值
-            property.State.Value = newValue.Value;
-        }
-        else
-        {
-            if (property.State != null && newValue.State != null && ReferenceEquals(property.State, newValue.State))
-                return;
-            
-            var changed = !EqualityComparer<T>.Default.Equals(property.Value, newValue.Value);
-            property.State?.RemoveListener(action);
-            property = newValue.State is UnbindState<T> ? newValue.Value : newValue;
-            property.State?.AddListener(action);
-            if (changed) action(property.State);
-        }
-    }
-
-    /// <summary>
-    /// 绑定状态,在状态变更时执行相应的操作
-    /// </summary>
-    /// <param name="state">状态变量引用</param>
-    /// <param name="newState">新的状态</param>
-    /// <param name="action">状态变更时的操作</param>
-    /// <param name="forceAction">是否强制执行一次变更操作，否则只有已挂载时执行</param>
-    protected void Bind<T>(ref T? state, T? newState, Action<State?> action, bool forceAction = false)
-        where T : State
-    {
-        if (ReferenceEquals(state, newState)) return;
-
-        state?.RemoveListener(action);
-        state = newState;
-        state?.AddListener(action);
-
-        //暂强制调用一次变更
-        if (forceAction || IsMounted) action(state);
-    }
+    #region ====Invalidate====
 
     /// <summary>
     /// 重新绘制
@@ -532,21 +527,16 @@ public abstract partial class Widget : IDisposable
     /// </summary>
     public void Relayout() => InvalidQueue.Add(this, InvalidAction.Relayout, null);
 
-    protected void Repaint(State? state) => InvalidQueue.Add(this, InvalidAction.Repaint, null);
-
-    protected void Relayout(State? state) => InvalidQueue.Add(this, InvalidAction.Relayout, null);
-
     #endregion
 
     #region ====IDisposable====
 
-    protected virtual void DisposeStyle() { }
     protected virtual void DisposeStates() { }
     protected virtual void DisposeInternal() { }
 
     public void Dispose()
     {
-        DisposeStyle();
+        GC.SuppressFinalize(this);
         DisposeStates();
         DisposeInternal();
         Parent = null;
