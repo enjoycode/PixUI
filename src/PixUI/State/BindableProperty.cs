@@ -11,7 +11,7 @@ public readonly struct BindableProperty<T>
         _state = null;
     }
 
-    private BindableProperty(State<T> state)
+    internal BindableProperty(State<T> state)
     {
         _state = state;
         _value = state.Value;

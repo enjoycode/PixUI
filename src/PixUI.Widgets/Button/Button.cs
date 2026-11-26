@@ -7,8 +7,6 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
 {
     public Button()
     {
-        Height = DefaultHeight; //TODO: 默认字体高+padding
-
         MouseRegion = new MouseRegion(() => Cursors.Hand);
         MouseRegion.PointerTap += OnPointerTap;
         MouseRegion.PointerDown += OnPointerDown;
@@ -45,12 +43,6 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
     [BindableProperty(defaultValue: "true", listener: "OnEnabledChanged")]
     public partial BindableProperty<bool> Enabled { get; set; }
 
-    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
-    public partial BindableProperty<float?> Width { get; set; }
-
-    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
-    public partial BindableProperty<float?> Height { get; set; }
-
     #endregion
 
     #region ====StyleProperties====
@@ -60,6 +52,24 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
     internal static readonly DefaultStyle<Color> DefaultFillColor = new Color(0xFF3880FF);
     internal static readonly DefaultStyle<Color> DefaultLightTextColor = Theme.BackgroundColor;
     internal static readonly DefaultStyle<Color> DefaultDarkTextColor = Theme.TextColor;
+    
+    BindableProperty<float?> ISizable.Width
+    {
+        get => Width.ToBindableProperty();
+        set => Width = value;
+    }
+
+    BindableProperty<float?> ISizable.Height
+    {
+        get => Height.ToBindableProperty();
+        set => Height = value;
+    }
+    
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial StyleProperty<float?> Width { get; set; }
+
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial StyleProperty<float?> Height { get; set; }
 
     [BindableProperty(defaultValue: "Button.DefaultButtonFill", listener: "OnFillChanged")]
     public partial StyleProperty<ButtonFill> Fill { get; set; }
@@ -246,7 +256,7 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
     protected override void OnLayout(Size maxSize)
     {
         var width = maxSize.Width;
-        var height = maxSize.Height;
+        var height = Math.Min(DefaultHeight, maxSize.Height);
 
         _iconWidget?.PerformLayout(new(width, height));
         _textWidget?.PerformLayout(new(width - (_iconWidget?.W ?? 0), height));

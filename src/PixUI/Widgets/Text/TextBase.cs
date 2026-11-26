@@ -7,24 +7,40 @@ public abstract partial class TextBase : Widget, ISizable
 
     protected IParagraph? CachedParagraph { get; private set; }
 
+    #region ====Bindable & Style Properties=====
+
     [BindableProperty(defaultValue: "string.Empty", listener: "OnTextChanged")]
     public partial BindableProperty<string> Text { get; set; }
 
-    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
-    public partial BindableProperty<float?> Width { get; set; }
+    BindableProperty<float?> ISizable.Width
+    {
+        get => Width.ToBindableProperty();
+        set => Width = value;
+    }
+
+    BindableProperty<float?> ISizable.Height
+    {
+        get => Height.ToBindableProperty();
+        set => Height = value;
+    }
 
     [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
-    public partial BindableProperty<float?> Height { get; set; }
+    public partial StyleProperty<float?> Width { get; set; }
+
+    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    public partial StyleProperty<float?> Height { get; set; }
 
     [BindableProperty(defaultValue: "Theme.FontSize", validator: "{0} >= 0", listener: "OnFontSizeChanged")]
     public partial StyleProperty<float> FontSize { get; set; }
-    
+
     [BindableProperty(defaultValue: "PixUI.FontWeight.Normal", listener: "OnFontWeightChanged")]
     public partial StyleProperty<FontWeight> FontWeight { get; set; }
 
     [BindableProperty(defaultValue: "Theme.TextColor", listener: "OnTextColorChanged")]
     public partial StyleProperty<Color> TextColor { get; set; }
 
+    #endregion
+    
     protected virtual bool ForceHeight { get; } = false;
 
     public int MaxLines
