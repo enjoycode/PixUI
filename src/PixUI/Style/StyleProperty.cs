@@ -8,7 +8,7 @@ namespace PixUI;
 /// </remarks>
 public readonly struct StyleProperty<T> : IEquatable<StyleProperty<T>> //where T : IEquatable<T>
 {
-    private StyleProperty(State<T> state)
+    public StyleProperty(State<T> state) //public for reflection
     {
         _state = state;
     }

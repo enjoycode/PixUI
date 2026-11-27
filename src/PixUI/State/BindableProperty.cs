@@ -5,13 +5,13 @@ namespace PixUI;
 /// </summary>
 public readonly struct BindableProperty<T>
 {
-    public BindableProperty(T value)
+    public BindableProperty(T value) //public for reflection
     {
         _value = value;
         _state = null;
     }
 
-    internal BindableProperty(State<T> state)
+    public BindableProperty(State<T> state) //public for reflection
     {
         _state = state;
         _value = state.Value;

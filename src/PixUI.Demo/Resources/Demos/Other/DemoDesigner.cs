@@ -9,9 +9,9 @@ public sealed class DemoDesigner : View
     private static string json = """
                                  {
                                    "Root": {
-                                     "Type": "Center",
+                                     "$Type": "Center",
                                      "Child": {
-                                       "Type": "Button",
+                                       "$Type": "Button",
                                        "Text": {"Const": "Button1"},
                                        "TextColor": {"Const": "FFFF0000"}
                                      }

@@ -39,7 +39,7 @@ public sealed class PropertyEditor : Widget
         _targetEditor.Parent = this;
         EditingValue = editingValue;
 
-        if (propertyMeta.IsState)
+        if (propertyMeta.IsBindableProperty)
         {
             _bindingColorState = new RxProxy<Color>(() =>
                 Element.Data.HasBindToState(propertyMeta.Name, out _) ? 0xFF57A64A : Colors.Black);
@@ -241,7 +241,7 @@ public sealed class PropertyEditor : Widget
         var propName = propertyEditor.PropertyMeta.Name;
         var propertyValue = propertyEditor.Element.Data.SetPropertyValue(propName, liveValue);
 
-        if (propertyEditor.PropertyMeta.IsInitSetter)
+        if (propertyEditor.PropertyMeta.IsCtorParameter)
             propertyEditor.Element.OnInitPropertyValueChanged();
         else
             propertyEditor.Element.SetPropertyValue(propertyValue);
@@ -252,7 +252,7 @@ public sealed class PropertyEditor : Widget
     private void DeletePropertyValue()
     {
         Element.Data.RemovePropertyValue(PropertyMeta.Name);
-        if (PropertyMeta.IsInitSetter)
+        if (PropertyMeta.IsCtorParameter)
             Element.OnInitPropertyValueChanged();
         else
             Element.RemovePropertyValue(PropertyMeta.Name);
@@ -272,7 +272,7 @@ public sealed class PropertyEditor : Widget
 
         var liveValue = dlg.BindingValue;
         var propertyValue = element.Data.SetPropertyValue(propertyMeta.Name, liveValue);
-        if (propertyMeta.IsInitSetter)
+        if (propertyMeta.IsCtorParameter)
             element.OnInitPropertyValueChanged();
         else
             element.SetPropertyValue(propertyValue);

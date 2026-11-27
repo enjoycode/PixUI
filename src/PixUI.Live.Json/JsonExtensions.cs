@@ -19,12 +19,12 @@ internal static class JsonExtensions
     {
         var valueType = propertyMeta.ValueType;
         //如果是状态值且是值类型且不可空，则需要转换为可空值类型
-        if (propertyMeta.IsState && propertyMeta.ValueType.IsValueType && !propertyMeta.IsNullableValueType)
+        if (propertyMeta.OnlyForStateValue && propertyMeta.ValueType.IsValueType && !propertyMeta.IsNullableValueType)
             valueType = typeof(Nullable<>).MakeGenericType(valueType);
 
-        if (!propertyMeta.IsState)
+        if (!propertyMeta.IsBindableProperty)
         {
-            JsonSerializer.Serialize(writer, value.Value, valueType /*必须指定类型以适配某此自定义多态序列化*/, SerializerOptions);
+            JsonSerializer.Serialize(writer, value.Value, valueType /*必须指定类型以适配某些自定义多态序列化*/, SerializerOptions);
             return;
         }
 
@@ -50,12 +50,12 @@ internal static class JsonExtensions
     {
         var valueType = propertyMeta.ValueType;
         //如果是状态值且是值类型且不可空，则需要转换为可空值类型，否则下面Deserialize读取null时会报错
-        if (propertyMeta.IsState && propertyMeta.ValueType.IsValueType && !propertyMeta.IsNullableValueType)
+        if (propertyMeta.OnlyForStateValue && !propertyMeta.IsNullableValueType)
             valueType = typeof(Nullable<>).MakeGenericType(valueType);
 
         var v = new LiveValue();
 
-        if (!propertyMeta.IsState)
+        if (!propertyMeta.IsBindableProperty)
         {
             v.From = ValueSource.Const;
             v.Value = JsonSerializer.Deserialize(ref reader, valueType, SerializerOptions);

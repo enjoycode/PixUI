@@ -7,40 +7,61 @@ namespace PixUI.Live;
 /// </summary>
 public sealed class LivePropertyMeta
 {
-    public LivePropertyMeta(string name, Type runtimeType, bool allowNull, bool initSetter = false,
+    public LivePropertyMeta(string name, Type runtimeType, bool allowNull, bool ctorParameter = false,
         LiveValue? initValue = null, string? editorName = null)
     {
         Name = name;
         AllowNull = allowNull;
-        IsInitSetter = initSetter;
+        IsCtorParameter = ctorParameter;
         InitValue = initValue;
         EditorName = editorName;
-        //判断是否状态类型
+
+        var runtimeGenericTypeDefinition = runtimeType.IsGenericType ? runtimeType.GetGenericTypeDefinition() : null;
+        //判断属性类型
         if (typeof(State).IsAssignableFrom(runtimeType))
         {
-            if (runtimeType.IsGenericType && runtimeType.GetGenericTypeDefinition() == typeof(State<>))
+            if (runtimeGenericTypeDefinition == typeof(State<>))
             {
                 ValueType = runtimeType.GenericTypeArguments[0];
-                IsState = true;
+                PropertyType = LivePropertyType.StateProperty;
             }
             else
             {
-                throw new NotSupportedException("Only State<> supported");
+                throw new NotSupportedException("Only State<T> supported");
             }
+        }
+        else if (runtimeGenericTypeDefinition == typeof(BindableProperty<>))
+        {
+            ValueType = runtimeType.GenericTypeArguments[0];
+            PropertyType = LivePropertyType.BindableProperty;
+        }
+        else if (runtimeGenericTypeDefinition == typeof(StyleProperty<>))
+        {
+            ValueType = runtimeType.GenericTypeArguments[0];
+            PropertyType = LivePropertyType.StyleProperty;
         }
         else
         {
             ValueType = runtimeType;
-            IsState = false;
+            PropertyType = LivePropertyType.NormalProperty;
         }
     }
 
     public readonly string Name;
     public readonly Type ValueType;
     public readonly bool AllowNull;
-    public readonly bool IsInitSetter;
-    public readonly bool IsState;
-    public readonly string? EditorName; //指定属性编辑器的名称
+
+    /// <summary>
+    /// 是否组件构造用的参数
+    /// </summary>
+    public readonly bool IsCtorParameter; // TODO:待移除,以后的所有组件支持无参构造
+
+    public readonly LivePropertyType PropertyType;
+
+    /// <summary>
+    /// 指定属性编辑器的名称
+    /// </summary>
+    public readonly string? EditorName;
 
     /// <summary>
     /// 仅用于设计时创建实例时的初始化值
@@ -48,40 +69,69 @@ public sealed class LivePropertyMeta
     public readonly LiveValue? InitValue;
 
     /// <summary>
+    /// 是否可绑定至状态的属性
+    /// </summary>
+    public bool IsBindableProperty => PropertyType != LivePropertyType.NormalProperty;
+
+    /// <summary>
+    /// 仅接受状态值，目前仅状态属性或样式属性
+    /// </summary>
+    public bool OnlyForStateValue => PropertyType is LivePropertyType.StateProperty or LivePropertyType.StyleProperty;
+
+    /// <summary>
     /// ValueType是否可空值类型
     /// </summary>
     public bool IsNullableValueType => ValueType is { IsValueType: true, IsGenericType: true } &&
                                        ValueType.GetGenericTypeDefinition() == typeof(Nullable<>);
 
-    private object? GetRuntimeValue(in LiveValue source, ILiveContext liveContext)
+    /// <summary>
+    /// 获取属性值对应的运行时值
+    /// </summary>
+    private object? MakeRuntimeValue(in LiveValue source, ILiveContext liveContext)
     {
+        var result = source.Value;
         if (source.From == ValueSource.Const)
         {
-            //已经在读取时转换类型为ValueType
-            if (IsState && source.Value != null) //TODO: check Nullable of value
+            //已经在读取时转换类型为ValueType //TODO: check Nullable of value
+            if (OnlyForStateValue && source.Value != null)
             {
                 var rxType = typeof(RxValue<>).MakeGenericType(ValueType);
-                return Activator.CreateInstance(rxType, source.Value);
+                result = Activator.CreateInstance(rxType, source.Value);
             }
-
-            return source.Value;
         }
-
-        if (source.From == ValueSource.State)
+        else //FromState
         {
-            return liveContext.GetPrimitiveState(source.StateName);
+            result = liveContext.GetPrimitiveState(source.StateName);
         }
 
-        throw new NotImplementedException();
+        if (PropertyType == LivePropertyType.BindableProperty)
+        {
+            var bindableType = typeof(BindableProperty<>).MakeGenericType(ValueType);
+            result = Activator.CreateInstance(bindableType, result);
+        }
+        else if (PropertyType == LivePropertyType.StyleProperty)
+        {
+            var styleType = typeof(StyleProperty<>).MakeGenericType(ValueType);
+            result = Activator.CreateInstance(styleType, result);
+        }
+
+        return result;
     }
 
     public void SetRuntimeValue(LiveWidgetMeta meta, Widget target, in LiveValue propertyValue,
         ILiveContext liveContext)
     {
-        //TODO: emit 优化，暂用反射
-
-        var runtimeValue = GetRuntimeValue(propertyValue, liveContext);
+        //TODO: 暂用反射
+        var runtimeValue = MakeRuntimeValue(propertyValue, liveContext);
         var propInfo = meta.WidgetType.GetProperty(Name);
         propInfo!.SetValue(target, runtimeValue);
     }
+}
+
+public enum LivePropertyType
+{
+    NormalProperty,
+    StateProperty,
+    BindableProperty,
+    StyleProperty,
 }

@@ -9,10 +9,10 @@ partial class LiveWidgetManager
         catalog: CatalogCommon,
         properties:
         [
-            new(nameof(Button.Text), typeof(State<string>), true, true, "Button"),
-            new(nameof(Button.Icon), typeof(State<IconData>), true, true),
-            // new(nameof(Button.TextColor), typeof(State<Color>), true),
-            // new(nameof(Button.FillColor), typeof(State<Color>), true)
+            new(nameof(Button.Text), typeof(BindableProperty<string>), true, true, "Button"),
+            new(nameof(Button.Icon), typeof(BindableProperty<IconData>), true, true),
+            new(nameof(Button.TextColor), typeof(StyleProperty<Color>), true),
+            new(nameof(Button.FillColor), typeof(StyleProperty<Color>), true)
         ],
         events:
         [
@@ -23,11 +23,11 @@ partial class LiveWidgetManager
     private static LiveWidgetMeta MakeTextMeta() => LiveWidgetMeta.Make<Text>(
         MaterialIcons.Translate,
         catalog: CatalogCommon,
-        properties: new LivePropertyMeta[]
-        {
-            new(nameof(Text.Text), typeof(State<string>), false, true, "Hello World"),
-            // new(nameof(Text.FontSize), typeof(State<float>), true),
-            // new(nameof(Text.TextColor), typeof(State<Color>), true),
-        }
+        properties:
+        [
+            new(nameof(Text.Text), typeof(BindableProperty<string>), false, true, "Hello World"),
+            new(nameof(Text.FontSize), typeof(StyleProperty<float>), true),
+            new(nameof(Text.TextColor), typeof(StyleProperty<Color>), true),
+        ]
     );
 }

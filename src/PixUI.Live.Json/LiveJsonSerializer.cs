@@ -6,6 +6,10 @@ namespace PixUI.Live.Json;
 
 public sealed class LiveJsonSerializer : ILiveSerializer
 {
+    private const string WidgetTypePropName = "$Type";
+    private const string WidgetTypePropNameOld = "Type"; //TODO:待改完后移除
+    private const string WidgetStylePropName = "$Style";
+    
     public LiveJsonSerializer(DesignController controller)
     {
         _controller = controller;
@@ -87,7 +91,7 @@ public sealed class LiveJsonSerializer : ILiveSerializer
         {
             //element is a placeholder.
             writer.WriteStartObject();
-            writer.WriteNull("Type");
+            writer.WriteNull(WidgetTypePropName);
             writer.WriteNumber("Width", element.LayoutBounds.Width);
             writer.WriteNumber("Height", element.LayoutBounds.Height);
             writer.WriteEndObject();
@@ -96,7 +100,7 @@ public sealed class LiveJsonSerializer : ILiveSerializer
 
         writer.WriteStartObject();
         // Type
-        writer.WriteString("Type", meta.Name);
+        writer.WriteString(WidgetTypePropName, meta.Name);
 
         // Properties
         if (data.Properties != null)
@@ -292,7 +296,7 @@ public sealed class LiveJsonSerializer : ILiveSerializer
             if (reader.TokenType != JsonTokenType.PropertyName) continue;
 
             var propName = reader.GetString()!;
-            if (propName == "Type")
+            if (propName is WidgetTypePropName or WidgetTypePropNameOld)
             {
                 reader.Read();
                 var type = reader.GetString();

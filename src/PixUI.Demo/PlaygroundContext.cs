@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -11,6 +12,9 @@ using Microsoft.CodeAnalysis.CSharp;
 using PixUI.AIChatBox;
 using PixUI.CodeEditor.Roslyn;
 using PixUI.Diagram;
+using PixUI.Live;
+using PixUI.Live.Design;
+using PixUI.Live.Json;
 using PixUI.LiveCharts;
 
 namespace PixUI.Demo;
@@ -18,7 +22,7 @@ namespace PixUI.Demo;
 internal sealed class PlaygroundContext
 {
     public static PlaygroundContext Instance { get; private set; } = null!;
-    
+
     public PlaygroundContext()
     {
         Instance = this;
@@ -34,15 +38,23 @@ internal sealed class PlaygroundContext
             CreateMetadataReference(Assembly.Load("System.Linq")),
             CreateMetadataReference(Assembly.Load("System.ObjectModel")),
             CreateMetadataReference(Assembly.Load("System.Collections")),
+            CreateMetadataReference(typeof(IBufferWriter<>).Assembly),
             CreateMetadataReference(typeof(JsonSerializer).Assembly),
             CreateMetadataReference(typeof(Console).Assembly),
+            
             CreateMetadataReference(typeof(Color).Assembly),
             CreateMetadataReference(typeof(Widget).Assembly),
+            CreateMetadataReference(typeof(MaterialIcons).Assembly),
             CreateMetadataReference(typeof(DataGrid<>).Assembly),
+            //LiveView
+            CreateMetadataReference(typeof(LiveWidgetManager).Assembly),
+            CreateMetadataReference(typeof(DesignCanvas).Assembly),
+            CreateMetadataReference(typeof(LiveJsonSerializer).Assembly),
+            //Charts
             CreateMetadataReference(typeof(ISeries).Assembly),
             CreateMetadataReference(typeof(LineSeries<>).Assembly),
             CreateMetadataReference(typeof(PieChart).Assembly),
-            CreateMetadataReference(typeof(MaterialIcons).Assembly),
+
             CreateMetadataReference(typeof(DiagramView).Assembly),
             CreateMetadataReference(typeof(ChatBox).Assembly),
         ];

@@ -73,7 +73,7 @@ public sealed class PropertyPanel : SingleChildWidget
         foreach (var propertyEditor in _propertyEditors)
         {
             var propertyMeta = propertyEditor.PropertyMeta;
-            if (!propertyMeta.IsState) continue;
+            if (!propertyMeta.IsBindableProperty) continue;
 
             if (!propertyEditor.Element.Data.TryGetPropertyValue(propertyMeta.Name, out var propValue))
                 continue;
