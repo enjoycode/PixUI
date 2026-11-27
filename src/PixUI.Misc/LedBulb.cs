@@ -23,8 +23,8 @@ public sealed partial class LedBulb : Widget, ISizable
     [BindableProperty(defaultValue: "true")]
     public partial BindableProperty<bool> On { get; set; }
 
-    public override float? GetWidth() => Width.Value;
-    public override float? GetHeight() => Height.Value;
+    protected override float? GetWidth() => Width.Value;
+    protected override float? GetHeight() => Height.Value;
 
     protected override void OnLayout(Size maxSize)
     {

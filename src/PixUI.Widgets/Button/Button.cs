@@ -247,8 +247,8 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
         if (_iconWidget != null) visitor.Visit(_iconWidget);
     }
 
-    public override float? GetWidth() => Width.Value;
-    public override float? GetHeight() => Height.Value;
+    protected override float? GetWidth() => Width.Value;
+    protected override float? GetHeight() => Height.Value;
 
     /// <summary>
     /// 没有指定宽高充满可用空间, 仅指定高则使用Icon+Text的宽度

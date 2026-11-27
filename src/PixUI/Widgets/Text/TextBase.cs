@@ -111,9 +111,9 @@ public abstract partial class TextBase : Widget, ISizable
         return TextPainter.BuildParagraph(text, width, FontSize.Value, color, fontStyle, _maxLines, ForceHeight);
     }
 
-    public sealed override float? GetWidth() => Width.Value;
+    protected sealed override float? GetWidth() => Width.Value;
 
-    public sealed override float? GetHeight() => Height.Value;
+    protected sealed override float? GetHeight() => Height.Value;
 
     protected override void OnLayout(Size maxSize)
     {

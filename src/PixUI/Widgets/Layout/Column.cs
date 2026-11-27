@@ -121,9 +121,9 @@ public sealed partial class Column : MultiChildWidget<Widget>, ISizable
         SetLayoutSize(maxWidthOfChild, Math.Min(maxSize.Height, totalHeight));
     }
 
-    public override float? GetWidth() => Width.Value;
+    protected override float? GetWidth() => Width.Value;
     
-    public override float? GetHeight() => Height.Value;
+    protected override float? GetHeight() => Height.Value;
 
     protected internal override void OnChildSizeChanged(Widget child, float dx, float dy, AffectsByRelayout affects)
     {

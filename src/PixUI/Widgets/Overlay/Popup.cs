@@ -28,9 +28,9 @@ public abstract partial class Popup : Widget, IEventHook, ISizable
     [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Height { get; set; }
     
-    public override float? GetWidth() => Width.Value;
+    protected override float? GetWidth() => Width.Value;
     
-    public override float? GetHeight() => Height.Value;
+    protected override float? GetHeight() => Height.Value;
 
     /// <summary>
     /// 默认的沿Y缩放的打开动画

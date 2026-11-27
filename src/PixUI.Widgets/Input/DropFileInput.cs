@@ -53,8 +53,8 @@ public sealed partial class DropFileInput : SingleChildWidget, IDroppable, ISiza
 
     void IDroppable.OnDrop(DragEvent dragEvent, Point local) => _onDrop?.Invoke(dragEvent.TransferItem);
 
-    public override float? GetWidth() => Width.Value;
-    public override float? GetHeight() => Height.Value;
+    protected override float? GetWidth() => Width.Value;
+    protected override float? GetHeight() => Height.Value;
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
     {

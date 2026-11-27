@@ -44,9 +44,9 @@ public sealed partial class Row : MultiChildWidget<Widget>, ISizable
     [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Height { get; set; }
     
-    public override float? GetWidth() => Width.Value;
+    protected override float? GetWidth() => Width.Value;
     
-    public override float? GetHeight() => Height.Value;
+    protected override float? GetHeight() => Height.Value;
 
     protected override void OnLayout(Size maxSize)
     {

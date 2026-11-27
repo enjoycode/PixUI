@@ -12,16 +12,21 @@ public sealed partial class Container : SingleChildWidget, ISizable
 
     [BindableProperty(listener: "Repaint")]
     public partial BindableProperty<Color?> FillColor { get; set; }
-    
+
     [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Width { get; set; }
 
     [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Height { get; set; }
-    
-    public override float? GetWidth() => Width.Value;
-    
-    public override float? GetHeight() => Height.Value;
+
+    [BindableProperty(listener: "Relayout")]
+    public partial BindableProperty<EdgeInsets> Padding { get; set; }
+
+    protected override float? GetWidth() => Width.Value;
+
+    protected override float? GetHeight() => Height.Value;
+
+    protected override EdgeInsets GetPadding() => Padding.Value;
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
     {

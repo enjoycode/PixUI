@@ -12,6 +12,9 @@ public sealed partial class Card : SingleChildWidget, ISizable
     [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Height { get; set; }
     
+    [BindableProperty(listener: "Relayout")]
+    public partial BindableProperty<EdgeInsets> Padding { get; set; }
+    
     [BindableProperty(defaultValue: "Theme.BackgroundColor")]
     public partial StyleProperty<Color> Color { get; set; }
 
@@ -26,9 +29,11 @@ public sealed partial class Card : SingleChildWidget, ISizable
     [BindableProperty(defaultValue: "Card.DefaultShape", listener: "Relayout")]
     public partial StyleProperty<ShapeBorder> Shape { get; set; }
 
-    public override float? GetWidth() => Width.Value;
+    protected override float? GetWidth() => Width.Value;
 
-    public override float? GetHeight() => Height.Value;
+    protected override float? GetHeight() => Height.Value;
+    
+    protected override EdgeInsets GetPadding() => Padding.Value;
 
     #region ====Overrides====
 
@@ -44,7 +49,7 @@ public sealed partial class Card : SingleChildWidget, ISizable
         }
 
         var margin = Margin.Value;
-        var padding = Padding?.Value ?? EdgeInsets.All(0);
+        var padding = Padding.Value;
 
         Child.PerformLayout(new(maxSize.Width - margin.Horizontal - padding.Horizontal,
             maxSize.Height - margin.Vertical - padding.Vertical));

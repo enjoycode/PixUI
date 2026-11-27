@@ -13,28 +13,19 @@ public abstract class SingleChildWidget : Widget
     }
 
     private Widget? _child;
-    private State<EdgeInsets>? _padding;
-
-    public State<EdgeInsets>? Padding
-    {
-        get => _padding;
-        set => SetStateProperty(ref _padding, value, Relayout);
-    }
 
     public Widget? Child
     {
         get => _child;
         set
         {
-            if (_child != null)
-                _child.Parent = null;
-
+            _child?.Parent = null;
             _child = value;
-
-            if (_child != null)
-                _child.Parent = this;
+            _child?.Parent = this;
         }
     }
+
+    protected virtual EdgeInsets GetPadding() => EdgeInsets.All(0);
 
     public override void VisitChildren<TVisitor>(ref TVisitor visitor)
     {
@@ -48,7 +39,7 @@ public abstract class SingleChildWidget : Widget
     /// </summary>
     protected override void OnLayout(Size maxSize)
     {
-        var padding = _padding?.Value ?? EdgeInsets.All(0);
+        var padding = GetPadding();
 
         if (Child == null)
         {

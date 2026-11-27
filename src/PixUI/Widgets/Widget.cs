@@ -218,13 +218,13 @@ public abstract partial class Widget : IDisposable
     /// 获取期望的布局宽度
     /// </summary>
     /// <returns>null=没有指定</returns>
-    public virtual float? GetWidth() => null;
+    protected virtual float? GetWidth() => null;
 
     /// <summary>
     /// 获取期望的布局高度
     /// </summary>
     /// <returns>null=没有指定</returns>
-    public virtual float? GetHeight() => null;
+    protected virtual float? GetHeight() => null;
 
     /// <summary>
     /// 用于布局计算完后设置相对于上级的位置

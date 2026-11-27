@@ -41,7 +41,7 @@ public sealed partial class Positioned : Widget, ISizable
     [BindableProperty(listener: "OnLayoutChanged")]
     public partial BindableProperty<float?> Bottom { get; set; }
 
-    private void OnLayoutChanged(State? state)
+    private void OnLayoutChanged(State? _)
     {
         Relayout();
         Parent?.Repaint(); //TODO: remove when impl OnChildBoundsChanged
@@ -52,9 +52,9 @@ public sealed partial class Positioned : Widget, ISizable
         if (_child != null) visitor.Visit(_child);
     }
 
-    public override float? GetWidth() => Width.Value;
+    protected override float? GetWidth() => Width.Value;
 
-    public override float? GetHeight() => Height.Value;
+    protected override float? GetHeight() => Height.Value;
 
     protected override void OnLayout(Size maxSize)
     {
@@ -115,8 +115,10 @@ public sealed partial class Positioned : Widget, ISizable
         }
 
         //注意优先顺序 (_child.Width, _child.Height) > (w,h) > (availableWidth, availableHeight)
-        _child.PerformLayout(new(_child.GetWidth() ?? (w ?? maxSize.Width),
-            _child.GetHeight() ?? (h ?? maxSize.Height)));
+        var childSizable = _child as ISizable;
+        var childWidth = childSizable?.Width.Value;
+        var childHeight = childSizable?.Height.Value;
+        _child.PerformLayout(new(childWidth ?? (w ?? maxSize.Width), childHeight ?? (h ?? maxSize.Height)));
         _child.SetLayoutLocation(0, 0);
 
         w ??= _child.W;

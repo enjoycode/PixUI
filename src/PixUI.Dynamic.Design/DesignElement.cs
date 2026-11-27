@@ -127,9 +127,9 @@ public sealed partial class DesignElement : Widget, IDroppable, IDesignElement, 
     [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Height { get; set; }
 
-    public override float? GetWidth() => Width.Value;
+    protected override float? GetWidth() => Width.Value;
 
-    public override float? GetHeight() => Height.Value;
+    protected override float? GetHeight() => Height.Value;
 
     #region ====Meta & Property Value====
 

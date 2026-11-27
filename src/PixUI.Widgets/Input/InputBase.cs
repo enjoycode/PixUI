@@ -45,9 +45,9 @@ public abstract partial class InputBase<TEditor> : Widget, ISizable where TEdito
     [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Height { get; set; }
 
-    public sealed override float? GetWidth() => Width.Value;
+    protected sealed override float? GetWidth() => Width.Value;
 
-    public sealed override float? GetHeight() => Height.Value;
+    protected sealed override float? GetHeight() => Height.Value;
 
     protected Widget? PrefixWidget
     {
