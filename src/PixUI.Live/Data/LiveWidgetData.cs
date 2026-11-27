@@ -1,0 +1,139 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace PixUI.Live;
+
+/// <summary>
+/// 描述设计元素的数据，用于序列化及生成相应的组件实例
+/// </summary>
+public sealed class LiveWidgetData
+{
+    public List<PropertyValue>? Properties { get; private set; }
+
+    public List<EventValue>? Events { get; private set; }
+
+    /// <summary>
+    /// 指定属性是否已绑定至状态
+    /// </summary>
+    public bool HasBindToState(string propertyName, out string stateName)
+    {
+        stateName = null!;
+        if (TryGetPropertyValue(propertyName, out var value))
+        {
+            if (value!.Value.From == ValueSource.State)
+            {
+                stateName = value.Value.StateName;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public void AddPropertyValue(PropertyValue propertyValue)
+    {
+        Properties ??= new List<PropertyValue>();
+        Properties.Add(propertyValue);
+    }
+
+    public bool TryGetPropertyValue(string name, out PropertyValue? value)
+    {
+        if (Properties == null || Properties.Count == 0)
+        {
+            value = null;
+            return false;
+        }
+
+        var exists = Properties.FirstOrDefault(p => p.Name == name);
+        value = exists;
+        return exists != null;
+    }
+
+    public PropertyValue SetPropertyValue(string name, LiveValue value)
+    {
+        Properties ??= new List<PropertyValue>();
+        var exists = Properties.FirstOrDefault(p => p.Name == name);
+        if (exists != null)
+        {
+            exists.Value = value;
+            return exists;
+        }
+
+        var newPropValue = new PropertyValue { Name = name, Value = value };
+        AddPropertyValue(newPropValue);
+        return newPropValue;
+    }
+
+    public void RemovePropertyValue(string name)
+    {
+        Properties?.RemoveAll(p => p.Name == name);
+    }
+
+    public bool TryGetEventValue(string name, out EventValue value)
+    {
+        value = null!;
+        if (Events == null || Events.Count == 0)
+            return false;
+
+        var exists = Events.FirstOrDefault(p => p.Name == name);
+        if (exists != null)
+            value = exists;
+
+        return exists != null;
+    }
+
+    public void SetEventValue(EventValue eventValue)
+    {
+        Events ??= new List<EventValue>();
+        Events.RemoveAll(e => e.Name == eventValue.Name);
+        Events.Add(eventValue);
+    }
+
+    public void RemoveEventValue(string name) => Events?.RemoveAll(e => e.Name == name);
+}
+
+public enum ValueSource
+{
+    Const,
+    State
+}
+
+public struct LiveValue
+{
+    public ValueSource From { get; set; }
+    public object? Value { get; set; }
+
+    public static implicit operator LiveValue(string value) => new() { From = ValueSource.Const, Value = value };
+    public static implicit operator LiveValue(bool value) => new() { From = ValueSource.Const, Value = value };
+    public static implicit operator LiveValue(int value) => new() { From = ValueSource.Const, Value = value };
+    public static implicit operator LiveValue(float value) => new() { From = ValueSource.Const, Value = value };
+    public static implicit operator LiveValue(double value) => new() { From = ValueSource.Const, Value = value };
+    public static implicit operator LiveValue(decimal value) => new() { From = ValueSource.Const, Value = value };
+    public static implicit operator LiveValue(Guid value) => new() { From = ValueSource.Const, Value = value };
+    public static implicit operator LiveValue(DateTime value) => new() { From = ValueSource.Const, Value = value };
+
+    public string StateName => From == ValueSource.State ? (Value as string ?? string.Empty) : string.Empty;
+}
+
+/// <summary>
+/// 设计时组件的属性数据
+/// </summary>
+public sealed class PropertyValue
+{
+    public string Name { get; init; } = null!;
+    public LiveValue Value { get; set; }
+}
+
+/// <summary>
+/// 设计时组件的事件行为定义
+/// </summary>
+public sealed class EventValue
+{
+    /// <summary>
+    /// 事件名称 eg: OnTap
+    /// </summary>
+    public string Name { get; init; } = null!;
+
+    public IEventAction Action { get; set; } = null!;
+}

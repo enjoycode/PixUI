@@ -1,7 +1,7 @@
 using System.Text;
 using NUnit.Framework;
-using PixUI.Dynamic.Design;
-using PixUI.Dynamic.Json;
+using PixUI.Live.Design;
+using PixUI.Live.Json;
 
 namespace PixUI.UnitTests.Dynamic;
 
@@ -24,7 +24,7 @@ public class SerializationTest
                    """;
         var controller = new DesignController();
         _ = new DesignCanvas(controller);
-        var jsonSerializer = new DynamicJsonSerializer(controller);
+        var jsonSerializer = new LiveJsonSerializer(controller);
         jsonSerializer.Load(Encoding.UTF8.GetBytes(json));
         Assert.IsTrue(controller.RootElement != null);
     }

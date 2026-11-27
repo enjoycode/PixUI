@@ -1,8 +1,8 @@
 using System.IO;
 using System.Text;
 using System.Text.Json;
-using PixUI.Dynamic.Design;
-using PixUI.Dynamic.Json;
+using PixUI.Live.Design;
+using PixUI.Live.Json;
 
 public sealed class DemoDesigner : View
 {
@@ -63,7 +63,7 @@ public sealed class DemoDesigner : View
     {
         using var ms = new MemoryStream();
         var writer = new Utf8JsonWriter(ms, new JsonWriterOptions() { Indented = true });
-        var jsonSerializer = new DynamicJsonSerializer(_designController);
+        var jsonSerializer = new LiveJsonSerializer(_designController);
         jsonSerializer.Write(writer);
         writer.Flush();
 
@@ -73,7 +73,7 @@ public sealed class DemoDesigner : View
 
     private void OnLoad(PointerEvent e)
     {
-        var jsonSerializer = new DynamicJsonSerializer(_designController);
+        var jsonSerializer = new LiveJsonSerializer(_designController);
         jsonSerializer.Load(Encoding.UTF8.GetBytes(json));
     }
 

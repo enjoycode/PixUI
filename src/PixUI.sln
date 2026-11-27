@@ -29,7 +29,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.Platform.Blazor", "Pi
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Platform", "Platform", "{D2C4D843-BC5D-4F4A-B773-E44E14323ABA}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "LiveCharts", "LiveCharts", "{6CE178B0-A950-4B75-A050-F00BF8FC3663}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Charts", "Charts", "{6CE178B0-A950-4B75-A050-F00BF8FC3663}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.Widgets", "PixUI.Widgets\PixUI.Widgets.csproj", "{1346E2A0-B1AF-4005-B419-F5A7F1A0A0AA}"
 EndProject
@@ -39,9 +39,9 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.MaterialIcons", "PixU
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.MaterialIconsOutlined", "PixUI.MaterialIconsOutlined\PixUI.MaterialIconsOutlined.csproj", "{3CD2D756-87CD-4AEA-B47D-22448D166088}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.Dynamic", "PixUI.Dynamic\PixUI.Dynamic.csproj", "{12050961-0E77-4622-8D97-52129A1C973B}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.Live", "PixUI.Live\PixUI.Live.csproj", "{12050961-0E77-4622-8D97-52129A1C973B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.Dynamic.Design", "PixUI.Dynamic.Design\PixUI.Dynamic.Design.csproj", "{2832F09B-893C-4F29-89EB-45DF58729E75}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.Live.Design", "PixUI.Live.Design\PixUI.Live.Design.csproj", "{2832F09B-893C-4F29-89EB-45DF58729E75}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.Misc", "PixUI.Misc\PixUI.Misc.csproj", "{98655897-23E7-4434-ABCE-AF90B37D7C8B}"
 EndProject
@@ -75,11 +75,11 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.LiveCharts.Image", "P
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.LiveCharts.Widgets", "PixUI.LiveCharts.Widgets\PixUI.LiveCharts.Widgets.csproj", "{F2871D74-C2D7-442D-8941-137FA7049C3D}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.Dynamic.Json", "PixUI.Dynamic.Json\PixUI.Dynamic.Json.csproj", "{E6808419-1042-4A36-9DF7-866B841A170A}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.Live.Json", "PixUI.Live.Json\PixUI.Live.Json.csproj", "{E6808419-1042-4A36-9DF7-866B841A170A}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "CodeEditor", "CodeEditor", "{37CC8374-65A4-4189-8C60-01746BF9713B}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Dynamic", "Dynamic", "{518691B5-D23F-4DC5-8BAA-1200183EF395}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Live", "Live", "{518691B5-D23F-4DC5-8BAA-1200183EF395}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Icons", "Icons", "{EA184633-6B9D-4492-90E3-63D3F050CB90}"
 EndProject

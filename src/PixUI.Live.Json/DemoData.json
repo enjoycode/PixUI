@@ -1,0 +1,29 @@
+{
+  "State": {
+    "title": { "Type": "String", "Value": "Click Me" }
+  },
+  "Styles": {
+    "Global": {
+      "Input": {
+        "Border": "UnderLine"
+      }
+    },
+    "ButtonClass": {
+      "Button": {
+        "FillColor": "#FFFFFFF"
+      }
+    }
+  },
+  "Root": {
+    "$Type": "Center",
+    "Child": {
+      "$Type": "Button",
+      "$Style": "ButtonClass",
+      "Text": { "Const": "按钮" },
+      "TextColor": { "Const": "00FF0000" },
+      "Events": {
+        "OnTap": { "Handler": "SetState", "Name": "title", "Value": "Clicked" }
+      }
+    }
+  }
+}
