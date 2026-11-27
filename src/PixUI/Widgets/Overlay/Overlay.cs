@@ -1,6 +1,3 @@
-using System;
-using System.Linq;
-
 namespace PixUI;
 
 public sealed class Overlay : Widget, IRootWidget

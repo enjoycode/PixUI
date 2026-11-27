@@ -1,5 +1,3 @@
-using System.Threading.Tasks;
-
 namespace PixUI;
 
 public static class Clipboard

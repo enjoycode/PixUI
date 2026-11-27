@@ -1,6 +1,3 @@
-using System;
-using System.Threading;
-
 namespace PixUI;
 
 public sealed class Caret

@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 namespace PixUI;
 
 public sealed class Inspector : Widget

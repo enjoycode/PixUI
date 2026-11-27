@@ -1,5 +1,3 @@
-using System;
-
 namespace PixUI.Platform;
 
 public abstract class NativeWindowContext : IDisposable
