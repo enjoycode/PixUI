@@ -7,6 +7,8 @@ public struct IconGlyph : IDisposable
         Font = data.Asset.Typeface.MakeFont(fontSize);
         GlyphId = Font.GetGlyph(data.CodePoint);
     }
+    
+    //TODO:记录Asset用于变更比较
 
     public IFont? Font { get; private set; }
     public ushort GlyphId { get; internal set; }

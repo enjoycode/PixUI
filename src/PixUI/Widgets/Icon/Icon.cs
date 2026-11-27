@@ -27,9 +27,14 @@ public sealed partial class Icon : Widget
     private void OnDataChanged(State? _)
     {
         if (_glyph.Font == null)
+        {
             _glyph = new IconGlyph(Data.Value, Size.Value);
+        }
         else
+        {
+            //TODO: 比较IconData.Asset是否相同
             _glyph.GlyphId = _glyph.Font.GetGlyph(Data.Value.CodePoint);
+        }
         Repaint();
     }
 
