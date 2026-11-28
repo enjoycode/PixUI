@@ -18,7 +18,7 @@ public abstract class State : IDisposable
     public void AddListener(object listener, Action<object, State> action)
     {
         if (!Listenable) return;
-        _listeners ??= new ListenerInfo[2];
+        _listeners ??= new ListenerInfo[DefaultInitialCapacity];
 
         if (_count >= _listeners.Length)
         {
