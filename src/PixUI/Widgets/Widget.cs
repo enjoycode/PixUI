@@ -374,7 +374,7 @@ public abstract partial class Widget : IDisposable
         State<TValue>? newValue, Action<object, State?> action)
     {
         if (ReferenceEquals(field, newValue)) return;
-        var changed = field == null || newValue == null || newValue is UnbindState<string> ||
+        var changed = field == null || newValue == null || newValue is UnsetState<TValue> ||
                       !EqualityComparer<TValue>.Default.Equals(field.Value, newValue.Value);
         field?.RemoveListener(this, action);
         field = newValue;
@@ -390,7 +390,7 @@ public abstract partial class Widget : IDisposable
     {
         var changed = !EqualityComparer<TValue>.Default.Equals(oldValue, newValue.Value);
         store ??= new StylePropertyStore();
-        if (newValue.State is UnbindState<TValue>)
+        if (newValue.State is UnsetState<TValue>)
         {
             if (store.RemoveValue(id, out var old))
                 old.RemoveListener(this, action);
@@ -432,7 +432,7 @@ public abstract partial class Widget : IDisposable
 
             var changed = !EqualityComparer<T>.Default.Equals(property.Value, newValue.Value);
             property.State?.RemoveListener(this, action);
-            property = newValue.State is UnbindState<T> ? newValue.Value : newValue;
+            property = newValue.State is UnsetState<T> ? newValue.Value : newValue;
             property.State?.AddListener(this, action);
             if (changed) action(this, property.State);
         }

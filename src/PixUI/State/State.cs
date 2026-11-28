@@ -102,7 +102,7 @@ public abstract class State : IDisposable
         public readonly Action<object, State> Action;
     }
 
-    public static State<TValue> Unbind<TValue>(TValue value) => new UnbindState<TValue>(value);
+    public static State<TValue> Unset<TValue>(TValue value) => new UnsetState<TValue>(value);
     public static State<TValue> DefaultStyle<TValue>(TValue value) => new DefaultStyle<TValue>(value);
 
     public virtual void Dispose()
@@ -157,9 +157,9 @@ public abstract class State<T> : State
 /// 用于BindableProperty or StyleProperty解除绑定的状态
 /// </summary>
 /// <typeparam name="T"></typeparam>
-internal sealed class UnbindState<T> : State<T>
+internal sealed class UnsetState<T> : State<T>
 {
-    public UnbindState(T value)
+    public UnsetState(T value)
     {
         _value = value;
     }
