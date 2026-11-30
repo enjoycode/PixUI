@@ -4,4 +4,6 @@ obj/
 riderModule.iml
 /_ReSharper.Caches/
 .idea
+.pi
 .DS_Store
+AGENTS.md

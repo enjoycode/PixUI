@@ -20,8 +20,6 @@ public sealed class LiveWidgetMeta
         LivePropertyMeta[]? properties = null,
         LiveEventMeta[]? events = null,
         ContainerSlot[]? slots = null,
-        float? initWidth = null,
-        float? initHeight = null,
         Action<IDesignElement>? onAddToCanvas = null)
     {
         _instanceMaker = instanceMaker;
@@ -29,28 +27,10 @@ public sealed class LiveWidgetMeta
         Name = name;
         WidgetType = widgetType;
         Icon = icon;
+        Properties = properties;
         Events = events;
         Slots = slots;
         OnAddToCanvas = onAddToCanvas ?? OnAddToCanvasDefault;
-
-        // 暂简单根据是否反向包装来判断，可考虑添加Sizable参数来判断
-        if (IsReversedWrapElement)
-        {
-            Properties = properties;
-        }
-        else
-        {
-            var len = properties?.Length ?? 0;
-            Properties = new LivePropertyMeta[len + 2];
-            Properties[0] = new LivePropertyMeta(nameof(ISizable.Width), typeof(State<float>),
-                true, initValue: initWidth);
-            Properties[1] = new LivePropertyMeta(nameof(ISizable.Height), typeof(State<float>),
-                true, initValue: initHeight);
-            for (var i = 0; i < len; i++)
-            {
-                Properties[i + 2] = properties![i];
-            }
-        }
     }
 
     public static LiveWidgetMeta Make<T>(IconData icon,
@@ -59,15 +39,13 @@ public sealed class LiveWidgetMeta
         LivePropertyMeta[]? properties = null,
         LiveEventMeta[]? events = null,
         ContainerSlot[]? slots = null,
-        float? initWidth = null,
-        float? initHeight = null,
         Action<IDesignElement>? onAddToCanvas = null)
         where T : Widget
     {
         var widgetType = typeof(T);
         return new LiveWidgetMeta(catalog ?? string.Empty, name ?? widgetType.Name,
-            widgetType, icon, Activator.CreateInstance<T> /*use Emit?*/,
-            properties, events, slots, initWidth, initHeight, onAddToCanvas);
+            widgetType, icon, Activator.CreateInstance<T>,
+            properties, events, slots, onAddToCanvas);
     }
 
     private readonly Func<Widget> _instanceMaker;
@@ -150,7 +128,7 @@ public sealed class LiveWidgetMeta
         var meta = designElement.Meta!;
         if (meta.IsReversedWrapElement)
             return;
-        
+
         if (designElement.Target is SingleChildWidget { IsLayoutTight: true })
         {
             if (meta.IsContainer)

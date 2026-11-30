@@ -16,8 +16,9 @@ partial class LiveWidgetManager
             // new(nameof(TextInput.TextColor), typeof(State<Color>), true),
             // new(nameof(TextInput.FillColor), typeof(State<Color>), true),
             // new(nameof(TextInput.Border), typeof(InputBorder), true)
-        ],
-        initWidth: 111
+            new(nameof(TextInput.Width), typeof(BindableProperty<float?>), false, initValue: 111),
+            new(nameof(TextInput.Height), typeof(BindableProperty<float?>), false),
+        ]
     );
 
     private static LiveWidgetMeta MakeSelectMeta() => LiveWidgetMeta.Make<Select<string>>(
@@ -32,8 +33,9 @@ partial class LiveWidgetManager
             new(nameof(Select<>.TextColor), typeof(State<Color>), true),
             // new(nameof(Select<>.FillColor), typeof(State<Color>), true),
             // new(nameof(Select<>.Border), typeof(InputBorder), true)
-        ],
-        initWidth: 111
+            new(nameof(TextInput.Width), typeof(BindableProperty<float?>), false, initValue: 111),
+            new(nameof(TextInput.Height), typeof(BindableProperty<float?>), false),
+        ]
     );
 
     private static LiveWidgetMeta MakeDatePickerMeta() => LiveWidgetMeta.Make<DatePicker>(
@@ -46,7 +48,8 @@ partial class LiveWidgetManager
             // new(nameof(DatePicker.TextColor), typeof(State<Color>), true),
             // new(nameof(DatePicker.FillColor), typeof(State<Color>), true),
             // new(nameof(DatePicker.Border), typeof(InputBorder), true)
-        ],
-        initWidth: 111
+            new(nameof(TextInput.Width), typeof(BindableProperty<float?>), false, initValue: 111),
+            new(nameof(TextInput.Height), typeof(BindableProperty<float?>), false),
+        ]
     );
 }
