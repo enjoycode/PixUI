@@ -121,7 +121,7 @@ public sealed class LiveState
     {
         var valueType = propertyMeta.ValueType;
         allowNull = false;
-        if (propertyMeta.IsValueNullable)
+        if (propertyMeta.IsNullableValue)
         {
             valueType = valueType.GenericTypeArguments[0];
             allowNull = true;

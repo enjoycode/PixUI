@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 
 namespace PixUI.Live;
@@ -55,7 +54,11 @@ public static partial class LiveWidgetManager
         ContainerSlot[]? slots = null, bool replaceExists = false)
         where T : Widget, new()
     {
-        Register(LiveWidgetMeta.Make<T>(icon, catalog, name, properties, events, slots), replaceExists);
+        var widgetType = typeof(T);
+        var meta = new LiveWidgetMeta(catalog ?? string.Empty, name ?? widgetType.Name,
+            widgetType, icon, Activator.CreateInstance<T>,
+            properties, events, slots);
+        Register(meta, replaceExists);
     }
 
     /// <summary>
@@ -87,9 +90,6 @@ public static partial class LiveWidgetManager
 
             var propName = prop.Name;
             var propType = prop.PropertyType;
-            var allowNull = propType.IsValueType
-                ? propType.GetGenericTypeDefinition() == typeof(Nullable<>)
-                : propAttr.AllowNull;
             LiveValue? initValue = null;
             if (propAttr.InitValue != null)
                 initValue = new LiveValue() { Value = propAttr.InitValue };
@@ -99,8 +99,8 @@ public static partial class LiveWidgetManager
             //prop.SetMethod!.ReturnParameter.GetRequiredCustomModifiers(),
             //check is System.Runtime.CompilerServices.IsExternalInit
 
-            var propMeta = new LivePropertyMeta(propName, propType,
-                allowNull, propAttr.InitSetter, initValue, propAttr.Editor);
+            var propMeta = new LivePropertyMeta(propName, widgetType, propType,
+                propAttr.IsCtorParameter, initValue, propAttr.Editor);
             list.Add(propMeta);
         }
 

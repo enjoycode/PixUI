@@ -11,8 +11,8 @@ partial class LiveWidgetManager
         catalog: CatalogLayout,
         properties:
         [
-            new(nameof(Row.Alignment), typeof(VerticalAlignment), false),
-            new(nameof(Row.Spacing), typeof(float), false)
+            (nameof(Row.Alignment), false, null, null),
+            (nameof(Row.Spacing), false, null, null),
         ],
         slots:
         [
@@ -35,8 +35,8 @@ partial class LiveWidgetManager
         catalog: CatalogLayout,
         properties:
         [
-            new(nameof(Column.Alignment), typeof(HorizontalAlignment), false),
-            new(nameof(Column.Spacing), typeof(float), false)
+            (nameof(Column.Alignment), false, null, null),
+            (nameof(Column.Spacing), false, null, null),
         ],
         slots:
         [
@@ -59,7 +59,7 @@ partial class LiveWidgetManager
         catalog: CatalogLayout,
         properties:
         [
-            new(nameof(Expanded.Flex), typeof(int), false)
+            (nameof(Expanded.Flex), false, null, null)
         ],
         slots:
         [
@@ -80,11 +80,11 @@ partial class LiveWidgetManager
         catalog: CatalogLayout,
         properties:
         [
-            // new(nameof(Card.Margin), typeof(State<EdgeInsets>), true),
-            new(nameof(Card.Padding), typeof(State<EdgeInsets>), true),
-            // new(nameof(Card.Color), typeof(State<Color>), true),
-            // new(nameof(Card.ShadowColor), typeof(State<Color>), true),
-            // new(nameof(Card.Elevation), typeof(State<float>), true)
+            (nameof(Card.Margin), false, null, null),
+            (nameof(Card.Padding), false, null, null),
+            (nameof(Card.Color), false, null, null),
+            (nameof(Card.ShadowColor), false, null, null),
+            (nameof(Card.Elevation), false, null, null),
         ],
         slots:
         [
@@ -105,10 +105,10 @@ partial class LiveWidgetManager
         catalog: string.Empty,
         properties:
         [
-            new(nameof(Positioned.Left), typeof(State<float>), true),
-            new(nameof(Positioned.Top), typeof(State<float>), true),
-            new(nameof(Positioned.Right), typeof(State<float>), true),
-            new(nameof(Positioned.Bottom), typeof(State<float>), true)
+            (nameof(Positioned.Left), false, null, null),
+            (nameof(Positioned.Top), false, null, null),
+            (nameof(Positioned.Right), false, null, null),
+            (nameof(Positioned.Bottom), false, null, null),
         ],
         slots:
         [
@@ -121,7 +121,7 @@ partial class LiveWidgetManager
         catalog: CatalogLayout,
         properties:
         [
-            new(nameof(Form.LabelWidth), typeof(float), false)
+            (nameof(Form.LabelWidth), false, null, null)
         ],
         slots:
         [
@@ -147,7 +147,7 @@ partial class LiveWidgetManager
         catalog: CatalogLayout,
         properties:
         [
-            new(nameof(FormItem.Label), typeof(string), false, initValue: "Label:")
+            (nameof(FormItem.Label), false, initValue: "Label:", null)
         ],
         slots:
         [

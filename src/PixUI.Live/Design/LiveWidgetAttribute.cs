@@ -20,19 +20,12 @@ public sealed class LiveWidgetAttribute : Attribute
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class LivePropertyAttribute : Attribute
 {
-    public LivePropertyAttribute(bool allowNull = false, bool initSetter = false,
-        object? initValue = null, string? editor = null)
+    public LivePropertyAttribute(bool isCtorParameter = false, object? initValue = null, string? editor = null)
     {
-        AllowNull = allowNull;
         Editor = editor;
         InitValue = initValue;
-        InitSetter = initSetter;
+        IsCtorParameter = isCtorParameter;
     }
-
-    /// <summary>
-    /// 仅对属性类型为引用类型有效
-    /// </summary>
-    public readonly bool AllowNull;
 
     /// <summary>
     /// 指定属性编辑器名称
@@ -44,5 +37,8 @@ public sealed class LivePropertyAttribute : Attribute
     /// </summary>
     public readonly object? InitValue;
 
-    public readonly bool InitSetter;
+    /// <summary>
+    /// 是否作为构造参数
+    /// </summary>
+    public readonly bool IsCtorParameter; //TODO:待移除
 }

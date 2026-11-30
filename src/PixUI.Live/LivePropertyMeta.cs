@@ -1,4 +1,5 @@
 using System;
+using PixUI.Live.Utils;
 
 namespace PixUI.Live;
 
@@ -7,7 +8,7 @@ namespace PixUI.Live;
 /// </summary>
 public sealed class LivePropertyMeta
 {
-    public LivePropertyMeta(string name, Type runtimeType, bool isPropertyNullable, bool ctorParameter = false,
+    public LivePropertyMeta(string name, Type widgetType, Type runtimeType, bool ctorParameter = false,
         LiveValue? initValue = null, string? editorName = null)
     {
         Name = name;
@@ -19,7 +20,6 @@ public sealed class LivePropertyMeta
         //判断属性类型
         if (typeof(State).IsAssignableFrom(runtimeType))
         {
-            IsPropertyNullable = isPropertyNullable;
             if (runtimeGenericTypeDefinition == typeof(State<>))
             {
                 ValueType = runtimeType.GenericTypeArguments[0];
@@ -32,34 +32,42 @@ public sealed class LivePropertyMeta
         }
         else if (runtimeGenericTypeDefinition == typeof(BindableProperty<>))
         {
-            IsPropertyNullable = false;
             ValueType = runtimeType.GenericTypeArguments[0];
             PropertyType = LivePropertyType.BindableProperty;
         }
         else if (runtimeGenericTypeDefinition == typeof(StyleProperty<>))
         {
-            IsPropertyNullable = false;
             ValueType = runtimeType.GenericTypeArguments[0];
             PropertyType = LivePropertyType.StyleProperty;
         }
         else
         {
-            IsPropertyNullable = isPropertyNullable;
             ValueType = runtimeType;
             PropertyType = LivePropertyType.NormalProperty;
         }
+
+        //判断属性值是否允许空
+        var propInfo = widgetType.GetProperty(Name);
+        if (propInfo == null)
+            throw new NotSupportedException($"Property {widgetType.Name}.{Name} does not exist");
+
+        ReflectionUtils.GetPropertyNullableInfo(propInfo, out var isPropertyNullable, out var isGenericNullable);
+        AllowNull = isPropertyNullable || isGenericNullable;
+        IsNullableValue = AllowNull && ValueType.IsValueType;
     }
 
     public readonly string Name;
     public readonly Type ValueType;
 
     /// <summary>
-    /// 属性是否AllowNull
+    /// ValueType是否可空值类型
     /// </summary>
-    /// <remarks>
-    /// 仅StateProperty及常规属性有效，BindableProperty及StyleProperty始终为false
-    /// </remarks>
-    public readonly bool IsPropertyNullable;
+    public readonly bool IsNullableValue;
+
+    /// <summary>
+    /// 属性值是否AllowNull, 不管是否引用类型还是值类型
+    /// </summary>
+    public readonly bool AllowNull;
 
     /// <summary>
     /// 是否组件构造用的参数
@@ -87,12 +95,6 @@ public sealed class LivePropertyMeta
     /// 仅接受状态值，目前仅状态属性或样式属性
     /// </summary>
     public bool OnlyForStateValue => PropertyType is LivePropertyType.StateProperty or LivePropertyType.StyleProperty;
-
-    /// <summary>
-    /// ValueType是否可空值类型
-    /// </summary>
-    public bool IsValueNullable => ValueType is { IsValueType: true, IsGenericType: true } &&
-                                   ValueType.GetGenericTypeDefinition() == typeof(Nullable<>);
 
     /// <summary>
     /// 获取属性值对应的运行时值

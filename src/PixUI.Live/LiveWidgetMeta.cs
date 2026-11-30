@@ -36,16 +36,30 @@ public sealed class LiveWidgetMeta
     public static LiveWidgetMeta Make<T>(IconData icon,
         string? catalog = null,
         string? name = null,
-        LivePropertyMeta[]? properties = null,
+        (string propName, bool isCtorParameter, LiveValue? initValue, string? editorName)[]? properties = null,
         LiveEventMeta[]? events = null,
         ContainerSlot[]? slots = null,
         Action<IDesignElement>? onAddToCanvas = null)
         where T : Widget
     {
         var widgetType = typeof(T);
+
+        LivePropertyMeta[]? props = null;
+        if (properties is { Length: > 0 })
+        {
+            props = new LivePropertyMeta[properties.Length];
+            for (var i = 0; i < props.Length; i++)
+            {
+                var item = properties[i];
+                var propInfo = widgetType.GetProperty(item.propName)!;
+                props[i] = new LivePropertyMeta(item.propName, widgetType, propInfo.PropertyType,
+                    item.isCtorParameter, item.initValue, item.editorName);
+            }
+        }
+
         return new LiveWidgetMeta(catalog ?? string.Empty, name ?? widgetType.Name,
             widgetType, icon, Activator.CreateInstance<T>,
-            properties, events, slots, onAddToCanvas);
+            props, events, slots, onAddToCanvas);
     }
 
     private readonly Func<Widget> _instanceMaker;
@@ -76,6 +90,7 @@ public sealed class LiveWidgetMeta
 
     public bool ShowOnToolbox => Catalog != string.Empty;
     public bool IsContainer => Slots is { Length: > 0 };
+
     public bool IsSizable => //TODO:暂简单判断宽高属性
         Properties != null && Properties.Any(p => p.Name is "Width" or "Height");
 
