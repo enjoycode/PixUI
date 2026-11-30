@@ -76,6 +76,8 @@ public sealed class LiveWidgetMeta
 
     public bool ShowOnToolbox => Catalog != string.Empty;
     public bool IsContainer => Slots is { Length: > 0 };
+    public bool IsSizable => //TODO:暂简单判断宽高属性
+        Properties != null && Properties.Any(p => p.Name is "Width" or "Height");
 
     public bool IsReversedWrapElement => Slots is { Length: 1 } &&
                                          Slots[0].ContainerType == ContainerType.SingleChildReversed;

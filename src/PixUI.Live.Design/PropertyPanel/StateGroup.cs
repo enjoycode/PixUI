@@ -19,12 +19,18 @@ internal sealed class StateGroup : View
                         Children =
                         {
                             new Text("State") { FontWeight = DesignController.BoldText },
-                            new ButtonGroup
+                            new Row
                             {
                                 Children =
                                 {
-                                    new Button(icon: MaterialIcons.Add) { OnTap = OnAddState },
-                                    new Button(icon: MaterialIcons.Remove) { OnTap = OnRemoveState },
+                                    new Button(icon: MaterialIcons.Add)
+                                    {
+                                        OnTap = OnAddState, Fill = _buttonFill, Shape = _buttonPills
+                                    },
+                                    new Button(icon: MaterialIcons.Remove)
+                                    {
+                                        OnTap = OnRemoveState, Fill = _buttonFill, Shape = _buttonPills,
+                                    },
                                 }
                             }
                         }
@@ -38,8 +44,8 @@ internal sealed class StateGroup : View
                         .AddTextColumn("Type", s => s.Type.ToString())
                         .AddButtonColumn("Value", (s, _) => new Button(icon: MaterialIcons.Edit)
                         {
-                            Fill = _editValueButtonFill,
-                            Shape = _editValueButtonShape,
+                            Fill = _buttonFill,
+                            Shape = _buttonPills,
                             OnTap = _ => OnEditState(s),
                         }, 50)
                 }
@@ -49,8 +55,8 @@ internal sealed class StateGroup : View
 
     private readonly DesignController _designController;
 
-    private readonly DefaultStyle<ButtonFill> _editValueButtonFill = ButtonFill.Transparent;
-    private readonly DefaultStyle<ButtonShape> _editValueButtonShape = ButtonShape.Pills;
+    private readonly DefaultStyle<ButtonFill> _buttonFill = ButtonFill.Transparent;
+    private readonly DefaultStyle<ButtonShape> _buttonPills = ButtonShape.Pills;
 
     private async void OnAddState(PointerEvent e)
     {

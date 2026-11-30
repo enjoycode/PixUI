@@ -121,10 +121,10 @@ public sealed partial class DesignElement : Widget, IDroppable, IDesignElement, 
         }
     }
 
-    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    [BindableProperty(validator: "{0} == null || {0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Width { get; set; }
 
-    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    [BindableProperty(validator: "{0} == null || {0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Height { get; set; }
 
     protected override float? GetWidth() => Width.Value;
@@ -449,8 +449,9 @@ public sealed partial class DesignElement : Widget, IDroppable, IDesignElement, 
 
     private void Resize(AnchorPosition pos, float dx, float dy)
     {
-        if (Meta is { IsReversedWrapElement: true }) return; //暂不允许
         if (Target == null) return; //不允许Resize占位用的组件
+        if (Meta is { IsReversedWrapElement: true }) return; //暂不允许
+        if (Meta is { IsSizable: false }) return;
 
         DesignElement? parentPositioned = null;
         if (Parent is DesignElement { Target: Positioned } parent)

@@ -11,12 +11,12 @@ partial class LiveWidgetManager
         catalog: CatalogInput,
         properties:
         [
-            new(nameof(TextInput.Text), typeof(State<string>), false, true, initValue: string.Empty),
+            new(nameof(TextInput.Text), typeof(BindableProperty<string>), false, true, initValue: string.Empty),
             new(nameof(TextInput.HintText), typeof(string), true),
             // new(nameof(TextInput.TextColor), typeof(State<Color>), true),
             // new(nameof(TextInput.FillColor), typeof(State<Color>), true),
             // new(nameof(TextInput.Border), typeof(InputBorder), true)
-            new(nameof(TextInput.Width), typeof(BindableProperty<float?>), false, initValue: 111),
+            new(nameof(TextInput.Width), typeof(BindableProperty<float?>), false, initValue: 111f),
             new(nameof(TextInput.Height), typeof(BindableProperty<float?>), false),
         ]
     );
@@ -33,7 +33,7 @@ partial class LiveWidgetManager
             new(nameof(Select<>.TextColor), typeof(State<Color>), true),
             // new(nameof(Select<>.FillColor), typeof(State<Color>), true),
             // new(nameof(Select<>.Border), typeof(InputBorder), true)
-            new(nameof(TextInput.Width), typeof(BindableProperty<float?>), false, initValue: 111),
+            new(nameof(TextInput.Width), typeof(BindableProperty<float?>), false, initValue: 111f),
             new(nameof(TextInput.Height), typeof(BindableProperty<float?>), false),
         ]
     );
@@ -48,7 +48,7 @@ partial class LiveWidgetManager
             // new(nameof(DatePicker.TextColor), typeof(State<Color>), true),
             // new(nameof(DatePicker.FillColor), typeof(State<Color>), true),
             // new(nameof(DatePicker.Border), typeof(InputBorder), true)
-            new(nameof(TextInput.Width), typeof(BindableProperty<float?>), false, initValue: 111),
+            new(nameof(TextInput.Width), typeof(BindableProperty<float?>), false, initValue: 111f),
             new(nameof(TextInput.Height), typeof(BindableProperty<float?>), false),
         ]
     );
