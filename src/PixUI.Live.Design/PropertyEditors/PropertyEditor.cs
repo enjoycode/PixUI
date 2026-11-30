@@ -32,7 +32,7 @@ public sealed class PropertyEditor : Widget
         Element = element;
         PropertyMeta = propertyMeta;
 
-        var valueType = propertyMeta.IsNullableValueType
+        var valueType = propertyMeta.IsValueNullable
             ? propertyMeta.ValueType.GenericTypeArguments[0]
             : propertyMeta.ValueType; //可空值类型转换为不可空值类型作为字典Key
         _targetEditor = GetPropertyValueEditor(valueType, this, out var editingValue);
@@ -48,7 +48,7 @@ public sealed class PropertyEditor : Widget
             _bindButton.OnTap = _ => BindPropertyToState(element, propertyMeta);
         }
 
-        if (propertyMeta.AllowNull)
+        if (propertyMeta.IsPropertyNullable || propertyMeta.IsValueNullable)
         {
             _deleteButton = BuildDeleteButton();
             _deleteButton.OnTap = _ => DeletePropertyValue();

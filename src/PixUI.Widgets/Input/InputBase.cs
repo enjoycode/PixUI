@@ -39,10 +39,10 @@ public abstract partial class InputBase<TEditor> : Widget, ISizable where TEdito
     [BindableProperty(defaultValue: "InputBorder.DefaultOutline", listener: "Relayout")]
     public partial StyleProperty<InputBorder?> Border { get; set; }
 
-    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    [BindableProperty(validator: "{0} == null || {0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Width { get; set; }
 
-    [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
+    [BindableProperty(validator: "{0} == null || {0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Height { get; set; }
 
     protected sealed override float? GetWidth() => Width.Value;

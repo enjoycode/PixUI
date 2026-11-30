@@ -7,11 +7,10 @@ namespace PixUI.Live;
 /// </summary>
 public sealed class LivePropertyMeta
 {
-    public LivePropertyMeta(string name, Type runtimeType, bool allowNull, bool ctorParameter = false,
+    public LivePropertyMeta(string name, Type runtimeType, bool isPropertyNullable, bool ctorParameter = false,
         LiveValue? initValue = null, string? editorName = null)
     {
         Name = name;
-        AllowNull = allowNull;
         IsCtorParameter = ctorParameter;
         InitValue = initValue;
         EditorName = editorName;
@@ -20,6 +19,7 @@ public sealed class LivePropertyMeta
         //判断属性类型
         if (typeof(State).IsAssignableFrom(runtimeType))
         {
+            IsPropertyNullable = isPropertyNullable;
             if (runtimeGenericTypeDefinition == typeof(State<>))
             {
                 ValueType = runtimeType.GenericTypeArguments[0];
@@ -32,16 +32,19 @@ public sealed class LivePropertyMeta
         }
         else if (runtimeGenericTypeDefinition == typeof(BindableProperty<>))
         {
+            IsPropertyNullable = false;
             ValueType = runtimeType.GenericTypeArguments[0];
             PropertyType = LivePropertyType.BindableProperty;
         }
         else if (runtimeGenericTypeDefinition == typeof(StyleProperty<>))
         {
+            IsPropertyNullable = false;
             ValueType = runtimeType.GenericTypeArguments[0];
             PropertyType = LivePropertyType.StyleProperty;
         }
         else
         {
+            IsPropertyNullable = isPropertyNullable;
             ValueType = runtimeType;
             PropertyType = LivePropertyType.NormalProperty;
         }
@@ -49,7 +52,14 @@ public sealed class LivePropertyMeta
 
     public readonly string Name;
     public readonly Type ValueType;
-    public readonly bool AllowNull;
+
+    /// <summary>
+    /// 属性是否AllowNull
+    /// </summary>
+    /// <remarks>
+    /// 仅StateProperty及常规属性有效，BindableProperty及StyleProperty始终为false
+    /// </remarks>
+    public readonly bool IsPropertyNullable;
 
     /// <summary>
     /// 是否组件构造用的参数
@@ -81,8 +91,8 @@ public sealed class LivePropertyMeta
     /// <summary>
     /// ValueType是否可空值类型
     /// </summary>
-    public bool IsNullableValueType => ValueType is { IsValueType: true, IsGenericType: true } &&
-                                       ValueType.GetGenericTypeDefinition() == typeof(Nullable<>);
+    public bool IsValueNullable => ValueType is { IsValueType: true, IsGenericType: true } &&
+                                   ValueType.GetGenericTypeDefinition() == typeof(Nullable<>);
 
     /// <summary>
     /// 获取属性值对应的运行时值

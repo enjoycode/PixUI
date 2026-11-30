@@ -19,7 +19,7 @@ internal static class JsonExtensions
     {
         var valueType = propertyMeta.ValueType;
         //如果是状态值且是值类型且不可空，则需要转换为可空值类型
-        if (propertyMeta.OnlyForStateValue && propertyMeta.ValueType.IsValueType && !propertyMeta.IsNullableValueType)
+        if (propertyMeta.OnlyForStateValue && propertyMeta.ValueType.IsValueType && !propertyMeta.IsValueNullable)
             valueType = typeof(Nullable<>).MakeGenericType(valueType);
 
         if (!propertyMeta.IsBindableProperty)
@@ -50,7 +50,7 @@ internal static class JsonExtensions
     {
         var valueType = propertyMeta.ValueType;
         //如果是状态值且是值类型且不可空，则需要转换为可空值类型，否则下面Deserialize读取null时会报错
-        if (propertyMeta.OnlyForStateValue && !propertyMeta.IsNullableValueType)
+        if (propertyMeta.OnlyForStateValue && !propertyMeta.IsValueNullable)
             valueType = typeof(Nullable<>).MakeGenericType(valueType);
 
         var v = new LiveValue();
