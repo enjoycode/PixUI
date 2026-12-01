@@ -41,8 +41,25 @@ public static class PixMermaidRenderer
                 var positioned = LightweightClassLayoutEngine.Layout(parsed);
                 return PixClassRenderer.Render(positioned);
             }
+            case DiagramType.TreeView:
+            {
+                var treeLines = MermaidRenderer.PreprocessLinesPreserveIndent(cleaned);
+                var (_, filteredLines) = AccessibilityParser.Extract(treeLines);
+                var diagram = TreeViewParser.Parse(filteredLines);
+                return PixTreeViewRenderer.Render(diagram, ResourceLimits.Default);
+            }
+            case DiagramType.Pie:
+            {
+                var chart = PieParser.Parse(lines);
+                return PixPieRenderer.Render(chart);
+            }
+            case DiagramType.XyChart:
+            {
+                var chart = XyChartParser.Parse(lines);
+                return PixXyChartRenderer.Render(chart);
+            }
             default:
-                throw new NotImplementedException($"DiagramType: {diagramType}暂未实现");
+                throw new NotImplementedException($"{diagramType}");
         }
     }
 }

@@ -30,30 +30,40 @@ internal sealed class MarkdownCodeBlock : MarkdownBlock
         BuildLanguageParagraph();
 
         if (codeNode.Lines.Count == 0) return;
-
-        if (!codeNode.IsOpen && _language == "mermaid")
-        {
-            var text = codeNode.Lines.ToString();
-            try
-            {
-                _picture = PixMermaidRenderer.RenderPicture(text);
-            }
-            catch (NotImplementedException)
-            {
-                //Fallback to ascii diagram
-                var asciiMermaid = Mermaider.MermaidRenderer.RenderAscii(text);
-                BuildAsciiMermaid(asciiMermaid);
-            }
-        }
+        if (TryBuildMermaid(codeNode)) return;
+        
+        //TODO: 因仅追加考虑只处理追加的行
+        var gramma = CodeTokenizer.GetGramma(_language);
+        if (gramma == null)
+            BuildWithoutGramma(codeNode);
         else
+            BuildWithGramma(codeNode, gramma);
+    }
+
+    private bool TryBuildMermaid(FencedCodeBlock codeNode)
+    {
+        if (codeNode.IsOpen || _language != "mermaid")
+            return false;
+
+        var text = codeNode.Lines.ToString();
+        try
         {
-            //TODO: 因仅追加考虑只处理追加的行
-            var gramma = CodeTokenizer.GetGramma(_language);
-            if (gramma == null)
-                BuildWithoutGramma(codeNode);
-            else
-                BuildWithGramma(codeNode, gramma);
+            _picture = PixMermaidRenderer.RenderPicture(text);
         }
+        catch (NotImplementedException ex)
+        {
+            if (ex.Message == nameof(Mermaider.Models.DiagramType.Mindmap))
+                return false; //不支持ascii
+            //Fallback to ascii diagram
+            var asciiMermaid = Mermaider.MermaidRenderer.RenderAscii(text);
+            BuildAsciiMermaid(asciiMermaid);
+        }
+        catch (Exception _)
+        {
+            return false;
+        }
+
+        return true;
     }
 
     private void BuildAsciiMermaid(string ascii)
