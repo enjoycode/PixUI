@@ -61,7 +61,7 @@ internal sealed class AgentView : View
 
     private static IList<AITool> BuildTools() =>
     [
-        AIFunctionFactory.Create(CodeTool.ReadCurrentDemoCode)
+        AIFunctionFactory.Create(CodeTool.ReadDemoCode)
     ];
 
     private async void OnSendMessage(string message)

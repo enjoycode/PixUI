@@ -6,7 +6,7 @@ internal sealed class FunctionCallElement : MessageElement
     {
         using var pb = ParagraphBuilder.Create(ChatBoxTheme.ParagraphStyle);
         pb.PushStyle(ChatBoxTheme.NormalTextStyle);
-        pb.AddText($"Function Call: {name}(");
+        pb.AddText($"{name}(");
 
         if (args != null && args.Count > 0)
         {
@@ -25,6 +25,7 @@ internal sealed class FunctionCallElement : MessageElement
 
     private readonly IParagraph? _paragraph;
     private const float PADDING = 5;
+    private static readonly IconGlyph _toolIcon = new(MaterialIcons.Build, 15);
 
     internal override float Height => _paragraph?.Height + PADDING * 2 ?? 16 + PADDING * 2;
 
@@ -36,9 +37,13 @@ internal sealed class FunctionCallElement : MessageElement
     internal override void OnPaint(ICanvas canvas, ChatBoxController controller)
     {
         var rect = Rect.FromLTWH(0, 0, controller.Width, Height);
-        canvas.DrawRect(rect, Paint.Shared(Colors.Magenta, PaintStyle.Stroke));
+        rect.Inflate(-1, -1);
+        var round = RRect.FromRectAndRadius(rect, 3, 3);
+        canvas.DrawRRect(round, Paint.Shared(Colors.Magenta, PaintStyle.Stroke));
+
+        _toolIcon.Paint(canvas, Colors.Magenta, PADDING, PADDING);
 
         if (_paragraph != null)
-            canvas.DrawParagraph(_paragraph, PADDING, PADDING);
+            canvas.DrawParagraph(_paragraph, PADDING + 20, PADDING);
     }
 }
