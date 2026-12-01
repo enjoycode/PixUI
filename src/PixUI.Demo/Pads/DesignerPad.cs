@@ -5,6 +5,7 @@ using System.Reflection;
 using Microsoft.CodeAnalysis;
 using PixUI.CodeEditor;
 using PixUI.CodeEditor.Roslyn;
+using PixUI.Demo.Agent;
 using DocumentEventArgs = PixUI.CodeEditor.DocumentEventArgs;
 
 namespace PixUI.Demo;
@@ -19,6 +20,7 @@ internal sealed class DesignerPad : View
             new RoslynSyntaxParser(_textBuffer),
             new RoslynCompletionProvider(_context.Workspace),
             _context.DocumentId);
+        _tabController = new TabController<int>([0, 1]);
 
         //事件处理
         _codeEditorController.ContextMenuBuilder = BuildContextMenu;
@@ -28,7 +30,7 @@ internal sealed class DesignerPad : View
 
         Child = new Splitter()
         {
-            Panel1 = new CodeEditorWidget(_codeEditorController),
+            Panel1 = new TabView<int>(_tabController, BuildTab, BuildBody),
             Panel2 = new PreviewPad(_context)
         };
     }
@@ -36,7 +38,31 @@ internal sealed class DesignerPad : View
     private readonly RoslynSourceText _textBuffer;
     private readonly PlaygroundContext _context;
     private readonly CodeEditorController _codeEditorController;
+    private readonly TabController<int> _tabController;
     private readonly DelayTask _delayDocChangedTask;
+
+    private static Widget BuildTab(int data, State<bool> isSelected)
+    {
+        var color = isSelected.ToComputed<Color>(selected => selected ? Theme.AccentColor : new Color(200, 200, 200));
+        var text = data == 0 ? "DemoCode" : "AI Chat";
+        var icon = data == 0 ? MaterialIcons.Code : MaterialIcons.SupportAgent;
+        return new Row()
+        {
+            Spacing = 2,
+            Children =
+            [
+                new Icon(icon) { Color = color },
+                new Text(text) { TextColor = color },
+            ]
+        };
+    }
+
+    private Widget BuildBody(int data)
+    {
+        if (data == 0)
+            return new CodeEditorWidget(_codeEditorController);
+        return new AgentView();
+    }
 
     protected override async void OnMounted()
     {

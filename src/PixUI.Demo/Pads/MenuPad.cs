@@ -39,7 +39,6 @@ internal sealed class MenuPad : View
             MenuItem.Item("Open", MaterialIcons.FileOpen),
             MenuItem.Item("Save", MaterialIcons.SaveAs, SaveFile),
         ]),
-        MenuItem.Item("AI Chat", MaterialIcons.Chat, OpenAIChat),
         MenuItem.Item("Tool", MaterialIcons.Build),
         MenuItem.Item("Help", MaterialIcons.Help),
     ];
@@ -62,7 +61,4 @@ internal sealed class MenuPad : View
             Notification.Error($"Save Error: {e.Message}");
         }
     }
-
-    private static void OpenAIChat() =>
-        Dialog.Show("AI Chat", _ => new AgentView(), size: new(600, 600));
 }
