@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using OllamaSharp;
@@ -27,6 +28,7 @@ internal sealed class AgentView : View
     private const string INSTRUCTIONS =
         """
         你是C#和PixUI专家，作为Agent帮助用户理解与学习PixUI
+        在问题适用时使用可用的 skills，并按需加载技能说明和参考资料。
         ## Markdown输出要求:
         * 不要包含Html block及Html inlie.
         * 不要包含Code block，使用FencedCodeBlock.
@@ -40,6 +42,13 @@ internal sealed class AgentView : View
         //     .UseLogging(loggerFactory)
         //     //.UseAIContextProviders()
         //     .Build();
+
+        var skillsProvider = new AgentSkillsProvider(ResolveSkillsDirectory(),
+            options: new AgentSkillsProviderOptions()
+            {
+                DisableLoadSkillApproval = true,
+                DisableReadSkillResourceApproval = true,
+            });
 
         var clientOptions = new ChatClientAgentOptions()
         {
@@ -60,8 +69,28 @@ internal sealed class AgentView : View
                 // })
             },
             ChatHistoryProvider = new InMemoryChatHistoryProvider(), // 默认
+            AIContextProviders = [skillsProvider],
         };
         _agent = new ChatClientAgent(ollamaClient, clientOptions);
+    }
+
+    private static string ResolveSkillsDirectory()
+    {
+        var appBaseDirectory = AppContext.BaseDirectory;
+        var candidates = new[]
+        {
+            System.IO.Path.Combine(appBaseDirectory, "skills"),
+            System.IO.Path.GetFullPath(System.IO.Path.Combine(appBaseDirectory, "..", "Resources", "skills"))
+        };
+
+        foreach (var candidate in candidates)
+        {
+            if (Directory.Exists(candidate))
+                return candidate;
+        }
+
+        throw new DirectoryNotFoundException(
+            $"Could not find the Agent Skills directory. Checked: {string.Join(", ", candidates)}");
     }
 
     private static IList<AITool> BuildTools() =>
@@ -72,6 +101,7 @@ internal sealed class AgentView : View
     private async void OnSendMessage(string message)
     {
         _session ??= await _agent.CreateSessionAsync();
+        //TODO：load_skill / read_skill_resource / request_tool_approval
 
         await foreach (var update in _agent.RunStreamingAsync(message, _session))
         {
