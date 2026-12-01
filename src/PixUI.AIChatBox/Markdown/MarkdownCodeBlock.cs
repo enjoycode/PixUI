@@ -31,7 +31,7 @@ internal sealed class MarkdownCodeBlock : MarkdownBlock
 
         if (codeNode.Lines.Count == 0) return;
         if (TryBuildMermaid(codeNode)) return;
-        
+
         //TODO: 因仅追加考虑只处理追加的行
         var gramma = CodeTokenizer.GetGramma(_language);
         if (gramma == null)
@@ -58,7 +58,7 @@ internal sealed class MarkdownCodeBlock : MarkdownBlock
             var asciiMermaid = Mermaider.MermaidRenderer.RenderAscii(text);
             BuildAsciiMermaid(asciiMermaid);
         }
-        catch (Exception _)
+        catch (Exception)
         {
             return false;
         }
@@ -117,8 +117,9 @@ internal sealed class MarkdownCodeBlock : MarkdownBlock
     private void BuildWithGramma(FencedCodeBlock node, IGrammar grammar)
     {
         IStateStack? ruleStack = null;
-        foreach (var line in node.Lines.Lines)
+        for (var i = 0; i < node.Lines.Count; i++)
         {
+            var line = node.Lines.Lines[i];
             IParagraph? lineParagraph = null;
             var slice = line.Slice;
             if (slice is { Text: not null, IsEmpty: false })
@@ -129,11 +130,11 @@ internal sealed class MarkdownCodeBlock : MarkdownBlock
                 ruleStack = result.RuleStack;
 
                 var tokens = result.Tokens;
-                for (int i = 0; i < tokens.Length; i += 2)
+                for (int j = 0; j < tokens.Length; j += 2)
                 {
-                    int startIndex = tokens[i];
-                    int endIndex = i + 2 < tokens.Length ? tokens[i + 2] : slice.Length;
-                    int metadata = tokens[i + 1];
+                    int startIndex = tokens[j];
+                    int endIndex = j + 2 < tokens.Length ? tokens[j + 2] : slice.Length;
+                    int metadata = tokens[j + 1];
 
                     int foregroundId = EncodedTokenAttributes.GetForeground(metadata);
                     // var fontStyle = EncodedTokenAttributes.GetFontStyle(metadata);
