@@ -24,9 +24,14 @@ internal sealed class AgentView : View
     private AIAgent _agent = null!;
     private AgentSession? _session = null;
 
-    private const string INSTRUCTIONS = """
-                                        你是C#和PixUI专家
-                                        """;
+    private const string INSTRUCTIONS =
+        """
+        你是C#和PixUI专家，作为Agent帮助用户理解与学习PixUI
+        ## Markdown输出要求:
+        * 不要包含Html block及Html inlie.
+        * 不要包含Code block，使用FencedCodeBlock.
+        * mermaid图表用FencedCodeBlock.
+        """;
 
     private void BuildAgent()
     {

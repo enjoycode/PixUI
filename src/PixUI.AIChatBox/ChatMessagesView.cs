@@ -1,14 +1,21 @@
 namespace PixUI.AIChatBox;
 
-internal sealed class ChatMessagesView : Widget, IScrollable
+internal sealed class ChatMessagesView : Widget, IScrollable, IMouseRegion
 {
     public ChatMessagesView(ChatBoxController controller)
     {
+        MouseRegion = new MouseRegion();
+        MouseRegion.HoverChanged += OnHoverChanged;
         _controller = controller;
+        _controller.MaybeScrollToEnd = MaybeScrollToEnd;
         _controller.RepaintAction = () => Repaint();
+        _scrollBars = new ScrollBarDecorator<ChatMessagesView>(this, this, GetMaxOffset);
     }
 
     private readonly ChatBoxController _controller;
+    private readonly ScrollBarDecorator<ChatMessagesView> _scrollBars;
+
+    public MouseRegion MouseRegion { get; }
 
     #region ====IScrollable====
 
@@ -19,21 +26,39 @@ internal sealed class ChatMessagesView : Widget, IScrollable
 
     Offset IScrollable.OnScroll(float dx, float dy)
     {
-        if (_controller.Messages.Count == 0) return Offset.Empty;
+        var totalHeight = _controller.TotalHeight;
+        if (totalHeight <= H) return Offset.Empty;
 
-        var lastChild = _controller.Messages[^1];
-
-        if (lastChild.Y + lastChild.H <= H) return Offset.Empty;
-
-        var maxOffsetY = lastChild.Y + lastChild.H - H;
-
+        var maxOffsetY = totalHeight - H;
         var offset = _controller.ScrollController.OnScroll(dx, dy, 0, maxOffsetY);
         if (!offset.IsEmpty)
             Repaint();
         return offset;
     }
 
+    private Offset GetMaxOffset() => new(0, Math.Max(0, _controller.TotalHeight - H));
+
+    private void MaybeScrollToEnd(float oldTotalHeight)
+    {
+        if (_controller.Messages.Count == 0) return;
+
+        var scrollController = _controller.ScrollController;
+        var oldMaxOffsetY = Math.Max(0, oldTotalHeight - H);
+        if (scrollController.OffsetY < oldMaxOffsetY) return;
+
+        var newMaxOffsetY = _controller.TotalHeight - H;
+        scrollController.OffsetY = Math.Max(0, newMaxOffsetY);
+    }
+
     #endregion
+
+    private void OnHoverChanged(bool isHovering)
+    {
+        if (isHovering)
+            _scrollBars.Show();
+        else
+            _scrollBars.Hide(false);
+    }
 
     protected override void OnLayout(Size maxSize)
     {

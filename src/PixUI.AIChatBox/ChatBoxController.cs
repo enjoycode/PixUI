@@ -18,22 +18,30 @@ public sealed class ChatBoxController
     internal readonly List<ChatMessage> Messages = [];
     internal float Width { get; set; }
     internal readonly MarkdownPipeline MarkdownPipeline;
+
+    internal Action<float>? MaybeScrollToEnd { get; set; }
     internal Action? RepaintAction { get; set; }
 
     public Action<string>? OnSendMessage { get; set; }
     public Action? OnAddFile { get; set; }
 
+    internal float TotalHeight => Messages.Count == 0 ? 0 : Messages[^1].Y + Messages[^1].H;
+
     public void AppendAIContent(string text, bool thinking = false)
     {
+        var oldTotalHeight = TotalHeight;
         var lastAIMessage = GetOrCreateAIMessage();
         lastAIMessage.AppendContent(text, this, thinking);
+        MaybeScrollToEnd?.Invoke(oldTotalHeight);
         RepaintAction?.Invoke(); //TODO: check is visible
     }
 
     public void AppendAIFunctionCall(string name, IDictionary<string, object?>? args)
     {
+        var oldTotalHeight = TotalHeight;
         var lastAIMessage = GetOrCreateAIMessage();
         lastAIMessage.AppendFunctionCall(name, args, this);
+        MaybeScrollToEnd?.Invoke(oldTotalHeight);
         RepaintAction?.Invoke(); //TODO: check is visible
     }
 
@@ -52,9 +60,11 @@ public sealed class ChatBoxController
 
     public void SendUserMessage(string text /*TODO: 附件*/)
     {
+        var oldTotalHeight = TotalHeight;
         var msg = new UserMessage(text, this);
         msg.Y = Messages.Count > 0 ? Messages[^1].Y + Messages[^1].H + SPACING : 0;
         Messages.Add(msg);
+        MaybeScrollToEnd?.Invoke(oldTotalHeight);
         RepaintAction?.Invoke(); //TODO: check is visible
         OnSendMessage?.Invoke(text);
     }

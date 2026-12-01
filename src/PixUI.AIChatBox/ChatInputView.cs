@@ -14,7 +14,11 @@ internal sealed class ChatInputView : View
                 Children =
                 [
                     new TextInput(_input)
-                        { Border = new RxValue<InputBorder?>(null), HintText = "Describe the task for the agent" },
+                    {
+                        Border = new RxValue<InputBorder?>(null),
+                        HintText = "Describe the task for the agent",
+                        OnCommitChanges = _ => SendMessage()
+                    },
                     new Row()
                     {
                         Children =
@@ -40,8 +44,9 @@ internal sealed class ChatInputView : View
     private void SendMessage()
     {
         var text = _input.Value;
-        _input.Value = string.Empty;
+        if (string.IsNullOrEmpty(text)) return;
 
+        _input.Value = string.Empty;
         _controller.SendUserMessage(text);
     }
 }

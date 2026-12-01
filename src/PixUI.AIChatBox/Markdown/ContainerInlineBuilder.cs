@@ -20,6 +20,7 @@ internal static class ContainerInlineBuilder
                 case CodeInline code: BuildCode(pb, headingLevel, code); break;
                 case LineBreakInline lineBreak: BuildLineBreak(pb, lineBreak); break;
                 case LinkInline link: BuildLink(pb, link); break;
+                case HtmlInline htmlInline: BuildHtmlInline(pb, htmlInline); break;
                 case ContainerInline container: Build(pb, container, styles, headingLevel); break;
                 default: throw new NotImplementedException(child.GetType().Name);
             }
@@ -77,6 +78,14 @@ internal static class ContainerInlineBuilder
         //TODO:返回HitTest占位, 暂简单实现
         pb.PushStyle(ChatBoxTheme.LinkTextStyle);
         pb.AddText(node.Url);
+        pb.Pop();
+    }
+
+    private static void BuildHtmlInline(IParagraphBuilder pb, HtmlInline node)
+    {
+        //TODO:
+        pb.PushStyle(ChatBoxTheme.NormalTextStyle);
+        pb.AddText(node.Tag);
         pb.Pop();
     }
 }
