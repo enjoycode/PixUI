@@ -6,6 +6,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>default</LangVersion>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <MSBuildDisableGetCopyToPublishDirectoryItemsOptimization>true</MSBuildDisableGetCopyToPublishDirectoryItemsOptimization>
     </PropertyGroup>
 
     <ItemGroup>
@@ -28,6 +29,14 @@
         <PackageReference Include="Microsoft.Agents.AI.Foundry" Version="1.5.0" />
         <PackageReference Include="Microsoft.Agents.AI.OpenAI" Version="1.26.0" />
         <PackageReference Include="OllamaSharp" Version="5.5.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Content Include="..\skills\**\*">
+            <Link>skills\%(RecursiveDir)%(Filename)%(Extension)</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+            <PublishFolderType>Resource</PublishFolderType>
+        </Content>
     </ItemGroup>
 
     <ItemGroup>
