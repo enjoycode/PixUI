@@ -35,6 +35,12 @@ public static class PixMermaidRenderer
                 var positioned = SequenceLayout.Layout(parsed);
                 return PixSequenceRenderer.Render(positioned);
             }
+            case DiagramType.Class:
+            {
+                var parsed = ClassParser.Parse(lines);
+                var positioned = LightweightClassLayoutEngine.Layout(parsed);
+                return PixClassRenderer.Render(positioned);
+            }
             default:
                 throw new NotImplementedException($"DiagramType: {diagramType}暂未实现");
         }
