@@ -26,8 +26,8 @@ public class MarkdownTest
     {
         var controller = new ChatBoxController();
         controller.Width = 400;
-        controller.AppendAIContent("> AA\n");
-        controller.AppendAIContent("> * B");
+        controller.AppendAIContent("\n\n");
+        controller.AppendAIContent("Done");
     }
     
     [Test(Description = "AST测试")]

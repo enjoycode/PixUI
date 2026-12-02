@@ -14,7 +14,7 @@ internal sealed class MarkdownElement : MessageElement
     internal float Append(string markdown, ChatBoxController controller)
     {
         float heightDiff = 0;
-        var isNew = string.IsNullOrEmpty(_textBuffer);
+        var isNew = _blocks.Count == 0 || string.IsNullOrEmpty(_textBuffer);
         _textBuffer += markdown;
         var newDoc = MarkdownParser.Parse(_textBuffer, controller.MarkdownPipeline);
         Block? lastNode = null;
