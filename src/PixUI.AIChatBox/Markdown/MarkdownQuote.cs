@@ -5,7 +5,7 @@ namespace PixUI.AIChatBox;
 internal sealed class MarkdownQuote : MarkdownBlock
 {
     private readonly List<MarkdownBlock> _blocks = [];
-    private const float _quoteWidth = 5f;
+    private const float QUOTE_WIDTH = 4f;
 
     internal override float Height => _blocks.Sum(b => b.Height);
 
@@ -16,7 +16,7 @@ internal sealed class MarkdownQuote : MarkdownBlock
         foreach (var child in quoteNode)
         {
             var block = MarkdownElement.CreateBlock(child);
-            block.Build(child, availableWidth - _quoteWidth);
+            block.Build(child, availableWidth - QUOTE_WIDTH);
             _blocks.Add(block);
         }
     }
@@ -25,7 +25,7 @@ internal sealed class MarkdownQuote : MarkdownBlock
     {
         foreach (var block in _blocks)
         {
-            block.Relayout(availableWidth - _quoteWidth);
+            block.Relayout(availableWidth - QUOTE_WIDTH);
         }
     }
 
@@ -34,14 +34,21 @@ internal sealed class MarkdownQuote : MarkdownBlock
         //draw quote
         var rect = Rect.FromLTWH(0, 0, controller.Width, Height);
         canvas.DrawRect(rect, Paint.Shared(ChatBoxTheme.QuoteBackgroundColor));
-        rect = Rect.FromLTWH(0, 0, _quoteWidth, Height);
+        rect = Rect.FromLTWH(0, 0, QUOTE_WIDTH, Height);
         canvas.DrawRect(rect, Paint.Shared(ChatBoxTheme.QuoteColor));
 
         //draw children
-        canvas.Translate(_quoteWidth, 0);
+        canvas.Translate(QUOTE_WIDTH, 0);
+        var offsetY = 0f;
         foreach (var block in _blocks)
+        {
+            canvas.Translate(0, offsetY);
             block.OnPaint(canvas, controller);
-        canvas.Translate(-_quoteWidth, 0);
+            canvas.Translate(0, -QUOTE_WIDTH);
+            offsetY += block.Height;
+        }
+
+        canvas.Translate(-QUOTE_WIDTH, 0);
     }
 
     internal override void Dispose()
