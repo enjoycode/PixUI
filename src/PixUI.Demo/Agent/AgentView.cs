@@ -23,16 +23,21 @@ internal sealed class AgentView : View
 
     private readonly ChatBoxController _chatController;
     private AIAgent _agent = null!;
-    private AgentSession? _session = null;
+    private AgentSession? _session;
 
     private const string INSTRUCTIONS =
         """
         你是C#和PixUI专家，作为Agent帮助用户理解与学习PixUI
         在问题适用时使用可用的 skills，并按需加载技能说明和参考资料。
+        
         ## Markdown输出要求:
-        * 不要包含Html block及Html inlie.
+        * 不要包含Html block及Html inline.
         * 不要包含Code block，使用FencedCodeBlock.
         * mermaid图表用FencedCodeBlock.
+        
+        ## 工作流约定:
+        * 修改示例代码不要改变原class name.
+        * 修改示例代码后检查问题.
         """;
 
     private void BuildAgent()
@@ -95,7 +100,10 @@ internal sealed class AgentView : View
 
     private static IList<AITool> BuildTools() =>
     [
-        AIFunctionFactory.Create(CodeTool.ReadDemoCode)
+        AIFunctionFactory.Create(CodeTool.ReadDemoCode),
+        AIFunctionFactory.Create(CodeTool.ReplaceDemoCode),
+        AIFunctionFactory.Create(CodeTool.PatchDemoCode),
+        AIFunctionFactory.Create(CodeTool.GetDemoCodeProblems),
     ];
 
     private async void OnSendMessage(string message)

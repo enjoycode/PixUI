@@ -97,8 +97,9 @@ internal sealed class MarkdownCodeBlock : MarkdownBlock
     {
         using var textStyle = TextStyle.Create();
         textStyle.Color = CodeTokenizer.EditorForeground;
-        foreach (var line in node.Lines.Lines)
+        for (var i = 0; i < node.Lines.Count; i++)
         {
+            var line = node.Lines.Lines[i];
             IParagraph? lineParagraph = null;
             if (!line.Slice.IsEmpty)
             {

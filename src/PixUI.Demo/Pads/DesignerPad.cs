@@ -16,15 +16,15 @@ internal sealed class DesignerPad : View
     {
         _context = context;
         _textBuffer = new RoslynSourceText(_context.Workspace, _context.DocumentId);
-        _codeEditorController = new CodeEditorController("Demo.cs", _textBuffer,
+        context.CodeEditorController = new CodeEditorController("Demo.cs", _textBuffer,
             new RoslynSyntaxParser(_textBuffer),
             new RoslynCompletionProvider(_context.Workspace),
             _context.DocumentId);
         _tabController = new TabController<int>([0, 1]);
 
         //事件处理
-        _codeEditorController.ContextMenuBuilder = BuildContextMenu;
-        _codeEditorController.Document.DocumentChanged += OnDocumentChanged;
+        context.CodeEditorController.ContextMenuBuilder = BuildContextMenu;
+        context.CodeEditorController.Document.DocumentChanged += OnDocumentChanged;
         _delayDocChangedTask = new DelayTask(300, RunDelayTask);
         _context.TreeController.SelectionChanged += OnDemoChanged;
 
@@ -37,7 +37,6 @@ internal sealed class DesignerPad : View
 
     private readonly RoslynSourceText _textBuffer;
     private readonly PlaygroundContext _context;
-    private readonly CodeEditorController _codeEditorController;
     private readonly TabController<int> _tabController;
     private readonly DelayTask _delayDocChangedTask;
 
@@ -60,7 +59,7 @@ internal sealed class DesignerPad : View
     private Widget BuildBody(int data)
     {
         if (data == 0)
-            return new CodeEditorWidget(_codeEditorController);
+            return new CodeEditorWidget(_context.CodeEditorController);
         return new AgentView();
     }
 
@@ -82,7 +81,7 @@ internal sealed class DesignerPad : View
                        """;
 
         await _textBuffer.Open();
-        _codeEditorController.Document.Open(initCode);
+        _context.CodeEditorController.Document.Open(initCode);
     }
 
     private MenuItem[] BuildContextMenu(TextEditor editor)
@@ -102,7 +101,7 @@ internal sealed class DesignerPad : View
         try
         {
             var foldings = await FoldingService.GetFoldings(_textBuffer.GetRoslynDocument());
-            _codeEditorController.Document.FoldingManager.UpdateFoldings(foldings, 0);
+            _context.CodeEditorController.Document.FoldingManager.UpdateFoldings(foldings, 0);
         }
         catch (Exception e)
         {
@@ -133,6 +132,6 @@ internal sealed class DesignerPad : View
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource)!;
         using var textReader = new StreamReader(stream);
         var sourceCode = textReader.ReadToEnd();
-        _codeEditorController.Replace(sourceCode);
+        _context.CodeEditorController.Replace(sourceCode);
     }
 }

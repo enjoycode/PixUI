@@ -10,6 +10,7 @@ using LiveChartsCore;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using PixUI.AIChatBox;
+using PixUI.CodeEditor;
 using PixUI.CodeEditor.Roslyn;
 using PixUI.Diagram;
 using PixUI.Live;
@@ -90,6 +91,7 @@ internal sealed class PlaygroundContext
 
     public readonly State<SidePadType> ActiveSidePad = SidePadType.Tree;
     internal readonly TreeController<DemoNode> TreeController = new();
+    internal CodeEditorController CodeEditorController { get; set; }
     internal readonly DataGridController<Diagnostic> ProblemsController = new();
     internal readonly PreviewController PreviewController = new();
 
