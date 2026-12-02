@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
-using OllamaSharp;
 using PixUI.AIChatBox;
 using PixUI.Demo.Agent.Tools;
 
@@ -29,20 +28,25 @@ internal sealed class AgentView : View
         """
         你是C#和PixUI专家，作为Agent帮助用户理解与学习PixUI
         在问题适用时使用可用的 skills，并按需加载技能说明和参考资料。
-        
+
         ## Markdown输出要求:
         * 不要包含Html block及Html inline.
         * 不要包含Code block，使用FencedCodeBlock.
         * mermaid图表用FencedCodeBlock.
-        
+
         ## 工作流约定:
-        * 修改示例代码不要改变原class name.
-        * 修改示例代码后检查问题.
+        * 修改示例代码时必须保留ReadDemoCode返回的全部原始class name，不得重命名、删除或新增顶层示例类；模型不得自行猜测替代类名。
+        * 修改示例代码前先调用ReadDemoCode记录原始class name；修改后由ReplaceDemoCode或PatchDemoCode执行保类名校验，校验失败时不得绕过。
+        * 优先使用PatchDemoCode做局部修改；只有确实需要替换完整代码时才调用ReplaceDemoCode。
+        * 修改示例代码后检查问题，并修复由本次修改引入的编译错误。
         """;
 
     private void BuildAgent()
     {
-        IChatClient ollamaClient = new OllamaApiClient(AIOptions.Url, AIOptions.Model);
+        var openAIClient = new OpenAI.Chat.ChatClient(
+            AIOptions.Model,
+            new System.ClientModel.ApiKeyCredential(AIOptions.ApiKey),
+            new OpenAI.OpenAIClientOptions { Endpoint = new Uri(AIOptions.Url) }).AsIChatClient();
         // var loggingClient = new ChatClientBuilder(ollamaClient)
         //     .UseLogging(loggerFactory)
         //     //.UseAIContextProviders()
@@ -76,7 +80,7 @@ internal sealed class AgentView : View
             ChatHistoryProvider = new InMemoryChatHistoryProvider(), // 默认
             AIContextProviders = [skillsProvider],
         };
-        _agent = new ChatClientAgent(ollamaClient, clientOptions);
+        _agent = new ChatClientAgent(openAIClient, clientOptions);
     }
 
     private static string ResolveSkillsDirectory()
@@ -108,38 +112,45 @@ internal sealed class AgentView : View
 
     private async void OnSendMessage(string message)
     {
-        _session ??= await _agent.CreateSessionAsync();
-        //TODO：load_skill / read_skill_resource / request_tool_approval
-
-        await foreach (var update in _agent.RunStreamingAsync(message, _session))
+        try
         {
-            foreach (var content in update.Contents)
+            _session ??= await _agent.CreateSessionAsync();
+            //TODO：request_tool_approval
+
+            await foreach (var update in _agent.RunStreamingAsync(message, _session))
             {
-                if (content is TextContent textContent)
+                foreach (var content in update.Contents)
                 {
-                    _chatController.AppendAIContent(textContent.Text);
-                }
-                else if (content is TextReasoningContent reasoningContent)
-                {
-                    _chatController.AppendAIContent(reasoningContent.Text, true);
-                }
-                else if (content is UsageContent usageContent)
-                {
-                    //TODO:
-                }
-                else if (content is FunctionCallContent functionCallContent)
-                {
-                    _chatController.AppendAIFunctionCall(functionCallContent.Name, functionCallContent.Arguments);
-                }
-                else if (content is FunctionResultContent functionResultContent)
-                {
-                    //TODO: should show functionResultContent.Exception
-                }
-                else
-                {
-                    Console.WriteLine(content.ToString());
+                    if (content is TextContent textContent)
+                    {
+                        _chatController.AppendAIContent(textContent.Text);
+                    }
+                    else if (content is TextReasoningContent reasoningContent)
+                    {
+                        _chatController.AppendAIContent(reasoningContent.Text, true);
+                    }
+                    else if (content is UsageContent usageContent)
+                    {
+                        //TODO:
+                    }
+                    else if (content is FunctionCallContent functionCallContent)
+                    {
+                        _chatController.AppendAIFunctionCall(functionCallContent.Name, functionCallContent.Arguments);
+                    }
+                    else if (content is FunctionResultContent functionResultContent)
+                    {
+                        //TODO: should show functionResultContent.Exception
+                    }
+                    else
+                    {
+                        Console.WriteLine(content.ToString());
+                    }
                 }
             }
+        }
+        catch (Exception e)
+        {
+            Notification.Error($"会话异常: {e.Message}");
         }
     }
 }

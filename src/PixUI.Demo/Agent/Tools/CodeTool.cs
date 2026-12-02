@@ -5,6 +5,8 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
 namespace PixUI.Demo.Agent.Tools;
@@ -21,13 +23,18 @@ public static class CodeTool
         return text.ToString();
     }
 
-    [Description("replace demo code")]
-    public static void ReplaceDemoCode(string code)
+    [Description("Replace demo code. The replacement must preserve every original class name.")]
+    public static async Task ReplaceDemoCode(string code)
     {
+        if (string.IsNullOrWhiteSpace(code))
+            throw new FormatException("示例代码不能为空");
+
+        var originalText = await Ctx.RoslynDocument.GetTextAsync();
+        ValidateClassNames(originalText.ToString(), code);
         Ctx.CodeEditorController.Replace(code);
     }
 
-    [Description("patch unified diff to demo code")]
+    [Description("Patch demo code with a unified diff. The result must preserve every original class name.")]
     public static async Task PatchDemoCode([Description("unified diff (git diff)")] string diffCode)
     {
         if (string.IsNullOrWhiteSpace(diffCode))
@@ -36,12 +43,45 @@ public static class CodeTool
         var doc = Ctx.RoslynDocument;
         var text = await doc.GetTextAsync();
         var changes = ApplyUnifiedDiff(text, diffCode);
+        var proposedText = text.WithChanges(changes);
+        ValidateClassNames(text.ToString(), proposedText.ToString());
         for (var i = changes.Count - 1; i >= 0; i--)
         {
             var change = changes[i];
             Ctx.CodeEditorController.Replace(
                 change.Span.Start, change.Span.Length, change.NewText ?? string.Empty);
         }
+    }
+
+    private static void ValidateClassNames(string originalCode, string proposedCode)
+    {
+        var originalNames = GetClassNames(originalCode);
+        var proposedNames = GetClassNames(proposedCode);
+        var unchanged = originalNames.SequenceEqual(proposedNames);
+        if (unchanged)
+            return;
+
+        var removedOrRenamed = originalNames.Except(proposedNames).ToArray();
+        var added = proposedNames.Except(originalNames).ToArray();
+        var details = new List<string>();
+        if (removedOrRenamed.Length > 0)
+            details.Add($"缺失或重命名: {string.Join(", ", removedOrRenamed)}");
+        if (added.Length > 0)
+            details.Add($"新增类名: {string.Join(", ", added)}");
+
+        throw new InvalidOperationException(
+            $"修改被拒绝：示例代码必须保留原有class name。{string.Join("；", details)}");
+    }
+
+    private static string[] GetClassNames(string code)
+    {
+        var syntaxRoot = CSharpSyntaxTree.ParseText(code).GetRoot();
+        return syntaxRoot.DescendantNodes()
+            .OfType<ClassDeclarationSyntax>()
+            .Select(declaration => declaration.Identifier.ValueText)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
     }
 
     private static List<TextChange> ApplyUnifiedDiff(SourceText originalText, string diffCode)

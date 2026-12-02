@@ -1,11 +1,24 @@
 ---
 name: pixui-expert
-description: Build PixUI C# applications with widgets, reactive state, layout, input, data views, charts, animation, dialogs, routing, and file operations. Use when implementing or debugging PixUI UI.
+description: Build PixUI C# applications with widgets, reactive state, layout, input, data views, charts, animation, dialogs, routing. Use when implementing or debugging PixUI UI.
 ---
 
 # PixUI Expert
 
 Use PixUI to compose declarative C# widget trees. PixUI is built on Skia and separates layout widgets from leaf widgets. Start a screen from `View`, assign `Child`, and place one or more widgets below it.
+
+## Component API Accuracy
+
+Do not invent widget properties, constructor parameters, events, or generic arguments from memory or from conventions used by Flutter, React, SwiftUI, or other frameworks. PixUI APIs must come from the component reference files for this skill.
+
+Before writing a widget initializer:
+
+1. Find the component in the category tables below and open its linked `references/*.md` file.
+2. Copy only constructors, properties, events, callback types, and collection shapes documented by that reference.
+3. If a component or API is not present in the table/reference, inspect the corresponding PixUI C# source or stop and ask for clarification; do not emit a guessed substitute as PixUI API.
+4. Keep layout and behavior in one answer, but verify each component against its own reference before generating the code.
+
+Never add a plausible-sounding property such as `BorderColor`, `CornerRadius`, `IsEnabled`, or `Placeholder` unless that exact property is established by the component reference or source. Generated code should prefer a minimal documented API over a richer but unverified initializer.
 
 ## Core Concepts
 
@@ -73,6 +86,8 @@ Create state implicitly from a value, for example `State<float> floatState = 12f
 - `Stack` is absolute-positioned; use `Positioned` children with `Left`, `Right`, `Top`, `Bottom`, `Width`, or `Height`.
 - `Expanded` consumes remaining width or height according to `Flex`.
 - `Spacing`, `Alignment`, `Padding`, `Width`, and `Height` are the most common layout properties.
+- `Padding` & `Margin` use `EdgeInsets` struct, `EdgeInsets.All(8)` for all, `EdgetInsets.Only(left, top, right, bottom)` for custom.
+- `Color` In addition to the commonly used `Colors.XXX`, custom colors can be defined using the format of `new Color(0xAARRGGBB)`.
 
 Call `Dispose()` on owners that hold animation controllers or long-lived subscriptions. Rebuild state-driven widgets through their bound properties rather than replacing the whole view.
 
@@ -147,7 +162,7 @@ Call `Dispose()` on owners that hold animation controllers or long-lived subscri
 ## Implementation Workflow
 
 1. **Identify the screen state**: create `State<T>` fields and computed values before building the tree.
-2. **Choose layout**: start with `Row`, `Column`, or `Stack`; add `Expanded` only where remaining space must be filled.
+2. **Choose layout**: start with `Row`, `Column`, or `Stack`; add `Expanded` only where remaining space must be filled. Before each component initializer, consult its exact entry in the component tables and open the linked reference.
 3. **Add constraints**: set `Width`, `Height`, `Padding`, `Spacing`, or `Alignment` at the owning widget.
 4. **Bind events**: assign `OnTap`, `OnCommitChanges`, selection callbacks, or drop callbacks.
 5. **Verify mount/dispose behavior**: dispose animation controllers and avoid captures that retain disposed widgets.
@@ -160,3 +175,4 @@ Call `Dispose()` on owners that hold animation controllers or long-lived subscri
 - Use collection expressions for `Children`, `Series`, `Options`, and menu lists.
 - Keep async file operations awaited and dispose streams.
 - Use `BindableProperty<T>` or `State<T>` for reactive UI values.
+- Treat the component reference and PixUI source as the API authority; never infer or hallucinate APIs.

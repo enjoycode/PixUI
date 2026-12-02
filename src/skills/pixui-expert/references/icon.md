@@ -10,4 +10,4 @@ new Icon(MaterialIcons.Search)
 };
 ```
 
-Buttons also accept an icon through their icon constructor argument.
+Commonly used MaterialIcons: Add,Remove,Delete,Save,Search,Login,Logout,Upload,Download,Clear,Person,Lock
