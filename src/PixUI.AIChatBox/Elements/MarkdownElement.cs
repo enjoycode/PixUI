@@ -17,6 +17,13 @@ internal sealed class MarkdownElement : MessageElement
         var isNew = _blocks.Count == 0 || string.IsNullOrEmpty(_textBuffer);
         _textBuffer += markdown;
         var newDoc = MarkdownParser.Parse(_textBuffer, controller.MarkdownPipeline);
+        if (newDoc.Count == 0)
+        {
+            //暂简单处理 "\n\n"的情况
+            _textBuffer = string.Empty;
+            return 0;
+        }
+        
         Block? lastNode = null;
         foreach (var node in newDoc)
         {
