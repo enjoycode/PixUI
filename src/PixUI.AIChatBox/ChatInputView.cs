@@ -6,6 +6,8 @@ internal sealed class ChatInputView : View
     public ChatInputView(ChatBoxController controller)
     {
         _controller = controller;
+        var runColor = controller.SessionRunning.ToComputed(r => r ? Colors.Red : Colors.Black);
+        var runIcon = controller.SessionRunning.ToComputed(r => r ? MaterialIcons.Stop : MaterialIcons.Upload);
 
         Child = new Card()
         {
@@ -15,6 +17,7 @@ internal sealed class ChatInputView : View
                 [
                     new TextInput(_input)
                     {
+                        Readonly = _controller.SessionRunning,
                         Border = new RxValue<InputBorder?>(null),
                         HintText = "Describe the task for the agent",
                         OnCommitChanges = _ => SendMessage()
@@ -26,10 +29,11 @@ internal sealed class ChatInputView : View
                             new Button(icon: MaterialIcons.Add)
                                 { Fill = ButtonFill.Transparent, Shape = ButtonShape.Pills },
                             new Expanded(),
-                            new Button(icon: MaterialIcons.Upload)
+                            new Button(icon: runIcon)
                             {
                                 Fill = ButtonFill.Transparent, Shape = ButtonShape.Pills,
-                                OnTap = _ => SendMessage()
+                                TextColor = runColor,
+                                OnTap = _ => OnSendButtonTap()
                             }
                         ]
                     }
@@ -40,6 +44,14 @@ internal sealed class ChatInputView : View
 
     private readonly ChatBoxController _controller;
     private readonly State<string> _input = string.Empty;
+
+    private void OnSendButtonTap()
+    {
+        if (_controller.SessionRunning.Value)
+            _controller.OnCancelSession?.Invoke();
+        else
+            SendMessage();
+    }
 
     private void SendMessage()
     {

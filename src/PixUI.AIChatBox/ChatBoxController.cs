@@ -15,14 +15,16 @@ public sealed class ChatBoxController
 
     private const float SPACING = 10f;
     internal readonly ScrollController ScrollController;
+    public readonly State<bool> SessionRunning = false;
     internal readonly List<ChatMessage> Messages = [];
     internal float Width { get; set; }
     internal readonly MarkdownPipeline MarkdownPipeline;
 
     internal Action<float>? MaybeScrollToEnd { get; set; }
     internal Action? RepaintAction { get; set; }
-
+    
     public Action<string>? OnSendMessage { get; set; }
+    public Action? OnCancelSession { get; set; }
     public Action? OnAddFile { get; set; }
 
     internal float TotalHeight => Messages.Count == 0 ? 0 : Messages[^1].Y + Messages[^1].H;
