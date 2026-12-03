@@ -1,6 +1,6 @@
 # Container
 
-`Container` is a single-child widget with fill, padding, and optional fixed size.
+`Container` is a single-child widget with fill, padding, and optional fixed size. if not set `Width` or `Height`, will expand to available space.
 
 ```csharp
 new Container

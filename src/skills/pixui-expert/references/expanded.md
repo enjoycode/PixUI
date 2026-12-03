@@ -8,6 +8,7 @@ new Row
     Children =
     [
         new Container { Width = 50, Height = 50, FillColor = Colors.Red },
+        new Expanded(), // without child, just a placeholder
         new Expanded(new Container { FillColor = Colors.Blue }, flex: 2),
         new Expanded(new Container { FillColor = Colors.Green }, flex: 1)
     ]

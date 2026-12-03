@@ -76,6 +76,8 @@ public sealed class CounterView : View
 }
 ```
 
+If needless to change or share state, just set constant value for widget, eg: `new Text("constant")`
+
 Create state implicitly from a value, for example `State<float> floatState = 12f;`. The value is converted to the underlying reactive state type automatically; Bind `State<T>` to widgets instead of manually pushing repaint or relayout state.
 
 ### Layout and Painting
@@ -171,8 +173,6 @@ Call `Dispose()` on owners that hold animation controllers or long-lived subscri
 ## Coding Rules
 
 - Derive reusable screens from `View`.
-- Use `sealed` for leaf widget classes unless inheritance is intentionally needed.
 - Use collection expressions for `Children`, `Series`, `Options`, and menu lists.
-- Keep async file operations awaited and dispose streams.
 - Use `BindableProperty<T>` or `State<T>` for reactive UI values.
 - Treat the component reference and PixUI source as the API authority; never infer or hallucinate APIs.
