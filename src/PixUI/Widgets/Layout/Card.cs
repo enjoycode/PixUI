@@ -5,16 +5,16 @@ public sealed partial class Card : SingleChildWidget, ISizable
 {
     internal static readonly DefaultStyle<ShapeBorder> DefaultShape =
         new RoundedRectangleBorder(null, BorderRadius.All(Radius.Circular(4)));
-    
+
     [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Width { get; set; }
 
     [BindableProperty(validator: "{0} >= 0", listener: "Relayout")]
     public partial BindableProperty<float?> Height { get; set; }
-    
+
     [BindableProperty(listener: "Relayout")]
     public partial BindableProperty<EdgeInsets> Padding { get; set; }
-    
+
     [BindableProperty(defaultValue: "Theme.BackgroundColor")]
     public partial StyleProperty<Color> Color { get; set; }
 
@@ -32,7 +32,7 @@ public sealed partial class Card : SingleChildWidget, ISizable
     protected override float? GetWidth() => Width.Value;
 
     protected override float? GetHeight() => Height.Value;
-    
+
     protected override EdgeInsets GetPadding() => Padding.Value;
 
     #region ====Overrides====
@@ -79,7 +79,7 @@ public sealed partial class Card : SingleChildWidget, ISizable
             canvas.Save();
             canvas.ClipPath(outerPath, ClipOp.Difference, true);
             canvas.DrawShadow(outerPath, shadowColor, elevation,
-                shadowColor.Alpha != 0xFF, Root!.Window.ScaleFactor);
+                false /*shadowColor.Alpha != 0xFF*/, Root!.Window.ScaleFactor);
             canvas.Restore();
         }
 
