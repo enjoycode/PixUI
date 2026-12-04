@@ -38,7 +38,7 @@ internal sealed class AgentView : View
         * mermaid图表用FencedCodeBlock.
 
         ## 示例代码修改规则（必须遵守）
-        1. 用户要求修改示例代码时，先调用 ReadDemoCode(offset: 0, length: -1) 读取完整代码。
+        1. 用户要求修改示例代码时，先加载pixui-expert技能，再调用 ReadDemoCode(offset: 0, length: -1) 读取完整代码。
         2. 从读取结果中记录顶层示例类的原始名称；名称以 ReadDemoCode 的结果为准，不得猜测、改名、删除或新增。
         3. 编写修改内容后、调用 WriteDemoCode 前，检查最终代码中的顶层示例类名称与原名称完全一致。若无法确认一致，先重新读取完整代码；仍无法确认时，不得写回，并向用户说明原因。
         4. 通过 WriteDemoCode 写回后，调用 GetDemoCodeProblems 检查，并修复本次修改引入的编译错误。修复时仍须保持原有顶层示例类名称不变。

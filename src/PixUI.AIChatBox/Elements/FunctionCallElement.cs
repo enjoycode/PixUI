@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace PixUI.AIChatBox;
 
 internal sealed class FunctionCallElement : MessageElement
@@ -15,7 +17,31 @@ internal sealed class FunctionCallElement : MessageElement
             {
                 if (!isFirst) pb.AddText(", ");
                 else isFirst = false;
-                pb.AddText($"{arg.Key}: {arg.Value}");
+
+                pb.AddText($"{arg.Key}:");
+                if (arg.Value is JsonElement { ValueKind: JsonValueKind.String } element)
+                {
+                    pb.AddText("\"");
+                    var stringArg = element.GetString();
+                    if (!string.IsNullOrEmpty(stringArg))
+                    {
+                        if (stringArg.Length <= 28)
+                        {
+                            pb.AddText(stringArg);
+                        }
+                        else
+                        {
+                            pb.AddText(stringArg.AsSpan(0, 26));
+                            pb.AddText("...");
+                        }
+                    }
+
+                    pb.AddText("\"");
+                }
+                else
+                {
+                    pb.AddText($"{arg.Value}");
+                }
             }
         }
 
