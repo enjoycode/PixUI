@@ -27,7 +27,7 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Agents.AI.Foundry" Version="1.5.0" />
-        <PackageReference Include="Microsoft.Agents.AI.OpenAI" Version="1.26.0" />
+        <PackageReference Include="Microsoft.Agents.AI.OpenAI" Version="1.28.0" />
     </ItemGroup>
 
     <ItemGroup>

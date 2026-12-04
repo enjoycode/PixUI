@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using PixUI.AIChatBox;
@@ -14,6 +15,7 @@ internal sealed class AgentView : View
     {
         _chatController = new ChatBoxController();
         _chatController.OnSendMessage = OnSendMessage;
+        _chatController.OnCancelSession = OnCancelSession;
 
         Child = new ChatBox(_chatController);
 
@@ -23,6 +25,7 @@ internal sealed class AgentView : View
     private readonly ChatBoxController _chatController;
     private AIAgent _agent = null!;
     private AgentSession? _session;
+    private CancellationTokenSource? _cancellationTokenSource;
 
     private const string INSTRUCTIONS =
         """
@@ -34,19 +37,22 @@ internal sealed class AgentView : View
         * 不要包含Code block，使用FencedCodeBlock.
         * mermaid图表用FencedCodeBlock.
 
-        ## 工作流约定:
-        * 修改示例代码时必须保留ReadDemoCode返回的全部原始class name，不得重命名、删除或新增顶层示例类；模型不得自行猜测替代类名。
-        * 修改示例代码前先调用ReadDemoCode记录原始class name；修改后由ReplaceDemoCode或PatchDemoCode执行保类名校验，校验失败时不得绕过。
-        * 优先使用PatchDemoCode做局部修改；只有确实需要替换完整代码时才调用ReplaceDemoCode。
-        * 修改示例代码后检查问题，并修复由本次修改引入的编译错误。
+        ## 示例代码修改规则（必须遵守）
+        1. 用户要求修改示例代码时，先调用 ReadDemoCode(offset: 0, length: -1) 读取完整代码。
+        2. 从读取结果中记录顶层示例类的原始名称；名称以 ReadDemoCode 的结果为准，不得猜测、改名、删除或新增。
+        3. 编写修改内容后、调用 WriteDemoCode 前，检查最终代码中的顶层示例类名称与原名称完全一致。若无法确认一致，先重新读取完整代码；仍无法确认时，不得写回，并向用户说明原因。
+        4. 通过 WriteDemoCode 写回后，调用 GetDemoCodeProblems 检查，并修复本次修改引入的编译错误。修复时仍须保持原有顶层示例类名称不变。
+        5. 不得以任何理由自行替换类名。若用户请求与保留原类名冲突，先询问用户，不要自行决定。
         """;
 
     private void BuildAgent()
     {
-        var openAIClient = new OpenAI.Chat.ChatClient(
-            AIOptions.Model,
+        var openAIClient = new OpenAI.OpenAIClient(
             new System.ClientModel.ApiKeyCredential(AIOptions.ApiKey),
-            new OpenAI.OpenAIClientOptions { Endpoint = new Uri(AIOptions.Url) }).AsIChatClient();
+            new OpenAI.OpenAIClientOptions { Endpoint = new Uri(AIOptions.Url) });
+#pragma warning disable OPENAI001
+        var chatClient = openAIClient.GetResponsesClient().AsIChatClient(AIOptions.Model);
+#pragma warning restore OPENAI001
         // var loggingClient = new ChatClientBuilder(ollamaClient)
         //     .UseLogging(loggerFactory)
         //     //.UseAIContextProviders()
@@ -66,21 +72,24 @@ internal sealed class AgentView : View
             {
                 Instructions = INSTRUCTIONS,
                 Tools = BuildTools(),
-                Temperature = 1,
-                TopP = 0.95f,
-                TopK = 64,
-                AllowMultipleToolCalls = false,
+                Temperature = 0.6f,
+                TopP = 0.9f,
+                TopK = 20,
+                AllowMultipleToolCalls = true,
                 // ResponseFormat = ChatResponseFormat.Json,
-                // Reasoning = new ReasoningOptions() { Effort = ReasoningEffort.Medium, Output = ReasoningOutput.Full },
+                Reasoning = new ReasoningOptions()
+                {
+                    Effort = ReasoningEffort.None,
+                    Output = ReasoningOutput.Summary
+                },
                 // AdditionalProperties = new AdditionalPropertiesDictionary(new Dictionary<string, object?>
                 // {
                 //     { "think", true }
                 // })
             },
-            ChatHistoryProvider = new InMemoryChatHistoryProvider(), // 默认
             AIContextProviders = [skillsProvider],
         };
-        _agent = new ChatClientAgent(openAIClient, clientOptions);
+        _agent = new ChatClientAgent(chatClient, clientOptions);
     }
 
     private static string ResolveSkillsDirectory()
@@ -105,8 +114,7 @@ internal sealed class AgentView : View
     private static IList<AITool> BuildTools() =>
     [
         AIFunctionFactory.Create(CodeTool.ReadDemoCode),
-        AIFunctionFactory.Create(CodeTool.ReplaceDemoCode),
-        AIFunctionFactory.Create(CodeTool.PatchDemoCode),
+        AIFunctionFactory.Create(CodeTool.WriteDemoCode),
         AIFunctionFactory.Create(CodeTool.GetDemoCodeProblems),
     ];
 
@@ -115,9 +123,12 @@ internal sealed class AgentView : View
         try
         {
             _session ??= await _agent.CreateSessionAsync();
+            _chatController.SessionRunning.Value = true;
+            _cancellationTokenSource = new();
             //TODO：request_tool_approval
 
-            await foreach (var update in _agent.RunStreamingAsync(message, _session))
+            await foreach (var update in _agent.RunStreamingAsync(message, _session,
+                               cancellationToken: _cancellationTokenSource.Token))
             {
                 foreach (var content in update.Contents)
                 {
@@ -139,7 +150,8 @@ internal sealed class AgentView : View
                     }
                     else if (content is FunctionResultContent functionResultContent)
                     {
-                        //TODO: should show functionResultContent.Exception
+                        if (functionResultContent.Exception != null)
+                            Notification.Error(functionResultContent.Exception.Message);
                     }
                     else
                     {
@@ -152,5 +164,12 @@ internal sealed class AgentView : View
         {
             Notification.Error($"会话异常: {e.Message}");
         }
+        finally
+        {
+            _chatController.SessionRunning.Value = false;
+            _cancellationTokenSource?.Dispose();
+        }
     }
+
+    private void OnCancelSession() => _cancellationTokenSource?.Cancel();
 }
