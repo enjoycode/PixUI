@@ -88,7 +88,7 @@ Create state implicitly from a value, for example `State<float> floatState = 12f
 - `Stack` is absolute-positioned; use `Positioned` children with `Left`, `Right`, `Top`, `Bottom`, `Width`, or `Height`.
 - `Expanded` consumes remaining width or height according to `Flex`.
 - `Spacing`, `Alignment`, `Padding`, `Width`, and `Height` are the most common layout properties.
-- `Width` and `Height` is float type, and **Do not set to float.NaN**
+- **Hard constraint: Never assign `float.NaN` (or any NaN value/expression) to `Width` or `Height`.** This is invalid generated code for PixUI. Do not emit it in object initializers, later assignments. Use a valid finite `float` value, or omit the property and let the layout determine the size. Before returning code, check every `Width` and `Height` assignment and remove any NaN value.
 - `Padding` & `Margin` use `EdgeInsets` struct, `EdgeInsets.All(8)` for all, `EdgetInsets.Only(left, top, right, bottom)` for custom.
 - `Color` In addition to the commonly used `Colors.XXX`, custom colors can be defined using the format of `new Color(0xAARRGGBB)`.
 
