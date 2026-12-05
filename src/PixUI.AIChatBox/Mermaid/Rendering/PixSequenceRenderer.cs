@@ -16,35 +16,8 @@ internal static class PixSequenceRenderer
     private const float SelfLabelPadding = 8;
 
     private static readonly Color[] FamilyColors = CategoricalPalette.Colors.Select(Color.Parse).ToArray();
-    private static readonly Color NeutralColor = Mix(PixDesignSystem.FgColor, PixDesignSystem.BgColor, 0.5);
-    private static readonly Color SoftLineColor = Mix(PixDesignSystem.FgColor, PixDesignSystem.BgColor, 0.14);
-    private static readonly Color StrongLineColor = Mix(PixDesignSystem.FgColor, PixDesignSystem.BgColor, 0.68);
     private static readonly IPathEffect? LifelineDash = PathEffect.CreateDash([4f, 4f], 10);
     private static readonly SequenceFamily AccentFamily = new(PixDesignSystem.AccentColor);
-
-    private static readonly Dictionary<string, Color> NamedColors = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["aliceblue"] = 0xFFF0F8FF,
-        ["black"] = Colors.Black,
-        ["blue"] = Colors.Blue,
-        ["brown"] = Colors.Brown,
-        ["aqua"] = Colors.Cyan,
-        ["darkgray"] = Colors.DarkGray,
-        ["gray"] = Colors.Gray,
-        ["green"] = Colors.Green,
-        ["lightblue"] = 0xFFADD8E6,
-        ["lightgray"] = Colors.LightGray,
-        ["lightgreen"] = 0xFF90EE90,
-        ["magenta"] = Colors.Magenta,
-        ["navy"] = 0xFF000080,
-        ["orange"] = Colors.Orange,
-        ["pink"] = 0xFFFFC0CB,
-        ["purple"] = Colors.Purple,
-        ["red"] = Colors.Red,
-        ["silver"] = Colors.Silver,
-        ["white"] = Colors.White,
-        ["yellow"] = Colors.Yellow,
-    };
 
     public static IPicture Render(PositionedSequenceDiagram diagram)
     {
@@ -127,7 +100,7 @@ internal static class PixSequenceRenderer
         foreach (var actor in diagram.Actors)
             actors.Add(clusters.TryGetValue(actor.Id, out var cluster)
                 ? Family(cluster)
-                : new SequenceFamily(NeutralColor));
+                : new SequenceFamily(PixDesignSystem.EdgeColor));
 
         var boxes = new List<SequenceFamily>(diagram.Boxes.Count);
         var ordinal = 0;
@@ -142,7 +115,7 @@ internal static class PixSequenceRenderer
             for (var guard = 0; (held.Contains(color) || color == last) && guard < 32; guard++)
                 color++;
 
-            boxes.Add(TryParseColor(box.Color, out var boxColor)
+            boxes.Add(PixDesignSystem.TryParseColor(box.Color, out var boxColor)
                 ? new SequenceFamily(boxColor)
                 : Family(color));
             last = color;
@@ -153,51 +126,6 @@ internal static class PixSequenceRenderer
 
     private static SequenceFamily Family(int slot) =>
         new(FamilyColors[((slot % FamilyColors.Length) + FamilyColors.Length) % FamilyColors.Length]);
-
-    private static Color Mix(Color target, Color source, double amount) =>
-        Color.Lerp(target, source, amount) ?? target;
-
-    private static bool TryParseColor(string? value, out Color color)
-    {
-        color = default;
-        if (string.IsNullOrWhiteSpace(value))
-            return false;
-
-        var text = value.Trim();
-        if (Color.TryParse(text, out color))
-            return true;
-        if (NamedColors.TryGetValue(text, out color))
-            return true;
-        return TryParseRgb(text, out color);
-    }
-
-    private static bool TryParseRgb(string text, out Color color)
-    {
-        color = default;
-        if (!text.StartsWith("rgb", StringComparison.OrdinalIgnoreCase) ||
-            !text.EndsWith(")", StringComparison.Ordinal))
-            return false;
-
-        var open = text.IndexOf('(', StringComparison.Ordinal);
-        var close = text.LastIndexOf(')');
-        if (open < 0 || close <= open)
-            return false;
-
-        var parts = text[(open + 1)..close]
-            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length is < 3 or > 4)
-            return false;
-
-        var values = new byte[3];
-        for (var i = 0; i < values.Length; i++)
-        {
-            if (!byte.TryParse(parts[i], out values[i]))
-                return false;
-        }
-
-        color = new Color(values[0], values[1], values[2]);
-        return true;
-    }
 
     private static void AppendBox(PositionedSequenceBox box, SequenceFamily family, ICanvas canvas)
     {
@@ -242,7 +170,7 @@ internal static class PixSequenceRenderer
         if (block.Type == SequenceBlockType.Rect)
         {
             var fillColor = family.Tint();
-            if (TryParseColor(block.Label, out var color))
+            if (PixDesignSystem.TryParseColor(block.Label, out var color))
                 fillColor = new SequenceFamily(color).Band();
 
             var rect = RRect.FromRectAndRadius(Rect.FromLTWH(x, y, width, height), radius, radius);
@@ -311,7 +239,7 @@ internal static class PixSequenceRenderer
 
     private static void AppendLifeline(Lifeline lifeline, ICanvas canvas)
     {
-        var stroke = Stroke(SoftLineColor);
+        var stroke = Stroke(PixDesignSystem.LineSoftColor);
         stroke.PathEffect = LifelineDash;
         canvas.DrawLine((float)lifeline.X, (float)lifeline.TopY, (float)lifeline.X, (float)lifeline.BottomY, stroke);
     }
@@ -411,7 +339,7 @@ internal static class PixSequenceRenderer
 
     private static void AppendDestroyMarker(PositionedDestroyMarker marker, ICanvas canvas)
     {
-        var stroke = Stroke(StrongLineColor, 2);
+        var stroke = Stroke(PixDesignSystem.LineStrongColor, 2);
         stroke.StrokeCap = StrokeCap.Round;
         canvas.DrawLine((float)(marker.X - DestroySize), (float)(marker.Y - DestroySize),
             (float)(marker.X + DestroySize), (float)(marker.Y + DestroySize), stroke);

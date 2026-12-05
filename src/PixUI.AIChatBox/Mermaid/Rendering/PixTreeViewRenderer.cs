@@ -142,11 +142,10 @@ internal static class PixTreeViewRenderer
             var radius = Math.Min((float)PixDesignSystem.Spec.NodeRadius, 8);
             var rounded = RRect.FromRectAndRadius(rect, radius, radius);
             canvas.DrawRRect(rounded,
-                Paint.Shared(Color.Lerp(PixDesignSystem.BgColor, PixDesignSystem.AccentColor, 0.08) ??
-                             PixDesignSystem.BgColor));
+                Paint.Shared(PixDesignSystem.AccentTint(2)));
             if (PixDesignSystem.Spec.OutlineWidth > 0)
             {
-                var outline = Paint.Shared(PixDesignSystem.AccentColor, PaintStyle.Stroke, 1);
+                var outline = Paint.Shared(PixDesignSystem.AccentEdge(), PaintStyle.Stroke, 1);
                 outline.IsAntialias = true;
                 canvas.DrawRRect(rounded, outline);
             }
@@ -155,19 +154,19 @@ internal static class PixTreeViewRenderer
         if (node.Icon is not { Length: 0 })
             AppendIcon(node, family, x, midY - IconSize / 2, canvas);
 
-        var color = role == TypeRole.Subheading ? Darken(family) : PixDesignSystem.FgColor;
+        var color = role == TypeRole.Subheading ? Ink(family) : PixDesignSystem.FgColor;
         AppendText(node.Label, textX, midY, role, color, WeightOf(role), canvas);
 
         if (node.Description is { Length: > 0 } desc)
             AppendText(desc, textX + labelWidth + DescriptionGap, midY, TypeRole.Meta,
-                Colors.Gray, 400, canvas);
+                PixDesignSystem.TextMutedColor, 400, canvas);
     }
 
     private static Color FamilyColor(int index) =>
-        index < 0 ? PixDesignSystem.FgColor : FamilyColors[index % FamilyColors.Length];
+        index < 0 ? PixDesignSystem.EdgeColor : FamilyColors[index % FamilyColors.Length];
 
-    private static Color Darken(Color color) => Color.FromHsl(color.GetHue(),
-        color.GetSaturation(), Math.Max(0.1, color.GetBrightness() * 0.65));
+    private static Color Ink(Color color) =>
+        Color.Lerp(PixDesignSystem.FgColor, color, 0.44) ?? PixDesignSystem.FgColor;
 
     private static void AppendIcon(TreeViewNode node, Color family, float x, float y, ICanvas canvas)
     {
@@ -202,7 +201,7 @@ internal static class PixTreeViewRenderer
         var fill = Paint.Shared(fillColor);
         fill.IsAntialias = true;
         canvas.DrawPath(path, fill);
-        var stroke = Paint.Shared(Darken(family), PaintStyle.Stroke, 1.1f);
+        var stroke = Paint.Shared(Ink(family), PaintStyle.Stroke, 1.1f);
         stroke.IsAntialias = true;
         stroke.StrokeJoin = StrokeJoin.Round;
         canvas.DrawPath(path, stroke);

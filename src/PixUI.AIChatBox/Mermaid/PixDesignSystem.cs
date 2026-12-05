@@ -9,11 +9,92 @@ public static class PixDesignSystem
 
     internal static Color FgColor { get; } = Colors.Black;
     internal static Color BgColor { get; } = Colors.Light(Colors.LightGray);
+    internal static Color BadgeColor => Mix(BgColor, FgColor, 0.09);
     internal static Color AccentColor { get; } = 0xFF3B82F6;
-    internal static Color EdgeColor { get; } = Colors.Black;
-    private static Color MarkerColor => Spec.Marker == MarkerKind.Thin ? AccentColor : EdgeColor;
+    internal static Color EdgeColor => Mix(BgColor, FgColor, 0.50);
+    internal static Color TextSecColor => Mix(BgColor, FgColor, 0.72);
+    internal static Color TextMutedColor => Mix(BgColor, FgColor, 0.64);
+    internal static Color LineSoftColor => Mix(BgColor, FgColor, 0.14);
+    internal static Color LineStrongColor => Mix(BgColor, FgColor, 0.68);
+    internal static Color NeutralTint(int depth = 0) => Mix(BgColor, EdgeColor, (6 + 3 * depth) / 100.0);
+    internal static Color NeutralBand() => Mix(BgColor, EdgeColor, 0.22);
+    internal static Color NeutralEdge() => Mix(BgColor, EdgeColor, 0.42);
+    internal static Color NeutralStroke() => Mix(FgColor, EdgeColor, 0.74);
+    internal static Color NeutralInk() => Mix(FgColor, EdgeColor, 0.44);
+    internal static Color AccentTint(int depth = 0) => Mix(BgColor, AccentColor, (6 + 3 * depth) / 100.0);
+    internal static Color AccentEdge() => Mix(BgColor, AccentColor, 0.42);
+    internal static Color AccentInk() => Mix(FgColor, AccentColor, 0.44);
+    internal static Color MarkerColor => Spec.Marker == MarkerKind.Thin ? AccentColor : EdgeColor;
+
+    private static Color Mix(Color from, Color to, double amount) => Color.Lerp(from, to, amount) ?? from;
 
     internal static readonly IPathEffect? DashArray = PathEffect.CreateDash([5f, 4f], 10);
+
+    internal static readonly Dictionary<string, Color> NamedColors = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["aliceblue"] = 0xFFF0F8FF,
+        ["black"] = Colors.Black,
+        ["blue"] = Colors.Blue,
+        ["brown"] = Colors.Brown,
+        ["aqua"] = Colors.Cyan,
+        ["darkgray"] = Colors.DarkGray,
+        ["gray"] = Colors.Gray,
+        ["green"] = Colors.Green,
+        ["lightblue"] = 0xFFADD8E6,
+        ["lightgray"] = Colors.LightGray,
+        ["lightgreen"] = 0xFF90EE90,
+        ["magenta"] = Colors.Magenta,
+        ["navy"] = 0xFF000080,
+        ["orange"] = Colors.Orange,
+        ["pink"] = 0xFFFFC0CB,
+        ["purple"] = Colors.Purple,
+        ["red"] = Colors.Red,
+        ["silver"] = Colors.Silver,
+        ["white"] = Colors.White,
+        ["yellow"] = Colors.Yellow,
+    };
+
+    internal static bool TryParseColor(string? value, out Color color)
+    {
+        color = default;
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
+
+        var text = value.Trim();
+        if (Color.TryParse(text, out color))
+            return true;
+        if (NamedColors.TryGetValue(text, out color))
+            return true;
+        return TryParseRgb(text, out color);
+    }
+
+    private static bool TryParseRgb(string text, out Color color)
+    {
+        color = default;
+        if (!text.StartsWith("rgb", StringComparison.OrdinalIgnoreCase) ||
+            !text.EndsWith(")", StringComparison.Ordinal))
+            return false;
+
+        var open = text.IndexOf('(', StringComparison.Ordinal);
+        var close = text.LastIndexOf(')');
+        if (open < 0 || close <= open)
+            return false;
+
+        var parts = text[(open + 1)..close]
+            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length is < 3 or > 4)
+            return false;
+
+        var values = new byte[3];
+        for (var i = 0; i < values.Length; i++)
+        {
+            if (!byte.TryParse(parts[i], out values[i]))
+                return false;
+        }
+
+        color = new Color(values[0], values[1], values[2]);
+        return true;
+    }
 
     private static readonly Dictionary<string, Marker> _markers = [];
 
@@ -169,11 +250,18 @@ public static class PixDesignSystem
 
     internal static void AppendText(string text, float cx, float cy, TypeRole role, ICanvas canvas, Color? color = null)
     {
-        var textColor = color ?? Colors.Black;
+        var textColor = color ?? DefaultColor(role);
         var fontSize = (float)DesignSystem.Px(role);
         using var ph = TextPainter.BuildParagraph(text, float.MaxValue, fontSize, textColor);
         AppendParagraph(ph, cx, cy, canvas);
     }
+
+    private static Color DefaultColor(TypeRole role) => role switch
+    {
+        TypeRole.Caption => TextSecColor,
+        TypeRole.Meta or TypeRole.Eyebrow => TextMutedColor,
+        _ => FgColor
+    };
 
     private static void AppendParagraph(IParagraph ph, float cx, float cy, ICanvas canvas)
     {
@@ -188,7 +276,7 @@ public static class PixDesignSystem
         using var ts = TextStyle.Create();
         ts.FontSize = (float)DesignSystem.Px(TypeRole.Caption);
         ts.FontStyle = new FontStyle(FontWeight.Medium, FontSlant.Upright);
-        ts.Color = Colors.Black; //TODO:
+        ts.Color = colorOverride ?? FgColor;
         using var pb = ParagraphBuilder.Create(ps);
         pb.PushStyle(ts);
         pb.AddText(text);
@@ -200,9 +288,9 @@ public static class PixDesignSystem
         var h = Math.Max((float)DesignSystem.PillHeight, ph.Height + 6);
         var r = Spec.Label == LabelKind.Chip ? Math.Min(6f, h / 2) : h / 2;
 
-        var edgeColor = Colors.Black; //TODO: var(--_line)
-        var fillColor = Colors.LightGray; //TODO: var(--bg)
-        var fillBadgeColor = Colors.LightGray; //TODO: var(--_key-badge)
+        var edgeColor = EdgeColor;
+        var fillColor = BgColor;
+        var fillBadgeColor = BadgeColor;
         switch (Spec.Label)
         {
             case LabelKind.Pill:

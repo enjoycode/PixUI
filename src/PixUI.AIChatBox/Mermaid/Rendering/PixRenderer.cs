@@ -1,29 +1,43 @@
+using System.Globalization;
 using Mermaider.Models;
 using Mermaider.Rendering;
+using Mermaider.Theming;
 
 namespace PixUI.Mermaid;
 
 internal static class PixRenderer
 {
+    private const float StripHeight = 28;
+
+    private static readonly GraphFamily NeutralFamily = new(PixDesignSystem.EdgeColor);
+    private static readonly GraphFamily AccentFamily = new(PixDesignSystem.AccentColor);
+    private static readonly GraphFamily SuccessFamily = new(Color.Parse(CategoricalPalette.Green));
+    private static readonly GraphFamily FailureFamily = new(Color.Parse(CategoricalPalette.Red));
+    private static readonly GraphFamily WarningFamily = new(Color.Parse(CategoricalPalette.Yellow));
+    private static readonly GraphFamily InfoFamily = new(Color.Parse(CategoricalPalette.Blue));
+    private static readonly IPathEffect? NoteDotArray = PathEffect.CreateDash([1.5f, 4.5f], 0);
+
     public static IPicture Render(PositionedGraph graph, DiagramType diagramType)
     {
         using var picRecorder = PictureRecorder.Create();
         using var canvas = picRecorder.BeginRecording(Rect.FromLTWH(0, 0, (float)graph.Width, (float)graph.Height));
         var edgeRadius = (float)PixDesignSystem.Spec.EdgeBendRadius;
 
-        ClusterPalette? palette = null;
-        // var palette = diagramType is DiagramType.Flowchart or DiagramType.State
-        //     ? ClusterPalette.Build(graph, context.Styles.Colors).WithTint(ds.TintStrength)
-        //     : null;
+        var palette = diagramType is DiagramType.Flowchart or DiagramType.State
+            ? ClusterPalette.Build(graph, Themes.Default).WithTint(1.0)
+            : null;
 
-        //TODO: group body
-        foreach (var group in graph.Groups) { }
+        foreach (var group in graph.Groups)
+            AppendGroupBody(group, palette, 0, canvas);
 
         foreach (var edge in graph.Edges)
         {
             if (edge.Style == EdgeStyle.Invisible) continue;
             AppendEdge(edge, edgeRadius, canvas);
         }
+
+        foreach (var group in graph.Groups)
+            AppendGroupHeader(group, palette, canvas);
 
         foreach (var edge in graph.Edges)
         {
@@ -34,11 +48,212 @@ internal static class PixRenderer
         foreach (var node in graph.Nodes)
             AppendNode(node, canvas, palette);
 
-        //TODO: group header
-        foreach (var group in graph.Groups) { }
+        foreach (var note in graph.Notes)
+            AppendNote(note, canvas);
 
         return picRecorder.EndRecording();
     }
+
+    #region ====Group====
+
+    private static GraphFamily GroupFamily(PositionedGroup group, ClusterPalette? palette) =>
+        palette?.GroupFamily(group.Id) is { } family ? Family(family) : NeutralFamily;
+
+    private static void AppendGroupBody(PositionedGroup group, ClusterPalette? palette, int depth, ICanvas canvas)
+    {
+        var family = GroupFamily(group, palette);
+        var inlineFill = InlineStyle(group.InlineStyle, "fill");
+        var inlineStroke = InlineStyle(group.InlineStyle, "stroke");
+        var x = (float)group.X;
+        var y = (float)group.Y;
+        var width = (float)group.Width;
+        var height = (float)group.Height;
+        var radius = (float)PixDesignSystem.Spec.ContainerRadius;
+        var rect = RRect.FromRectAndRadius(Rect.FromLTWH(x, y, width, height), radius, radius);
+
+        if (inlineFill is null && inlineStroke is null)
+        {
+            var containerStrokeWidth = (float)Math.Max(1, PixDesignSystem.Spec.OutlineWidth);
+            using var bodyFill = Paint.Create(family.Tint(depth));
+            bodyFill.IsAntialias = true;
+            canvas.DrawRRect(rect, bodyFill);
+            using var bodyStroke = Stroke(family.Edge(), containerStrokeWidth);
+            canvas.DrawRRect(rect, bodyStroke);
+
+            if (PixDesignSystem.Spec.Container == ContainerKind.Strip)
+            {
+                canvas.Save();
+                canvas.ClipRect(Rect.FromLTWH(x, y, width, StripHeight));
+                using var stripFill = Paint.Create(family.Band());
+                stripFill.IsAntialias = true;
+                var strip = RRect.FromRectAndRadius(Rect.FromLTWH(x, y, width, StripHeight), radius, radius);
+                canvas.DrawRRect(strip, stripFill);
+                canvas.Restore();
+                using var hairline = Stroke(family.Edge(), containerStrokeWidth);
+                canvas.DrawLine(x, y + StripHeight, x + width, y + StripHeight, hairline);
+            }
+        }
+        else
+        {
+            var fillColor = ResolveColor(inlineFill, family.Tint(depth));
+            var strokeColor = ResolveColor(inlineStroke, family.Edge());
+            var strokeWidth = TryParseStrokeWidth(InlineStyle(group.InlineStyle, "stroke-width"), out var parsedWidth)
+                ? parsedWidth
+                : 1f;
+            using var bodyFill = Paint.Create(fillColor);
+            bodyFill.IsAntialias = true;
+            canvas.DrawRRect(rect, bodyFill);
+            using var bodyStroke = Stroke(strokeColor, strokeWidth);
+            canvas.DrawRRect(rect, bodyStroke);
+        }
+
+        foreach (var child in group.Children)
+            AppendGroupBody(child, palette, depth + 1, canvas);
+    }
+
+    private static void AppendGroupHeader(PositionedGroup group, ClusterPalette? palette, ICanvas canvas)
+    {
+        var family = GroupFamily(group, palette);
+        var inlineStroke = InlineStyle(group.InlineStyle, "stroke");
+        var color = ResolveColor(inlineStroke, family.Ink());
+        AppendText(group.Label, (float)group.X + 12, (float)group.Y + StripHeight / 2,
+            TypeRole.Subheading, color, canvas, startAligned: true);
+
+        foreach (var child in group.Children)
+            AppendGroupHeader(child, palette, canvas);
+    }
+
+    #endregion
+
+    #region ====Note====
+
+    private static void AppendNote(PositionedGraphNote note, ICanvas canvas)
+    {
+        if (note.LineFrom is { } from && note.LineTo is { } to)
+        {
+            using var line = Stroke(AccentFamily.Edge(), 1.25f);
+            line.PathEffect = NoteDotArray;
+            line.StrokeCap = StrokeCap.Round;
+            canvas.DrawLine((float)from.X, (float)from.Y, (float)to.X, (float)to.Y, line);
+        }
+
+        var x = (float)note.X;
+        var y = (float)note.Y;
+        var width = (float)note.Width;
+        var height = (float)note.Height;
+        var rect = RRect.FromRectAndRadius(Rect.FromLTWH(x, y, width, height), 4, 4);
+        using var fill = Paint.Create(AccentFamily.Tint(1));
+        fill.IsAntialias = true;
+        canvas.DrawRRect(rect, fill);
+        using var stroke = Stroke(AccentFamily.Edge(), 1);
+        canvas.DrawRRect(rect, stroke);
+        using var rail = Paint.Create(AccentFamily.Base);
+        rail.IsAntialias = true;
+        canvas.DrawRect(Rect.FromLTWH(x, y, 3, height), rail);
+        AppendText(note.Text, x + width / 2 + 1.5f, y + height / 2, TypeRole.Caption,
+            AccentFamily.Ink(), canvas);
+    }
+
+    #endregion
+
+    #region ====Style====
+
+    private static GraphFamily NodeFamily(PositionedNode node, ClusterPalette? palette)
+    {
+        if (palette is null)
+            return NeutralFamily;
+        if (RoleFamily(node.SemanticRole) is { } role)
+            return role;
+        if (VisualLanguage.ShapeFamily(node.Shape) is { } shape)
+            return Family(shape);
+        return palette.Has(node.Id) ? Family(palette.Family(node.Id)) : NeutralFamily;
+    }
+
+    private static GraphFamily? RoleFamily(string? role) => role?.ToLowerInvariant() switch
+    {
+        "success" => SuccessFamily,
+        "failure" => FailureFamily,
+        "warning" => WarningFamily,
+        "info" => InfoFamily,
+        _ => null
+    };
+
+    private static GraphFamily Family(ColorFamily family) => family.Key switch
+    {
+        "a" => AccentFamily,
+        "n" => NeutralFamily,
+        _ => new GraphFamily(ResolveBase(family))
+    };
+
+    private static Color ResolveBase(ColorFamily family) =>
+        Color.TryParse(family.Base, out var color) ? color : PixDesignSystem.EdgeColor;
+
+    private static Color ResolveColor(string? value, Color fallback) =>
+        PixDesignSystem.TryParseColor(value, out var color) ? color : fallback;
+
+    private static bool TryParseStrokeWidth(string? value, out float width)
+    {
+        width = 0;
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
+
+        var text = value.Trim();
+        if (text.EndsWith("px", StringComparison.OrdinalIgnoreCase))
+            text = text[..^2].Trim();
+
+        return float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out width) && width > 0;
+    }
+
+    private static IPathEffect? CreateDashArray(string value)
+    {
+        var parts = value.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var intervals = new List<float>(parts.Length);
+        foreach (var part in parts)
+        {
+            if (!float.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var interval) ||
+                interval <= 0)
+                return null;
+            intervals.Add(interval);
+        }
+
+        if (intervals.Count == 0)
+            return null;
+        if (intervals.Count % 2 != 0)
+            intervals.Add(intervals[^1]);
+        return PathEffect.CreateDash([.. intervals], 0);
+    }
+
+    private static string? InlineStyle(IReadOnlyDictionary<string, string>? style, string key) =>
+        style?.GetValueOrDefault(key);
+
+    private static IPaint Stroke(Color color, float width)
+    {
+        var paint = Paint.Create(color, PaintStyle.Stroke);
+        paint.StrokeWidth = width;
+        paint.IsAntialias = true;
+        return paint;
+    }
+
+    private static void AppendText(string text, float x, float centerY, TypeRole role, Color color,
+        ICanvas canvas, bool startAligned = false)
+    {
+        using var paragraphStyle = ParagraphStyle.Create();
+        using var textStyle = TextStyle.Create();
+        textStyle.FontSize = (float)DesignSystem.Px(role);
+        textStyle.FontStyle = new FontStyle((FontWeight)PixDesignSystem.Weight(role), FontSlant.Upright);
+        textStyle.Color = color;
+        using var builder = ParagraphBuilder.Create(paragraphStyle);
+        builder.PushStyle(textStyle);
+        builder.AddText(text);
+        builder.Pop();
+        using var paragraph = builder.Build();
+        paragraph.Layout(float.MaxValue);
+
+        var drawX = startAligned ? x : x - paragraph.LongestLine / 2;
+        canvas.DrawParagraph(paragraph, drawX, centerY - paragraph.Height / 2);
+    }
+
+    #endregion
 
     #region ====Edge====
 
@@ -46,16 +261,33 @@ internal static class PixRenderer
     {
         if (edge.Points.Count < 2) return;
 
-        //TODO: styles
-        var strokeColor = Colors.Black;
-        var strokeWidth = (float)PixDesignSystem.Spec.EdgeWidth;
+        var inlineStroke = InlineStyle(edge.InlineStyle, "stroke");
+        var inlineStrokeWidth = InlineStyle(edge.InlineStyle, "stroke-width");
+        var inlineDashArray = InlineStyle(edge.InlineStyle, "stroke-dasharray");
+
+        var strokeColor = ResolveColor(inlineStroke, PixDesignSystem.EdgeColor);
+        var strokeWidth = TryParseStrokeWidth(inlineStrokeWidth, out var parsedWidth)
+            ? parsedWidth
+            : edge.Style == EdgeStyle.Thick
+                ? (float)(PixDesignSystem.Spec.EdgeWidth * 2)
+                : (float)PixDesignSystem.Spec.EdgeWidth;
+        var dash = inlineDashArray is not null
+            ? CreateDashArray(inlineDashArray)
+            : edge.Style == EdgeStyle.Dotted
+                ? PixDesignSystem.DashArray
+                : null;
+        var ownsDash = inlineDashArray is not null;
 
         using var path = SvgRenderer.IsOrthogonal(edge.Points)
             ? BuildOrthogonalPath(edge.Points, cornerRadius)
             : BuildRoundedPath(edge.Points, cornerRadius);
-        var paint = Paint.Shared(strokeColor, PaintStyle.Stroke, strokeWidth);
+        using var paint = Paint.Create(strokeColor, PaintStyle.Stroke);
+        paint.StrokeWidth = strokeWidth;
         paint.IsAntialias = true;
+        paint.PathEffect = dash;
         canvas.DrawPath(path, paint);
+        if (ownsDash)
+            dash?.Dispose();
 
         //start and end arrow
         if (edge.HasArrowStart)
@@ -63,7 +295,7 @@ internal static class PixRenderer
             var sourcePoint = new Point((float)edge.Points[0].X, (float)edge.Points[0].Y);
             var sourceSecondPoint = new Point((float)edge.Points[1].X, (float)edge.Points[1].Y);
             var marker = PixDesignSystem.Marker(MarkerShape.Arrow);
-            marker.PaintTo(canvas, sourceSecondPoint,  sourcePoint);
+            marker.PaintTo(canvas, sourceSecondPoint, sourcePoint);
         }
 
         if (edge.HasArrowEnd)
@@ -78,7 +310,8 @@ internal static class PixRenderer
     private static void AppendEdgeLabel(PositionedEdge edge, ICanvas canvas)
     {
         var mid = edge.LabelPosition ?? VisualLanguage.PathMidpoint(edge.Points);
-        PixDesignSystem.AppendEdgeLabel((float)mid.X, (float)mid.Y, edge.Label!, canvas /*TODO: overrideColor*/);
+        var color = ResolveColor(InlineStyle(edge.InlineStyle, "color"), PixDesignSystem.FgColor);
+        PixDesignSystem.AppendEdgeLabel((float)mid.X, (float)mid.Y, edge.Label!, canvas, color);
     }
 
     /// <summary>
@@ -267,11 +500,15 @@ internal static class PixRenderer
     private static void AppendNodeShape(PositionedNode node, ICanvas canvas, ClusterPalette? palette = null)
     {
         var (x, y, w, h) = ((float)node.X, (float)node.Y, (float)node.Width, (float)node.Height);
-        //TODO: styles
-        IPaint? stroke = Paint.Create(Colors.Black, PaintStyle.Stroke);
-        stroke.StrokeWidth = (float)PixDesignSystem.Spec.OutlineWidth;
-        stroke.IsAntialias = true;
-        IPaint? fill = Paint.Create(Colors.Light(Colors.LightGray));
+        var family = NodeFamily(node, palette);
+        var terminal = palette is not null && node.Shape == NodeShape.Stadium && node.SemanticRole is null;
+        var strokeWidth = TryParseStrokeWidth(InlineStyle(node.InlineStyle, "stroke-width"), out var parsedWidth)
+            ? parsedWidth
+            : terminal
+                ? (float)(PixDesignSystem.Spec.OutlineWidth + 0.5)
+                : (float)PixDesignSystem.Spec.OutlineWidth;
+        var stroke = Stroke(ResolveColor(InlineStyle(node.InlineStyle, "stroke"), family.Stroke()), strokeWidth);
+        var fill = Paint.Create(ResolveColor(InlineStyle(node.InlineStyle, "fill"), family.Flat()));
         fill.IsAntialias = true;
         var radius = (float)PixDesignSystem.Spec.NodeRadius;
 
@@ -330,8 +567,8 @@ internal static class PixRenderer
                 break;
         }
 
-        stroke?.Dispose();
-        fill?.Dispose();
+        stroke.Dispose();
+        fill.Dispose();
     }
 
     private static void AppendRect(float x, float y, float w, float h, float radius,
@@ -544,8 +781,7 @@ internal static class PixRenderer
 
     private static void AppendForkJoin(float x, float y, float w, float h, ICanvas canvas)
     {
-        var fillColor = Colors.Black; //TODO: var(--_line-strong)
-        var fill = Paint.Shared(fillColor);
+        using var fill = Paint.Create(PixDesignSystem.LineStrongColor);
         var rect = Rect.FromLTWH(x, y, w, h);
         var rounded = RRect.FromRectAndRadius(rect, 2, 2);
         canvas.DrawRRect(rounded, fill);
@@ -559,13 +795,108 @@ internal static class PixRenderer
 
         var cx = (float)(node.X + node.Width / 2);
         var cy = (float)(node.Y + node.Height / 2);
-        //TODO: styles
-        var textColor = Colors.Black;
+        var textColor = ResolveColor(InlineStyle(node.InlineStyle, "color"), PixDesignSystem.FgColor);
 
-        //TODO: markdown
-        //if (node.IsMarkdown)
-        PixDesignSystem.AppendText(node.Label, cx, cy, TypeRole.Label, canvas, textColor);
+        if (node.IsMarkdown)
+            AppendMarkdownLabel(node.Label, cx, cy, textColor, canvas);
+        else
+            PixDesignSystem.AppendText(node.Label, cx, cy, TypeRole.Label, canvas, textColor);
+    }
+
+    private static void AppendMarkdownLabel(string text, float cx, float cy, Color color, ICanvas canvas)
+    {
+        var fontSize = (float)DesignSystem.Px(TypeRole.Label);
+        var weight = (FontWeight)PixDesignSystem.Weight(TypeRole.Label);
+        using var paragraphStyle = ParagraphStyle.Create();
+        using var baseStyle = TextStyle.Create();
+        baseStyle.FontSize = fontSize;
+        baseStyle.FontStyle = new FontStyle(weight, FontSlant.Upright);
+        baseStyle.Color = color;
+        using var boldStyle = TextStyle.Create();
+        boldStyle.FontSize = fontSize;
+        boldStyle.FontStyle = new FontStyle(FontWeight.Bold, FontSlant.Upright);
+        boldStyle.Color = color;
+        using var italicStyle = TextStyle.Create();
+        italicStyle.FontSize = fontSize;
+        italicStyle.FontStyle = new FontStyle(weight, FontSlant.Italic);
+        italicStyle.Color = color;
+        using var boldItalicStyle = TextStyle.Create();
+        boldItalicStyle.FontSize = fontSize;
+        boldItalicStyle.FontStyle = new FontStyle(FontWeight.Bold, FontSlant.Italic);
+        boldItalicStyle.Color = color;
+
+        paragraphStyle.TextStyle = baseStyle;
+        using var builder = ParagraphBuilder.Create(paragraphStyle);
+        var inBold = false;
+        var inItalic = false;
+        var position = 0;
+        var segmentStart = 0;
+        while (position < text.Length)
+        {
+            if (position + 1 < text.Length && text[position] == '*' && text[position + 1] == '*')
+            {
+                AppendMarkdownSegment(builder, text[segmentStart..position], inBold, inItalic,
+                    baseStyle, boldStyle, italicStyle, boldItalicStyle);
+                inBold = !inBold;
+                position += 2;
+                segmentStart = position;
+                continue;
+            }
+
+            if (text[position] == '*')
+            {
+                AppendMarkdownSegment(builder, text[segmentStart..position], inBold, inItalic,
+                    baseStyle, boldStyle, italicStyle, boldItalicStyle);
+                inItalic = !inItalic;
+                position++;
+                segmentStart = position;
+                continue;
+            }
+
+            position++;
+        }
+
+        AppendMarkdownSegment(builder, text[segmentStart..], inBold, inItalic,
+            baseStyle, boldStyle, italicStyle, boldItalicStyle);
+        using var paragraph = builder.Build();
+        paragraph.Layout(float.MaxValue);
+        canvas.DrawParagraph(paragraph, cx - paragraph.LongestLine / 2, cy - paragraph.Height / 2);
+    }
+
+    private static void AppendMarkdownSegment(IParagraphBuilder builder, string text, bool inBold, bool inItalic,
+        ITextStyle baseStyle, ITextStyle boldStyle, ITextStyle italicStyle, ITextStyle boldItalicStyle)
+    {
+        if (text.Length == 0)
+            return;
+
+        var style = inBold
+            ? inItalic
+                ? boldItalicStyle
+                : boldStyle
+            : inItalic
+                ? italicStyle
+                : baseStyle;
+        builder.PushStyle(style);
+        builder.AddText(text);
+        builder.Pop();
     }
 
     #endregion
+
+    private sealed record GraphFamily(Color Base)
+    {
+        public Color Tint(int depth = 0) => Mix(PixDesignSystem.BgColor, (6 + (3 * depth)) / 100.0);
+
+        public Color Flat() => Mix(PixDesignSystem.BgColor, 0.11);
+
+        public Color Band() => Mix(PixDesignSystem.BgColor, 0.22);
+
+        public Color Edge() => Mix(PixDesignSystem.BgColor, 0.42);
+
+        public Color Stroke() => Mix(PixDesignSystem.FgColor, 0.74);
+
+        public Color Ink() => Mix(PixDesignSystem.FgColor, 0.44);
+
+        private Color Mix(Color target, double amount) => Color.Lerp(target, Base, amount) ?? target;
+    }
 }

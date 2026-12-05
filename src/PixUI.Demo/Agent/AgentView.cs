@@ -78,17 +78,14 @@ internal sealed class AgentView : View
                 Temperature = 0.6f,
                 TopP = 0.9f,
                 TopK = 20,
+                PresencePenalty = 0, //for thinking, non-thinking use 1.5
+                FrequencyPenalty = 1.05f,
                 AllowMultipleToolCalls = true,
-                // ResponseFormat = ChatResponseFormat.Json,
                 Reasoning = new ReasoningOptions()
                 {
-                    Effort = ReasoningEffort.None,
+                    Effort = ReasoningEffort.Low,
                     Output = ReasoningOutput.Summary
                 },
-                // AdditionalProperties = new AdditionalPropertiesDictionary(new Dictionary<string, object?>
-                // {
-                //     { "think", true }
-                // })
             },
             AIContextProviders = [skillsProvider],
         };

@@ -50,7 +50,7 @@ internal static class PixPieRenderer
         using var canvas = recorder.BeginRecording(Rect.FromLTWH(0, 0, width, height));
         if (hasTitle)
             DrawText(chart.Title!, (float)DesignSystem.ChartPad, (float)DesignSystem.ChartTitleCy,
-                TypeRole.Title, Colors.Black, 700, canvas);
+                TypeRole.Title, PixDesignSystem.FgColor, 700, canvas);
 
         if (total <= 0 || chart.Slices.Count == 0)
             return recorder.EndRecording();
@@ -82,8 +82,9 @@ internal static class PixPieRenderer
         {
             var share = chart.Slices[largest].Value / total * 100;
             DrawText(Math.Round(share).ToString("0", CultureInfo.InvariantCulture) + "%",
-                cx, cy - 8, TypeRole.Title, Colors.Black, 700, canvas, centered: true);
-            DrawText(chart.Slices[largest].Label, cx, cy + 14, TypeRole.Meta, Colors.Gray, 400, canvas,
+                cx, cy - 8, TypeRole.Title, PixDesignSystem.FgColor, 700, canvas, centered: true);
+            DrawText(chart.Slices[largest].Label, cx, cy + 14, TypeRole.Meta, PixDesignSystem.TextMutedColor, 400,
+                canvas,
                 centered: true);
         }
 
@@ -207,13 +208,13 @@ internal static class PixPieRenderer
             if (nudged)
                 pathBuilder.LineTo(textX - direction * 4, label.Y);
             using var path = pathBuilder.Detach();
-            var line = Paint.Shared(Colors.Gray, PaintStyle.Stroke, 1.25f);
+            var line = Paint.Shared(PixDesignSystem.EdgeColor, PaintStyle.Stroke, 1.25f);
             line.IsAntialias = true;
             line.StrokeCap = StrokeCap.Round;
             line.StrokeJoin = StrokeJoin.Round;
             canvas.DrawPath(path, line);
 
-            DrawText(label.Text, textX, label.Y, TypeRole.Label, Colors.Black, 600, canvas,
+            DrawText(label.Text, textX, label.Y, TypeRole.Label, PixDesignSystem.FgColor, 600, canvas,
                 centered: false, rightAligned: !label.Right);
         }
     }
@@ -240,11 +241,12 @@ internal static class PixPieRenderer
         }
 
         var labelX = x + swatchSize + 8;
-        DrawText(label, labelX, cy, TypeRole.Label, Colors.Black,
+        DrawText(label, labelX, cy, TypeRole.Label, PixDesignSystem.FgColor,
             PixDesignSystem.Weight(TypeRole.Label), canvas, centered: false);
         var labelWidth = TextMetrics.MeasureTextWidth(label, DesignSystem.Px(TypeRole.Label),
             PixDesignSystem.Weight(TypeRole.Label));
-        DrawText(value, (float)(labelX + labelWidth + 8), cy, TypeRole.Meta, Colors.Gray, 400, canvas,
+        DrawText(value, (float)(labelX + labelWidth + 8), cy, TypeRole.Meta, PixDesignSystem.TextMutedColor, 400,
+            canvas,
             centered: false);
     }
 

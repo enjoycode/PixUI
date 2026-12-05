@@ -51,7 +51,8 @@ internal static class PixXyChartRenderer
         var leftTitle = horizontal ? chart.XAxisTitle : chart.YAxisTitle;
         var bottomTitle = horizontal ? chart.YAxisTitle : chart.XAxisTitle;
         var plotX = Math.Max((float)Math.Ceiling(DesignSystem.ChartPad +
-            (leftTitle is { Length: > 0 } ? AxisTitleBand : 0) + leftLabelWidth + TickGap), 100f);
+                                                 (leftTitle is { Length: > 0 } ? AxisTitleBand : 0) + leftLabelWidth +
+                                                 TickGap), 100f);
         var plotY = (float)DesignSystem.ChartTop(hasTitle) + 4;
         var plotWidth = Math.Max(40, DefaultWidth - (float)DesignSystem.ChartPad - plotX);
         var plotBottom = DefaultHeight - (float)DesignSystem.ChartPad - CategoryLabelGap
@@ -64,7 +65,7 @@ internal static class PixXyChartRenderer
         using var canvas = recorder.BeginRecording(Rect.FromLTWH(0, 0, DefaultWidth, DefaultHeight));
         if (hasTitle)
             DrawText(chart.Title!, (float)DesignSystem.ChartPad, (float)DesignSystem.ChartTitleCy,
-                TypeRole.Title, Colors.Black, 700, canvas);
+                TypeRole.Title, PixDesignSystem.FgColor, 700, canvas);
         if (chart.Series.Count == 0)
             return recorder.EndRecording();
 
@@ -75,7 +76,8 @@ internal static class PixXyChartRenderer
                 plotY + plotHeight / 2, TypeRole.Caption);
         if (bottomTitle is { Length: > 0 })
             DrawText(bottomTitle, plotX + plotWidth / 2,
-                plotBottom + CategoryLabelGap + AxisTitleBand, TypeRole.Caption, Colors.Black, 500, canvas,
+                plotBottom + CategoryLabelGap + AxisTitleBand, TypeRole.Caption, PixDesignSystem.TextSecColor, 500,
+                canvas,
                 centered: true);
 
         var barSeries = chart.Series.Select((series, index) => (series, index))
@@ -112,7 +114,7 @@ internal static class PixXyChartRenderer
             }
         }
 
-        var baselineColor = Colors.Gray;
+        var baselineColor = PixDesignSystem.EdgeColor;
         if (horizontal)
         {
             var baselineX = ValueToX(Baseline(valueMin, valueMax), valueMin, valueMax, plotX, plotWidth);
@@ -144,16 +146,16 @@ internal static class PixXyChartRenderer
             if (horizontal)
             {
                 var x = plotX + plotWidth * fraction;
-                DrawLine(canvas, x, plotY, x, plotBottom, Colors.LightGray, 1);
+                DrawLine(canvas, x, plotY, x, plotBottom, PixDesignSystem.LineSoftColor, 1);
                 DrawText(FormatTick(value), x, plotBottom + CategoryLabelGap,
-                    TypeRole.Meta, Colors.Gray, 400, canvas, centered: true);
+                    TypeRole.Meta, PixDesignSystem.TextMutedColor, 400, canvas, centered: true);
             }
             else
             {
                 var y = plotBottom - plotHeight * fraction;
-                DrawLine(canvas, plotX, y, plotX + plotWidth, y, Colors.LightGray, 1);
+                DrawLine(canvas, plotX, y, plotX + plotWidth, y, PixDesignSystem.LineSoftColor, 1);
                 DrawText(FormatTick(value), plotX - TickGap, y, TypeRole.Meta,
-                    Colors.Gray, 400, canvas, rightAligned: true);
+                    PixDesignSystem.TextMutedColor, 400, canvas, rightAligned: true);
             }
         }
 
@@ -162,10 +164,11 @@ internal static class PixXyChartRenderer
             var label = CategoryLabel(chart, i);
             if (horizontal)
                 DrawText(label, plotX - TickGap, CategoryPos(i, categoryCount, plotY, plotHeight),
-                    TypeRole.Meta, Colors.Gray, 400, canvas, rightAligned: true);
+                    TypeRole.Meta, PixDesignSystem.TextMutedColor, 400, canvas, rightAligned: true);
             else
                 DrawText(label, CategoryPos(i, categoryCount, plotX, plotWidth),
-                    plotBottom + CategoryLabelGap, TypeRole.Meta, Colors.Gray, 400, canvas, centered: true);
+                    plotBottom + CategoryLabelGap, TypeRole.Meta, PixDesignSystem.TextMutedColor, 400, canvas,
+                    centered: true);
         }
     }
 
@@ -193,6 +196,7 @@ internal static class PixXyChartRenderer
         var sign = Math.Sign(to - from);
         var a = cross;
         var b = cross + thickness;
+
         static (float X, float Y) At(bool horizontal, float along, float across) =>
             horizontal ? (along, across) : (across, along);
 
@@ -349,6 +353,7 @@ internal static class PixXyChartRenderer
                         ValueToY(series.Values[i], valueMin, valueMax, plotY, plotHeight));
                 points.Add(point);
             }
+
             if (points.Count == 0)
                 continue;
 
@@ -449,7 +454,7 @@ internal static class PixXyChartRenderer
             }
 
             var labelWidth = MeasureText(name, TypeRole.Label, PixDesignSystem.Weight(TypeRole.Label));
-            DrawText(name, x + swatchSize + 8, y, TypeRole.Label, Colors.Black,
+            DrawText(name, x + swatchSize + 8, y, TypeRole.Label, PixDesignSystem.FgColor,
                 PixDesignSystem.Weight(TypeRole.Label), canvas);
             x += swatchSize + 8 + labelWidth + 24;
         }
@@ -460,7 +465,7 @@ internal static class PixXyChartRenderer
         canvas.Save();
         canvas.Translate(x, cy);
         canvas.RotateDegrees(-90);
-        DrawText(text, 0, 0, role, Colors.Black, 500, canvas, centered: true);
+        DrawText(text, 0, 0, role, PixDesignSystem.TextSecColor, 500, canvas, centered: true);
         canvas.Restore();
     }
 

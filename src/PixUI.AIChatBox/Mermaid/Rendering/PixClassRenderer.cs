@@ -8,6 +8,7 @@ internal static class PixClassRenderer
 {
     private const float LollipopRadius = 8;
     private const float NamespaceHeaderHeight = 28;
+    private static readonly IPathEffect? NoteDotArray = PathEffect.CreateDash([1.5f, 4.5f], 0);
 
     public static IPicture Render(PositionedClassDiagram diagram)
     {
@@ -38,10 +39,10 @@ internal static class PixClassRenderer
     private static void AppendNamespaceBody(PositionedClassNamespace ns, ICanvas canvas)
     {
         var rect = Rect.FromLTWH((float)ns.X, (float)ns.Y, (float)ns.Width, (float)ns.Height);
-        var fill = Paint.Shared(Colors.Light(Colors.LightGray));
+        var fill = Paint.Shared(PixDesignSystem.NeutralTint());
         fill.IsAntialias = true;
         canvas.DrawRect(rect, fill);
-        var stroke = Paint.Shared(Colors.Gray, PaintStyle.Stroke, 1);
+        var stroke = Paint.Shared(PixDesignSystem.NeutralEdge(), PaintStyle.Stroke, 1);
         stroke.IsAntialias = true;
         canvas.DrawRect(rect, stroke);
     }
@@ -49,12 +50,13 @@ internal static class PixClassRenderer
     private static void AppendNamespaceHeader(PositionedClassNamespace ns, ICanvas canvas)
     {
         var header = Rect.FromLTWH((float)ns.X, (float)ns.Y, (float)ns.Width, NamespaceHeaderHeight);
-        canvas.DrawRect(header, Paint.Shared(Colors.LightGray));
+        canvas.DrawRect(header, Paint.Shared(PixDesignSystem.NeutralBand()));
         canvas.DrawLine((float)ns.X, (float)(ns.Y + NamespaceHeaderHeight),
             (float)(ns.X + ns.Width), (float)(ns.Y + NamespaceHeaderHeight),
-            Paint.Shared(Colors.Gray, PaintStyle.Stroke, 1));
+            Paint.Shared(PixDesignSystem.NeutralEdge(), PaintStyle.Stroke, 1));
         PixDesignSystem.AppendText(ns.Name, (float)(ns.X + ns.Width / 2),
-            (float)(ns.Y + NamespaceHeaderHeight / 2), TypeRole.Subheading, canvas);
+            (float)(ns.Y + NamespaceHeaderHeight / 2), TypeRole.Subheading, canvas,
+            PixDesignSystem.NeutralInk());
     }
 
     private static void AppendRelationship(PositionedClassRelationship relationship, ICanvas canvas)
@@ -116,7 +118,7 @@ internal static class PixClassRenderer
 
         AppendHeaderFill(x, y, width, headerHeight, radius, canvas);
         DrawFrame(rect, radius, canvas);
-        var edgePaint = Paint.Shared(PixDesignSystem.EdgeColor, PaintStyle.Stroke,
+        var edgePaint = Paint.Shared(PixDesignSystem.NeutralStroke(), PaintStyle.Stroke,
             (float)PixDesignSystem.Spec.OutlineWidth);
         edgePaint.IsAntialias = true;
         canvas.DrawLine(x, y + headerHeight, x + width, y + headerHeight, edgePaint);
@@ -155,7 +157,7 @@ internal static class PixClassRenderer
         pathBuilder.LineTo(x + width, y + height);
         pathBuilder.Close();
         using var path = pathBuilder.Detach();
-        var paint = Paint.Shared(Colors.Light(Colors.LightGray));
+        var paint = Paint.Shared(PixDesignSystem.NeutralBand());
         paint.IsAntialias = true;
         canvas.DrawPath(path, paint);
     }
@@ -163,7 +165,7 @@ internal static class PixClassRenderer
     private static void DrawFrame(Rect rect, float radius, ICanvas canvas)
     {
         var frame = RRect.FromRectAndRadius(rect, radius, radius);
-        var stroke = Paint.Shared(PixDesignSystem.EdgeColor, PaintStyle.Stroke,
+        var stroke = Paint.Shared(PixDesignSystem.NeutralStroke(), PaintStyle.Stroke,
             (float)PixDesignSystem.Spec.OutlineWidth);
         stroke.IsAntialias = true;
         canvas.DrawRRect(frame, stroke);
@@ -175,7 +177,7 @@ internal static class PixClassRenderer
         if (cls.Annotation is { Length: > 0 } annotation)
         {
             PixDesignSystem.AppendText("«" + annotation + "»", x + width / 2, y + headerHeight * 0.32f,
-                TypeRole.Tag, canvas, Colors.Gray);
+                TypeRole.Tag, canvas, PixDesignSystem.NeutralInk());
             PixDesignSystem.AppendText(cls.Label, x + width / 2, y + headerHeight * 0.66f,
                 TypeRole.Heading, canvas);
         }
@@ -191,7 +193,7 @@ internal static class PixClassRenderer
 
     private static void AppendRowDivider(float x, float width, float y, ICanvas canvas)
     {
-        var paint = Paint.Shared(Colors.Gray, PaintStyle.Stroke, 0.75f);
+        var paint = Paint.Shared(PixDesignSystem.LineSoftColor, PaintStyle.Stroke, 0.75f);
         paint.IsAntialias = true;
         canvas.DrawLine(x + 12, y, x + width - 12, y, paint);
     }
@@ -200,11 +202,12 @@ internal static class PixClassRenderer
         ICanvas canvas)
     {
         if (member.Type is { Length: > 0 })
-            AppendAlignedText(member.Type, typeX, y, TypeRole.Meta, Colors.Gray, canvas);
+            AppendAlignedText(member.Type, typeX, y, TypeRole.Meta, PixDesignSystem.TextMutedColor, canvas);
 
         var visibility = ClassMemberColumns.VisibilitySymbol(member);
         if (visibility.Length > 0)
-            AppendAlignedText(visibility, signRight, y, TypeRole.Body, PixDesignSystem.EdgeColor, canvas, alignRight: true);
+            AppendAlignedText(visibility, signRight, y, TypeRole.Body, PixDesignSystem.NeutralInk(), canvas,
+                alignRight: true);
 
         AppendAlignedText(ClassMemberColumns.DisplayName(member), nameX, y, TypeRole.Body,
             PixDesignSystem.FgColor, canvas);
@@ -224,7 +227,7 @@ internal static class PixClassRenderer
         var fill = Paint.Shared(PixDesignSystem.BgColor);
         fill.IsAntialias = true;
         canvas.DrawCircle(cx, cy, LollipopRadius, fill);
-        var stroke = Paint.Shared(PixDesignSystem.EdgeColor, PaintStyle.Stroke,
+        var stroke = Paint.Shared(PixDesignSystem.MarkerColor, PaintStyle.Stroke,
             (float)PixDesignSystem.Spec.EdgeWidth);
         stroke.IsAntialias = true;
         canvas.DrawCircle(cx, cy, LollipopRadius, stroke);
@@ -264,23 +267,28 @@ internal static class PixClassRenderer
     {
         if (note.LineFrom is { } from && note.LineTo is { } to)
         {
-            var line = Paint.Shared(Colors.Gray, PaintStyle.Stroke, 1);
+            var line = Paint.Shared(PixDesignSystem.AccentEdge(), PaintStyle.Stroke, 1.25f);
             line.IsAntialias = true;
-            line.PathEffect = PixDesignSystem.DashArray;
+            line.PathEffect = NoteDotArray;
+            line.StrokeCap = StrokeCap.Round;
             canvas.DrawLine((float)from.X, (float)from.Y, (float)to.X, (float)to.Y, line);
         }
 
         var rect = Rect.FromLTWH((float)note.X, (float)note.Y, (float)note.Width, (float)note.Height);
-        var fill = Paint.Shared(Colors.Light(Colors.LightGray));
+        var rounded = RRect.FromRectAndRadius(rect, 4, 4);
+        var fill = Paint.Shared(PixDesignSystem.AccentTint(1));
         fill.IsAntialias = true;
-        canvas.DrawRect(rect, fill);
-        var stroke = Paint.Shared(Colors.Gray, PaintStyle.Stroke, 1);
+        canvas.DrawRRect(rounded, fill);
+        var stroke = Paint.Shared(PixDesignSystem.AccentEdge(), PaintStyle.Stroke, 1);
         stroke.IsAntialias = true;
-        canvas.DrawRect(rect, stroke);
+        canvas.DrawRRect(rounded, stroke);
+        var rail = Paint.Shared(PixDesignSystem.AccentColor);
+        rail.IsAntialias = true;
+        canvas.DrawRect(Rect.FromLTWH((float)note.X, (float)note.Y, 3, (float)note.Height), rail);
 
         using var paragraph = TextPainter.BuildParagraph(note.Text, (float)Math.Max(0, note.Width - 20),
-            (float)DesignSystem.Px(TypeRole.Body), PixDesignSystem.FgColor);
-        canvas.DrawParagraph(paragraph, (float)note.X + 10,
+            (float)DesignSystem.Px(TypeRole.Caption), PixDesignSystem.AccentInk());
+        canvas.DrawParagraph(paragraph, (float)(note.X + note.Width / 2 + 1.5) - paragraph.LongestLine / 2,
             (float)(note.Y + (note.Height - paragraph.Height) / 2));
     }
 }
