@@ -1,5 +1,5 @@
+using Mermaider;
 using Mermaider.Models;
-using Mermaider.Parsing;
 using Mermaider.Rendering;
 using Mermaider.Text;
 
@@ -15,15 +15,16 @@ internal static class PixTreeViewRenderer
     private const float DescriptionGap = 12;
     private const float HighlightPadX = 6;
     private const float HighlightHeight = 24;
+    private const int MaxRecursionDepth = 64;
     private static readonly Color[] FamilyColors = CategoricalPalette.Colors.Select(Color.Parse).ToArray();
 
-    public static IPicture Render(TreeViewDiagram diagram, ResourceLimits limits)
+    public static IPicture Render(TreeViewDiagram diagram)
     {
         var rows = new List<FlatRow>();
         var singleRoot = diagram.Roots.Count == 1;
         var familyCounter = 0;
         foreach (var root in diagram.Roots)
-            Flatten(root, 0, -1, -1, singleRoot, ref familyCounter, rows, limits);
+            Flatten(root, 0, -1, -1, singleRoot, ref familyCounter, rows);
 
         var maxWidth = MeasureMaxWidth(rows);
         var width = rows.Count == 0 ? 200 : (float)(Pad + maxWidth + Pad + HighlightPadX);
@@ -43,15 +44,16 @@ internal static class PixTreeViewRenderer
     }
 
     private static void Flatten(TreeViewNode node, int depth, int parentIndex, int inheritedFamily, bool singleRoot,
-        ref int familyCounter, List<FlatRow> rows, ResourceLimits limits)
+        ref int familyCounter, List<FlatRow> rows)
     {
-        ResourceGuard.CheckRecursionDepth(depth, limits);
+        if (depth > MaxRecursionDepth)
+            throw new MermaidResourceLimitException(nameof(MaxRecursionDepth), depth, MaxRecursionDepth);
         var startsBranch = node.IsDirectory && (depth == 0 || singleRoot && depth == 1);
         var family = startsBranch ? familyCounter++ : inheritedFamily;
         var index = rows.Count;
         rows.Add(new FlatRow(node, depth, parentIndex, family));
         foreach (var child in node.Children)
-            Flatten(child, depth + 1, index, family, singleRoot, ref familyCounter, rows, limits);
+            Flatten(child, depth + 1, index, family, singleRoot, ref familyCounter, rows);
     }
 
     private static TypeRole RoleOf(FlatRow row) => row.Depth switch

@@ -46,7 +46,7 @@ public static class PixMermaidRenderer
                 var treeLines = MermaidRenderer.PreprocessLinesPreserveIndent(cleaned);
                 var (_, filteredLines) = AccessibilityParser.Extract(treeLines);
                 var diagram = TreeViewParser.Parse(filteredLines);
-                return PixTreeViewRenderer.Render(diagram, ResourceLimits.Default);
+                return PixTreeViewRenderer.Render(diagram);
             }
             case DiagramType.Pie:
             {
