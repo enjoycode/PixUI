@@ -35,23 +35,87 @@ public static class PixDesignSystem
     internal static void AppendGlyph(DesignSystem.Glyph glyph, float cx, float cy, Color ink, ICanvas canvas,
         float scale = 1.0f)
     {
-        //TODO:
+        using var pathBuilder = PathBuilder.Create();
+        switch (glyph)
+        {
+            case DesignSystem.Glyph.Person:
+                pathBuilder.AddCircle(0, -4.5f, 3.6f);
+                pathBuilder.MoveTo(-7, 8);
+                pathBuilder.CubicTo(-7, 1.5f, 7, 1.5f, 7, 8);
+                break;
+            case DesignSystem.Glyph.Cloud:
+                pathBuilder.MoveTo(-7, 4.5f);
+                pathBuilder.CubicTo(-11, 4.5f, -11, -1.5f, -6, -1.5f);
+                pathBuilder.CubicTo(-6, -6.5f, 3, -7.5f, 4, -1.5f);
+                pathBuilder.CubicTo(10, -2.5f, 11, 4.5f, 6, 4.5f);
+                pathBuilder.Close();
+                break;
+            case DesignSystem.Glyph.Database:
+                pathBuilder.AddOval(Rect.FromLTWH(-9, -11.5f, 18, 7));
+                pathBuilder.MoveTo(-9, -8);
+                pathBuilder.LineTo(-9, 8);
+                pathBuilder.CubicTo(-9, 10, 9, 10, 9, 8);
+                pathBuilder.LineTo(9, -8);
+                pathBuilder.MoveTo(-9, 0);
+                pathBuilder.CubicTo(-9, 2, 9, 2, 9, 0);
+                break;
+            case DesignSystem.Glyph.Disk:
+                pathBuilder.MoveTo(-9, -8);
+                pathBuilder.LineTo(9, -8);
+                pathBuilder.LineTo(7, 9);
+                pathBuilder.LineTo(-7, 9);
+                pathBuilder.Close();
+                pathBuilder.MoveTo(-9, -8);
+                pathBuilder.CubicTo(-9, -11, 9, -11, 9, -8);
+                break;
+            case DesignSystem.Glyph.Server:
+                pathBuilder.AddRoundRect(RRect.FromRectAndRadius(Rect.FromLTWH(-10, -9, 20, 7), 2, 2));
+                pathBuilder.AddRoundRect(RRect.FromRectAndRadius(Rect.FromLTWH(-10, 2, 20, 7), 2, 2));
+                pathBuilder.MoveTo(-5, -5.5f);
+                pathBuilder.LineTo(-4, -5.5f);
+                pathBuilder.MoveTo(-5, 5.5f);
+                pathBuilder.LineTo(-4, 5.5f);
+                break;
+            case DesignSystem.Glyph.Internet:
+                pathBuilder.AddCircle(0, 0, 9);
+                pathBuilder.MoveTo(-9, 0);
+                pathBuilder.LineTo(9, 0);
+                pathBuilder.MoveTo(0, -9);
+                pathBuilder.CubicTo(5, -4, 5, 4, 0, 9);
+                pathBuilder.MoveTo(0, -9);
+                pathBuilder.CubicTo(-5, -4, -5, 4, 0, 9);
+                break;
+            case DesignSystem.Glyph.Generic:
+            default:
+                pathBuilder.AddRoundRect(RRect.FromRectAndRadius(Rect.FromLTWH(-8, -8, 16, 16), 3, 3));
+                pathBuilder.AddCircle(0, 0, 1.5f);
+                break;
+        }
+
+        using var path = pathBuilder.Detach();
+        canvas.Save();
+        canvas.Translate(cx, cy);
+        if (Math.Abs(scale - 1.0f) > 0.001f)
+            canvas.Scale(scale, scale);
+        var paint = Paint.Shared(ink, PaintStyle.Stroke, 1.6f);
+        paint.IsAntialias = true;
+        paint.StrokeCap = StrokeCap.Round;
+        paint.StrokeJoin = StrokeJoin.Round;
+        canvas.DrawPath(path, paint);
+        canvas.Restore();
     }
 
-    internal static void AppendBox(float x, float y, float w, float h, ICanvas canvas, /*TODO: ColorFamily*/
-        float? radius = null)
+    internal static void AppendBox(float x, float y, float w, float h, ICanvas canvas,
+        Color? fillColor = null, Color? strokeColor = null, float? radius = null)
     {
-        //TODO: styles
-        var strokeColor = EdgeColor; //NodeStroke(family)
-        var fillColor = BgColor; //NodeFill(family)
+        var fill = Paint.Shared(fillColor ?? BgColor);
+        fill.IsAntialias = true;
+        var stroke = Paint.Shared(strokeColor ?? EdgeColor, PaintStyle.Stroke, (float)Spec.OutlineWidth);
+        stroke.IsAntialias = true;
 
         var r = (float)(radius ?? Spec.NodeRadius);
         var rect = RRect.FromRectAndRadius(Rect.FromLTWH(x, y, w, h), r, r);
-        var fill = Paint.Shared(fillColor);
-        fill.IsAntialias = true;
         canvas.DrawRRect(rect, fill);
-        var stroke = Paint.Shared(strokeColor, PaintStyle.Stroke, (float)Spec.OutlineWidth);
-        stroke.IsAntialias = true;
         canvas.DrawRRect(rect, stroke);
     }
 
