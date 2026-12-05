@@ -41,6 +41,12 @@ public static class PixMermaidRenderer
                 var positioned = LightweightClassLayoutEngine.Layout(parsed);
                 return PixClassRenderer.Render(positioned);
             }
+            case DiagramType.Mindmap:
+            {
+                var mindmapLines = MermaidRenderer.PreprocessLinesPreserveIndent(cleaned);
+                var diagram = MindmapParser.Parse(mindmapLines);
+                return PixMindmapRenderer.Render(diagram);
+            }
             case DiagramType.TreeView:
             {
                 var treeLines = MermaidRenderer.PreprocessLinesPreserveIndent(cleaned);
