@@ -82,7 +82,8 @@ Create state implicitly from a value, for example `State<float> floatState = 12f
 
 ### Layout and Painting
 
-- `Container` provides size, padding, and fill color.
+- `Container` provides size, padding, and fill color, auto expanded to available space.
+- `View` if has no any child, will set layout size to empty, except set `IsLayoutTight = false` in construct method or at widget instance, then be expanded to available space.  
 - `Card` adds a themed surface, shape, margin, padding, elevation, and shadow.
 - `Row` lays out children horizontally; `Column` lays out children vertically.
 - `Stack` is absolute-positioned; use `Positioned` children with `Left`, `Right`, `Top`, `Bottom`, `Width`, or `Height`.
