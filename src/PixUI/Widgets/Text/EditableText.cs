@@ -207,6 +207,12 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
 
     private void _OnKeyDown(KeyEvent keyEvent)
     {
+        if (TryHandleClipboardShortcut(keyEvent))
+        {
+            keyEvent.StopPropagate();
+            return;
+        }
+
         switch (keyEvent.KeyCode)
         {
             case Keys.Back:
@@ -222,6 +228,85 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
                 Commit();
                 break;
         }
+    }
+
+    private bool TryHandleClipboardShortcut(KeyEvent keyEvent)
+    {
+        var modifier = UIApplication.Current.IsMacOS() ? Keys.Meta : Keys.Control;
+        var expectedKeyData = modifier | keyEvent.KeyCode;
+        if (keyEvent.KeyData != expectedKeyData) return false;
+
+        switch (keyEvent.KeyCode)
+        {
+            case Keys.C:
+                CopySelection();
+                return true;
+            case Keys.X:
+                CutSelection();
+                return true;
+            case Keys.V:
+                PasteFromClipboard();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void CopySelection()
+    {
+        if (_selectionStart == _selectionEnd) return;
+        Clipboard.WriteText(GetSelectedText());
+    }
+
+    private void CutSelection()
+    {
+        if (IsReadonly || _selectionStart == _selectionEnd) return;
+
+        CopySelection();
+        _changeByTextInput = true;
+        DeleteSelection();
+        _changeByTextInput = false;
+        _caret.NotifyPositionChanged();
+        EnsureCaretVisible();
+        UpdateTextInputRect();
+    }
+
+    private async void PasteFromClipboard()
+    {
+        if (IsReadonly) return;
+
+        var text = await Clipboard.ReadText();
+        if (string.IsNullOrEmpty(text) || IsReadonly) return;
+
+        var oldText = Text.Value ?? string.Empty;
+        var insertPos = _selectionStart == _selectionEnd ? _caretPosition : _selectionStart;
+        var removedLength = _selectionEnd == _selectionStart
+            ? 0
+            : _selectionEnd - _selectionStart;
+        if (insertPos < 0 || insertPos > oldText.Length || removedLength < 0 ||
+            insertPos + removedLength > oldText.Length)
+            return;
+
+        var newText = oldText.Remove(insertPos, removedLength).Insert(insertPos, text);
+        if (PreviewInput != null && !PreviewInput(newText)) return;
+
+        _changeByTextInput = true;
+        Text = newText;
+        _changeByTextInput = false;
+        _caretPosition = insertPos + text.Length;
+        _selectionStart = _selectionEnd = _caretPosition;
+        _caret.NotifyPositionChanged();
+        EnsureCaretVisible();
+        UpdateTextInputRect();
+    }
+
+    private string GetSelectedText()
+    {
+        var text = Text.Value ?? string.Empty;
+        var start = Math.Clamp(_selectionStart, 0, text.Length);
+        var end = Math.Clamp(_selectionEnd, 0, text.Length);
+        if (start > end) (start, end) = (end, start);
+        return text.Substring(start, end - start);
     }
 
     private bool DeleteSelection()
