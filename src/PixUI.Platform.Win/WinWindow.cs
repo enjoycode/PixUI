@@ -115,7 +115,8 @@ public sealed class WinWindow : NativeWindow
                 var yPos = (lParam.ToInt32() >> 16) / win.ScaleFactor;
                 var delta = (short)(wParam.ToInt64() >> 16);
                 //Console.WriteLine($"MouseWheel: {delta}");
-                win.OnScroll(ScrollEvent.Make(xPos, yPos, 0, -delta));
+                var isShiftPressed = (WinApi.Win32GetKeyState(VirtualKeys.VK_SHIFT) & 0x8000) != 0;
+                win.OnScroll(ScrollEvent.Make(xPos, yPos, isShiftPressed ? -delta : 0, isShiftPressed ? 0 : -delta));
                 return eventHandled;
             }
             case Msg.WM_MOUSEHWHEEL:
