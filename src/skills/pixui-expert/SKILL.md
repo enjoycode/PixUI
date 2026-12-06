@@ -167,6 +167,8 @@ Call `Dispose()` on owners that hold animation controllers or long-lived subscri
 | API | Purpose | Reference |
 |---|---|---|
 | `ICanvas` | Backend-independent drawing surface for custom painting, clipping, transforms, layers, text, images, and pictures | [canvas.md](references/canvas.md) |
+| `IPaint` | Fill/stroke style, color, stroke, antialiasing, blend mode, shader, filters, and path effects | [paint.md](references/paint.md) |
+| `IPath` / `IPathBuilder` | Build, inspect, transform, and combine vector geometry for drawing and clipping | [path.md](references/path.md) |
 
 To custom-draw a widget, such as its background, or implement a custom widget, derive from `View` for the standard single-child behavior or from `Widget` for a lower-level custom widget, then override `OnPaint`:
 
