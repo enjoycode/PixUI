@@ -1,7 +1,7 @@
 namespace PixUI;
 
 [BindableWidget]
-public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable
+public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, IScrollable
 {
     public EditableText()
     {
@@ -18,6 +18,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable
     }
 
     private readonly Caret _caret;
+    private readonly ScrollController _scrollController = new(ScrollDirection.Horizontal);
     private int _caretPosition;
     private int _selectionStart;
     private int _selectionEnd;
@@ -68,7 +69,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable
 
     #region ====Event Handlers====
 
-    private void OnReadonlyChanged(State? state)
+    private void OnReadonlyChanged(State? _)
     {
         if (IsReadonly)
             Root?.Window.StopTextInput();
@@ -122,6 +123,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable
         _changeByTextInput = false;
         _caretPosition = insertPos + text.Length;
         _selectionStart = _selectionEnd = _caretPosition;
+        EnsureCaretVisible();
     }
 
     protected override void OnTextChanged(State? state)
@@ -130,6 +132,9 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable
             _caretPosition = Text.Value == null! ? 0 : Text.Value.Length;
 
         base.OnTextChanged(state);
+
+        if (!_changeByTextInput)
+            EnsureCaretVisible(); //外部修改文本后光标移至末尾，确保其可见
     }
 
     private int GetCaretPosition(float x, float y)
@@ -137,7 +142,9 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable
         var res = 0;
         if (CachedParagraph != null)
         {
-            var pos = CachedParagraph.GetGlyphPositionAtCoordinate(x, y);
+            //指针事件坐标为视口坐标，加上滚动偏移转换为段落坐标
+            var pos = CachedParagraph.GetGlyphPositionAtCoordinate(
+                x + _scrollController.OffsetX, y + _scrollController.OffsetY);
             Log.Debug($"pos={pos.Position} affinity={pos.Affinity}");
             res = pos.Position;
         }
@@ -190,6 +197,9 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable
 
         if (oldStart != _selectionStart || oldEnd != _selectionEnd)
             Repaint();
+
+        //拖动选择时，指针超出可视区边界则自动滚动
+        EnsurePointerVisible(e.X);
     }
 
     private void _OnKeyDown(KeyEvent keyEvent)
@@ -232,6 +242,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable
         }
 
         _changeByTextInput = false;
+        EnsureCaretVisible();
     }
 
     private void MoveLeft()
@@ -241,6 +252,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable
         ClearSelection();
         _caretPosition--;
         _caret.NotifyPositionChanged();
+        EnsureCaretVisible();
     }
 
     private void MoveRight()
@@ -251,6 +263,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable
         ClearSelection();
         _caretPosition++;
         _caret.NotifyPositionChanged();
+        EnsureCaretVisible();
     }
 
     private void Commit()
@@ -262,7 +275,22 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable
 
     #region ====IWidgetWithCaret====
 
-    public Rect GetCaretBounds()
+    private Rect GetCaretBounds()
+    {
+        const float caretWidth = 2;
+        var caret = Rect.FromLTWH(GetCaretLeft(), 0, caretWidth, H);
+        
+        //手动限定到可视区域，避免滚动时绘制到输入框外部
+        var viewport = Rect.FromLTWH(_scrollController.OffsetX, 0, W, H);
+        return Rect.Intersect(caret, viewport);
+    }
+
+    private static Color GetCaretColor() => Theme.CaretColor; //TODO:
+
+    /// <summary>
+    /// 获取光标左边缘的X坐标(段落坐标系)
+    /// </summary>
+    private float GetCaretLeft()
     {
         //TODO: cache result
         const float caretWidth = 2;
@@ -287,10 +315,70 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable
             }
         }
 
-        return Rect.FromLTWH(pos.X - halfCaretWidth, pos.Y, caretWidth, H);
+        return pos.X - halfCaretWidth;
     }
 
-    public Color GetCaretColor() => Theme.CaretColor; //TODO:
+    #endregion
+
+    #region ====IScrollable====
+
+    float IScrollable.ScrollOffsetX => _scrollController.OffsetX;
+    float IScrollable.ScrollOffsetY => _scrollController.OffsetY;
+    ScrollDirection IScrollable.ScrollDirection => ScrollDirection.Horizontal;
+    ScrollBarVisibility IScrollable.ShowScrollBar => ScrollBarVisibility.Never;
+
+    Offset IScrollable.OnScroll(float dx, float dy)
+    {
+        var offset = _scrollController.OnScroll(dx, dy, MaxScrollOffsetX, 0);
+        if (!offset.IsEmpty)
+            Repaint();
+        return offset;
+    }
+
+    /// <summary>
+    /// 最大水平滚动偏移量
+    /// </summary>
+    private float MaxScrollOffsetX => Math.Max(0, (CachedParagraph?.MaxIntrinsicWidth ?? 0) - W);
+
+    /// <summary>
+    /// 确保光标位于可视区域内，超出边界时自动滚动
+    /// </summary>
+    private void EnsureCaretVisible()
+    {
+        if (W <= 0) return;
+
+        const float caretWidth = 2;
+        var caretLeft = GetCaretLeft();
+        var caretRight = caretLeft + caretWidth;
+        var viewLeft = _scrollController.OffsetX;
+        var viewRight = viewLeft + W;
+
+        var delta = 0f;
+        if (caretLeft < viewLeft)
+            delta = caretLeft - viewLeft;
+        else if (caretRight > viewRight)
+            delta = caretRight - viewRight;
+
+        //delta为0时仅将滚动偏移限定在有效范围内
+        ((IScrollable)this).OnScroll(delta, 0);
+    }
+
+    /// <summary>
+    /// 拖动选择文本时，若指针超出可视区边界则自动滚动
+    /// </summary>
+    private void EnsurePointerVisible(float pointerX)
+    {
+        if (W <= 0) return;
+
+        var delta = 0f;
+        if (pointerX < 0)
+            delta = pointerX;
+        else if (pointerX > W)
+            delta = pointerX - W;
+
+        if (delta == 0) return;
+        ((IScrollable)this).OnScroll(delta, 0);
+    }
 
     #endregion
 
@@ -309,6 +397,9 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable
     {
         TryBuildParagraph();
         SetLayoutSize(maxSize.Width, Math.Min(maxSize.Height, FontHeight));
+
+        //布局尺寸变化后，将滚动偏移限定在有效范围内
+        _scrollController.Clamp(MaxScrollOffsetX, 0);
     }
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
@@ -320,21 +411,15 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable
 
             _hintParagraph ??= BuildParagraphInternal(HintText, float.PositiveInfinity, Colors.Gray);
 
-            canvas.Save();
-            canvas.ClipRect(Rect.FromLTWH(0, 0, W, H), ClipOp.Intersect, false);
             canvas.DrawParagraph(_hintParagraph, 0, offsetY);
-            canvas.Restore();
         }
         else
         {
             TryBuildParagraph();
             if (CachedParagraph == null) return;
 
-            canvas.Save();
-            canvas.ClipRect(Rect.FromLTWH(0, 0, W, H), ClipOp.Intersect, false);
             canvas.DrawParagraph(CachedParagraph, 0, offsetY);
             DrawSelection(canvas);
-            canvas.Restore();
         }
     }
 
@@ -347,9 +432,29 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable
         var rect = new Rect(s.Rect.Left, 0, e.Rect.Right, H);
         var paint = Paint.Shared(0xFFB3D7FF);
         paint.BlendMode = BlendMode.Difference;
-        paint.IsAntialias = true;
+        //paint.IsAntialias = true;
         canvas.DrawRect(rect, paint);
     }
+
+    protected internal override void BeforePaint(ICanvas canvas, bool onlyTransform = false,
+        IDirtyArea? dirtyArea = null)
+    {
+        if (!onlyTransform)
+        {
+            canvas.Save();
+            canvas.Translate(X, Y);
+            canvas.ClipRect(Rect.FromLTWH(0, 0, W, H), ClipOp.Intersect, false);
+            dirtyArea?.ApplyClip(canvas);
+            canvas.Translate(-_scrollController.OffsetX, -_scrollController.OffsetY);
+        }
+        else
+        {
+            //光标等Overlay装饰器跟随滚动
+            canvas.Translate(X - _scrollController.OffsetX, Y - _scrollController.OffsetY);
+        }
+    }
+
+    protected internal override void AfterPaint(ICanvas canvas) => canvas.Restore();
 
     #endregion
 }
