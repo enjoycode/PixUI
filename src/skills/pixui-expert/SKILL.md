@@ -162,6 +162,26 @@ Call `Dispose()` on owners that hold animation controllers or long-lived subscri
 | `FileDialog` | Open or save native platform files | [file-dialog.md](references/file-dialog.md) |
 | `Navigator` / `Route` | Screen routes and navigation stack | [routing.md](references/routing.md) |
 
+## Drawing API
+
+| API | Purpose | Reference |
+|---|---|---|
+| `ICanvas` | Backend-independent drawing surface for custom painting, clipping, transforms, layers, text, images, and pictures | [canvas.md](references/canvas.md) |
+
+To custom-draw a widget, such as its background, or implement a custom widget, derive from `View` for the standard single-child behavior or from `Widget` for a lower-level custom widget, then override `OnPaint`:
+
+```csharp
+public class CustomDrawView : View
+{
+    public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
+    {
+        // Use this.W and this.H get layouted size
+        // Draw with ICanvas; see references/canvas.md.
+        // If need call `base.OnPaint(canvas, area)` before or after custom drawing
+    }
+}
+```
+
 ## Implementation Workflow
 
 1. **Identify the screen state**: create `State<T>` fields and computed values before building the tree.
