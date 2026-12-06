@@ -12,7 +12,7 @@ public sealed class WinApplication : UIApplication
 
     #endregion
 
-    public static void Run(Widget child)
+    public static void Run(Func<Widget> child)
     {
         // Init SynchronizationContext
         SynchronizationContext.SetSynchronizationContext(new WinSynchronizationContext());
@@ -27,7 +27,7 @@ public sealed class WinApplication : UIApplication
         // create and run application
         var app = new WinApplication();
         Current = app;
-        app.RunInternal(child);
+        app.RunInternal(child());
     }
 
     private void RunInternal(Widget child)

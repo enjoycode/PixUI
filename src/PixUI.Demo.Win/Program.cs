@@ -4,4 +4,4 @@ using PixUI.Drawing.Skia;
 using PixUI.Platform.Win;
 
 Render.Init(new SkiaRender());
-WinApplication.Run(new DemoRoute());
+WinApplication.Run(static () => new Playground());
