@@ -906,7 +906,6 @@ internal struct RECT
 
 internal enum ImeFormStyles : uint
 {
-    CFS_POINT = 0x00000002,
     CFS_EXCLUDE = 0x00000080
 }
 
@@ -915,14 +914,6 @@ internal enum ImeCompositionFlags : uint
 {
     GCS_COMPSTR = 0x0008,
     GCS_RESULTSTR = 0x0800
-}
-
-[StructLayout(LayoutKind.Sequential)]
-internal struct COMPOSITIONFORM
-{
-    internal uint dwStyle;
-    internal POINT ptCurrentPos;
-    internal RECT rcArea;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -1050,9 +1041,6 @@ internal static partial class WinApi
     [DllImport("imm32.dll", EntryPoint = "ImmGetCompositionStringW", CallingConvention = CallingConvention.StdCall)]
     internal static extern int Win32ImmGetCompositionString(IntPtr hIMC, ImeCompositionFlags dwIndex,
         IntPtr lpBuf, uint dwBufLen);
-
-    [DllImport("imm32.dll", EntryPoint = "ImmSetCompositionWindow", CallingConvention = CallingConvention.StdCall)]
-    internal static extern bool Win32ImmSetCompositionWindow(IntPtr hIMC, ref COMPOSITIONFORM pCForm);
 
     [DllImport("imm32.dll", EntryPoint = "ImmSetCandidateWindow", CallingConvention = CallingConvention.StdCall)]
     internal static extern bool Win32ImmSetCandidateWindow(IntPtr hIMC, ref CANDIDATEFORM pCandForm);

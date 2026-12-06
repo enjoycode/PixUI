@@ -4,6 +4,8 @@ namespace PixUI.Platform.Win;
 
 public sealed class WinWindow : NativeWindow
 {
+    private const long ImeShowCompositionWindow = 0x80000000L;
+
     public WinWindow(Widget child) : base(child) { }
     internal IntPtr HWND { get; private set; }
     private float _scaleFactor = 1;
@@ -78,13 +80,6 @@ public sealed class WinWindow : NativeWindow
             var top = (int)(rect.Top * ScaleFactor);
             var right = (int)(rect.Right * ScaleFactor);
             var bottom = (int)(rect.Bottom * ScaleFactor);
-
-            var compositionForm = new COMPOSITIONFORM
-            {
-                dwStyle = (uint)ImeFormStyles.CFS_POINT,
-                ptCurrentPos = new POINT { x = left, y = top }
-            };
-            WinApi.Win32ImmSetCompositionWindow(hIMC, ref compositionForm);
 
             if (_imeCaretCreated)
                 WinApi.Win32SetCaretPos(right, bottom);
@@ -221,14 +216,19 @@ public sealed class WinWindow : NativeWindow
                     return WinApi.Win32DefWindowProc(hWnd, msg, wParam, lParam);
                 WinApi.Win32SetCursor(((WinCursor)WinCursors.Current).Handle);
                 return (IntPtr)1;
+            case Msg.WM_IME_SETCONTEXT:
+                WinApi.Win32DefWindowProc(hWnd, msg, wParam,
+                    new IntPtr(lParam.ToInt64() & ~ImeShowCompositionWindow));
+                return eventHandled;
             case Msg.WM_IME_STARTCOMPOSITION:
                 win._isImeComposing = true;
                 win.ApplyTextInputRect(win._textInputRect);
-                return WinApi.Win32DefWindowProc(hWnd, msg, wParam, lParam);
+                return eventHandled;
             case Msg.WM_IME_ENDCOMPOSITION:
                 win._isImeComposing = false;
-                return WinApi.Win32DefWindowProc(hWnd, msg, wParam, lParam);
+                return eventHandled;
             case Msg.WM_IME_COMPOSITION:
+            {
                 if (((ImeCompositionFlags)unchecked((uint)lParam.ToInt64()) &
                      ImeCompositionFlags.GCS_RESULTSTR) != 0)
                 {
@@ -238,11 +238,12 @@ public sealed class WinWindow : NativeWindow
                         win._imeCharsToIgnore = result.Length;
                         win.OnTextInput(result);
                     }
-
-                    return WinApi.Win32DefWindowProc(hWnd, msg, wParam, lParam);
                 }
 
-                return WinApi.Win32DefWindowProc(hWnd, msg, wParam, lParam);
+                var resultCode = WinApi.Win32DefWindowProc(hWnd, msg, wParam, lParam);
+                win.ApplyTextInputRect(win._textInputRect);
+                return resultCode;
+            }
             case Msg.WM_IME_CHAR:
                 return eventHandled;
             case Msg.WM_KEYDOWN:
