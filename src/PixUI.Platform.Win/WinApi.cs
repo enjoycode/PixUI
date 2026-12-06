@@ -904,6 +904,36 @@ internal struct RECT
     internal int bottom;
 }
 
+internal enum ImeFormStyles : uint
+{
+    CFS_POINT = 0x00000002,
+    CFS_EXCLUDE = 0x00000080
+}
+
+[Flags]
+internal enum ImeCompositionFlags : uint
+{
+    GCS_COMPSTR = 0x0008,
+    GCS_RESULTSTR = 0x0800
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct COMPOSITIONFORM
+{
+    internal uint dwStyle;
+    internal POINT ptCurrentPos;
+    internal RECT rcArea;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct CANDIDATEFORM
+{
+    internal uint dwIndex;
+    internal uint dwStyle;
+    internal POINT ptCurrentPos;
+    internal RECT rcArea;
+}
+
 [StructLayout(LayoutKind.Sequential)]
 internal struct PAINTSTRUCT
 {
@@ -1010,6 +1040,31 @@ internal static partial class WinApi
 
     [DllImport("user32.dll", EntryPoint = "GetKeyState", CallingConvention = CallingConvention.StdCall)]
     internal static extern short Win32GetKeyState(VirtualKeys nVirtKey);
+
+    [DllImport("imm32.dll", EntryPoint = "ImmGetContext", CallingConvention = CallingConvention.StdCall)]
+    internal static extern IntPtr Win32ImmGetContext(IntPtr hwnd);
+
+    [DllImport("imm32.dll", EntryPoint = "ImmReleaseContext", CallingConvention = CallingConvention.StdCall)]
+    internal static extern void Win32ImmReleaseContext(IntPtr hwnd, IntPtr hIMC);
+
+    [DllImport("imm32.dll", EntryPoint = "ImmGetCompositionStringW", CallingConvention = CallingConvention.StdCall)]
+    internal static extern int Win32ImmGetCompositionString(IntPtr hIMC, ImeCompositionFlags dwIndex,
+        IntPtr lpBuf, uint dwBufLen);
+
+    [DllImport("imm32.dll", EntryPoint = "ImmSetCompositionWindow", CallingConvention = CallingConvention.StdCall)]
+    internal static extern bool Win32ImmSetCompositionWindow(IntPtr hIMC, ref COMPOSITIONFORM pCForm);
+
+    [DllImport("imm32.dll", EntryPoint = "ImmSetCandidateWindow", CallingConvention = CallingConvention.StdCall)]
+    internal static extern bool Win32ImmSetCandidateWindow(IntPtr hIMC, ref CANDIDATEFORM pCandForm);
+
+    [DllImport("user32.dll", EntryPoint = "CreateCaret", CallingConvention = CallingConvention.StdCall)]
+    internal static extern bool Win32CreateCaret(IntPtr hwnd, IntPtr hbm, int nWidth, int nHeight);
+
+    [DllImport("user32.dll", EntryPoint = "SetCaretPos", CallingConvention = CallingConvention.StdCall)]
+    internal static extern bool Win32SetCaretPos(int x, int y);
+
+    [DllImport("user32.dll", EntryPoint = "DestroyCaret", CallingConvention = CallingConvention.StdCall)]
+    internal static extern bool Win32DestroyCaret();
 
     [DllImport("user32.dll", EntryPoint = "OpenClipboard", CallingConvention = CallingConvention.StdCall)]
     internal static extern bool Win32OpenClipboard(IntPtr hwnd);

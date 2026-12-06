@@ -165,6 +165,7 @@ public sealed class CodeEditorController : WidgetController<CodeEditorWidget>, I
         }
 
         _caretChangedByTextInput = false;
+        UpdateTextInputRect();
         //处理Completion
         _completionContext.RunCompletion(text);
     }
@@ -280,19 +281,22 @@ public sealed class CodeEditorController : WidgetController<CodeEditorWidget>, I
     {
         if (!_caretChangedByTextInput)
         {
-            // set IME input rect
-            var caretPosX = TextEditor.Caret.CanvasPosX;
-            var caretPosY = TextEditor.Caret.CanvasPosY;
-            var editorWinPos = Widget.LocalToWindow(0, 0);
-            var inputRect = Rect.FromLTWH(editorWinPos.X + caretPosX, editorWinPos.Y + caretPosY,
-                Widget.LayoutBounds.Width - caretPosX, TextEditor.TextView.FontHeight);
-            Widget.Root?.Window.SetTextInputRect(inputRect);
-
+            UpdateTextInputRect();
             // notify to completionContext
             _completionContext.OnCaretChangedByNoneTextInput();
         }
 
         Widget.RequestInvalidate(false, null);
+    }
+
+    private void UpdateTextInputRect()
+    {
+        var caretPosX = TextEditor.Caret.CanvasPosX;
+        var caretPosY = TextEditor.Caret.CanvasPosY;
+        var editorWinPos = Widget.LocalToWindow(0, 0);
+        var inputRect = Rect.FromLTWH(editorWinPos.X + caretPosX, editorWinPos.Y + caretPosY,
+            Widget.LayoutBounds.Width - caretPosX, TextEditor.TextView.FontHeight);
+        Widget.Root?.Window.SetTextInputRect(inputRect);
     }
 
     #endregion

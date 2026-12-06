@@ -85,9 +85,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
             if (!IsReadonly)
             {
                 e.Window.StartTextInput();
-                var winPt = LocalToWindow(0, 0);
-                var inputRect = Rect.FromLTWH(winPt.X, winPt.Y, W, H);
-                e.Window.SetTextInputRect(inputRect);
+                UpdateTextInputRect(e.Window);
             }
 
             _caret.Show();
@@ -124,6 +122,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
         _caretPosition = insertPos + text.Length;
         _selectionStart = _selectionEnd = _caretPosition;
         EnsureCaretVisible();
+        UpdateTextInputRect();
     }
 
     protected override void OnTextChanged(State? state)
@@ -134,7 +133,10 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
         base.OnTextChanged(state);
 
         if (!_changeByTextInput)
+        {
             EnsureCaretVisible(); //外部修改文本后光标移至末尾，确保其可见
+            UpdateTextInputRect();
+        }
     }
 
     private int GetCaretPosition(float x, float y)
@@ -171,6 +173,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
             _caretPosition = newPos;
             ClearSelection();
             _caret.NotifyPositionChanged(); //需要通知刷新
+            UpdateTextInputRect();
         }
     }
 
@@ -243,6 +246,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
 
         _changeByTextInput = false;
         EnsureCaretVisible();
+        UpdateTextInputRect();
     }
 
     private void MoveLeft()
@@ -253,6 +257,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
         _caretPosition--;
         _caret.NotifyPositionChanged();
         EnsureCaretVisible();
+        UpdateTextInputRect();
     }
 
     private void MoveRight()
@@ -264,6 +269,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
         _caretPosition++;
         _caret.NotifyPositionChanged();
         EnsureCaretVisible();
+        UpdateTextInputRect();
     }
 
     private void Commit()
@@ -283,6 +289,22 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
         //手动限定到可视区域，避免滚动时绘制到输入框外部
         var viewport = Rect.FromLTWH(_scrollController.OffsetX, 0, W, H);
         return Rect.Intersect(caret, viewport);
+    }
+
+    private void UpdateTextInputRect(UIWindow? window = null)
+    {
+        if (!Focused.Value || IsReadonly) return;
+
+        window ??= Root?.Window;
+        if (window == null) return;
+
+        const float caretWidth = 2;
+        var caretLeft = GetCaretLeft() - _scrollController.OffsetX;
+        var topLeft = LocalToWindow(caretLeft, 0);
+        var bottomRight = LocalToWindow(caretLeft + caretWidth, H);
+        var inputRect = Rect.FromLTWH(topLeft.X, topLeft.Y,
+            bottomRight.X - topLeft.X, bottomRight.Y - topLeft.Y);
+        window.SetTextInputRect(inputRect);
     }
 
     private static Color GetCaretColor() => Theme.CaretColor; //TODO:
@@ -331,7 +353,10 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
     {
         var offset = _scrollController.OnScroll(dx, dy, MaxScrollOffsetX, 0);
         if (!offset.IsEmpty)
+        {
             Repaint();
+            UpdateTextInputRect();
+        }
         return offset;
     }
 
@@ -400,6 +425,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
 
         //布局尺寸变化后，将滚动偏移限定在有效范围内
         _scrollController.Clamp(MaxScrollOffsetX, 0);
+        UpdateTextInputRect();
     }
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)

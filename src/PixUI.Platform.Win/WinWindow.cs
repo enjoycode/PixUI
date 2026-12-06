@@ -1,4 +1,6 @@
-﻿namespace PixUI.Platform.Win;
+﻿using System.Runtime.InteropServices;
+
+namespace PixUI.Platform.Win;
 
 public sealed class WinWindow : NativeWindow
 {
@@ -6,6 +8,11 @@ public sealed class WinWindow : NativeWindow
     internal IntPtr HWND { get; private set; }
     private float _scaleFactor = 1;
     public override float ScaleFactor => _scaleFactor;
+    private bool _imeCaretCreated;
+    private int _textInputRectVersion;
+    private Rect _textInputRect;
+    private bool _isImeComposing;
+    private int _imeCharsToIgnore;
     private static bool _hasRegisterWinCls = false;
     private static readonly WndProcFunc _wndProc = new WndProcFunc(WndProc);
     internal static Action OnInvalidateRequest = null!;
@@ -45,6 +52,70 @@ public sealed class WinWindow : NativeWindow
     {
         WinApi.Win32ShowWindow(HWND, WindowPlacementFlags.SW_SHOWNORMAL);
         //WinApi.Win32UpdateWindow(HWND);
+    }
+
+    public override void SetTextInputRect(Rect rect)
+    {
+        _textInputRect = rect;
+        var version = ++_textInputRectVersion;
+        UIApplication.Current.BeginInvoke(() =>
+        {
+            if (version == _textInputRectVersion)
+                ApplyTextInputRect(rect);
+        });
+    }
+
+    private void ApplyTextInputRect(Rect rect)
+    {
+        if (!_imeCaretCreated)
+            _imeCaretCreated = WinApi.Win32CreateCaret(HWND, IntPtr.Zero, 2, 2);
+
+        var hIMC = WinApi.Win32ImmGetContext(HWND);
+        if (hIMC == IntPtr.Zero) return;
+        try
+        {
+            var left = (int)(rect.Left * ScaleFactor);
+            var top = (int)(rect.Top * ScaleFactor);
+            var right = (int)(rect.Right * ScaleFactor);
+            var bottom = (int)(rect.Bottom * ScaleFactor);
+
+            var compositionForm = new COMPOSITIONFORM
+            {
+                dwStyle = (uint)ImeFormStyles.CFS_POINT,
+                ptCurrentPos = new POINT { x = left, y = top }
+            };
+            WinApi.Win32ImmSetCompositionWindow(hIMC, ref compositionForm);
+
+            if (_imeCaretCreated)
+                WinApi.Win32SetCaretPos(right, bottom);
+
+            var candidateForm = new CANDIDATEFORM
+            {
+                dwIndex = 0,
+                dwStyle = (uint)ImeFormStyles.CFS_EXCLUDE,
+                ptCurrentPos = new POINT { x = left, y = top },
+                rcArea = new RECT { left = left, top = top, right = right, bottom = bottom + 1 }
+            };
+            WinApi.Win32ImmSetCandidateWindow(hIMC, ref candidateForm);
+        }
+        finally
+        {
+            WinApi.Win32ImmReleaseContext(HWND, hIMC);
+        }
+    }
+
+    public override void StopTextInput()
+    {
+        _textInputRectVersion++;
+        _isImeComposing = false;
+        _imeCharsToIgnore = 0;
+        if (_imeCaretCreated)
+        {
+            WinApi.Win32DestroyCaret();
+            _imeCaretCreated = false;
+        }
+
+        base.StopTextInput();
     }
 
     private static string RegisterWindowClass()
@@ -150,9 +221,35 @@ public sealed class WinWindow : NativeWindow
                     return WinApi.Win32DefWindowProc(hWnd, msg, wParam, lParam);
                 WinApi.Win32SetCursor(((WinCursor)WinCursors.Current).Handle);
                 return (IntPtr)1;
+            case Msg.WM_IME_STARTCOMPOSITION:
+                win._isImeComposing = true;
+                win.ApplyTextInputRect(win._textInputRect);
+                return WinApi.Win32DefWindowProc(hWnd, msg, wParam, lParam);
+            case Msg.WM_IME_ENDCOMPOSITION:
+                win._isImeComposing = false;
+                return WinApi.Win32DefWindowProc(hWnd, msg, wParam, lParam);
+            case Msg.WM_IME_COMPOSITION:
+                if (((ImeCompositionFlags)unchecked((uint)lParam.ToInt64()) &
+                     ImeCompositionFlags.GCS_RESULTSTR) != 0)
+                {
+                    var result = win.GetImeResultString();
+                    if (!string.IsNullOrEmpty(result))
+                    {
+                        win._imeCharsToIgnore = result.Length;
+                        win.OnTextInput(result);
+                    }
+
+                    return WinApi.Win32DefWindowProc(hWnd, msg, wParam, lParam);
+                }
+
+                return WinApi.Win32DefWindowProc(hWnd, msg, wParam, lParam);
+            case Msg.WM_IME_CHAR:
+                return eventHandled;
             case Msg.WM_KEYDOWN:
             case Msg.WM_SYSKEYDOWN:
             {
+                if (win._imeCharsToIgnore > 0)
+                    win._imeCharsToIgnore = 0;
                 var keys = (Keys)wParam.ToInt32();
                 win.OnKeyDown(KeyEvent.UseDefault(keys | GetModifierKeys()));
                 return eventHandled;
@@ -166,6 +263,14 @@ public sealed class WinWindow : NativeWindow
             }
             case Msg.WM_CHAR:
             {
+                if (win._isImeComposing)
+                    return eventHandled;
+                if (win._imeCharsToIgnore > 0)
+                {
+                    win._imeCharsToIgnore--;
+                    return eventHandled;
+                }
+
                 var ch = (char)wParam.ToInt32();
                 //Don't post text events for unprintable characters
                 if (ch < ' ' || ch == 127)
@@ -230,4 +335,34 @@ public sealed class WinWindow : NativeWindow
     private static bool IsHighSurrogate(char ch) => (ch >= 0xd800) && (ch <= 0xdbff);
 
     private static bool IsLowSurrogate(char ch) => (ch >= 0xdc00) && (ch <= 0xdfff);
+
+    private string? GetImeResultString()
+    {
+        var hIMC = WinApi.Win32ImmGetContext(HWND);
+        if (hIMC == IntPtr.Zero) return null;
+
+        try
+        {
+            var byteCount = WinApi.Win32ImmGetCompositionString(hIMC, ImeCompositionFlags.GCS_RESULTSTR,
+                IntPtr.Zero, 0);
+            if (byteCount <= 0) return null;
+
+            var buffer = Marshal.AllocHGlobal(byteCount);
+            try
+            {
+                var copied = WinApi.Win32ImmGetCompositionString(hIMC, ImeCompositionFlags.GCS_RESULTSTR,
+                    buffer, (uint)byteCount);
+                if (copied <= 0) return null;
+                return Marshal.PtrToStringUni(buffer, copied / sizeof(char));
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+        finally
+        {
+            WinApi.Win32ImmReleaseContext(HWND, hIMC);
+        }
+    }
 }
