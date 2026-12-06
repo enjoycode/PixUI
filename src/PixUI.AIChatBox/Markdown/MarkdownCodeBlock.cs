@@ -7,20 +7,32 @@ namespace PixUI.AIChatBox;
 
 internal sealed class MarkdownCodeBlock : MarkdownBlock
 {
-    private const float _padding = 2f;
-    private const float _doublePadding = _padding * 2f;
-    private const float _cmdBarHeight = 20;
+    private const float Padding = 2f;
+    private const float DoublePadding = Padding * 2f;
+    private const float CmdBarHeight = 20;
     private readonly List<CodeLineInfo> _lines = [];
     private string? _language;
     private IParagraph? _languageParagraph;
     private IPicture? _picture;
+    private float _availableWidth;
 
     internal override float Height => _picture != null
-        ? _picture.CullRect.Height + _cmdBarHeight + _doublePadding
-        : _lines.Sum(l => l.Height) + _cmdBarHeight + _doublePadding;
+        ? _picture.CullRect.Height * PictureScale + CmdBarHeight + DoublePadding
+        : _lines.Sum(l => l.Height) + CmdBarHeight + DoublePadding;
+
+    private float PictureScale
+    {
+        get
+        {
+            if (_picture == null) return 1f;
+            var width = _picture.CullRect.Width;
+            return width > 0 ? Math.Min(1f, _availableWidth / width) : 1f;
+        }
+    }
 
     internal override void Build(Block node, float availableWidth)
     {
+        _availableWidth = availableWidth;
         foreach (var oldLine in _lines)
             oldLine.Paragraph?.Dispose();
         _lines.Clear();
@@ -52,8 +64,6 @@ internal sealed class MarkdownCodeBlock : MarkdownBlock
         }
         catch (NotImplementedException ex)
         {
-            if (ex.Message == nameof(Mermaider.Models.DiagramType.Mindmap))
-                return false; //不支持ascii
             //Fallback to ascii diagram
             var asciiMermaid = Mermaider.MermaidRenderer.RenderAscii(text);
             BuildAsciiMermaid(asciiMermaid);
@@ -159,7 +169,10 @@ internal sealed class MarkdownCodeBlock : MarkdownBlock
         }
     }
 
-    internal override void Relayout(float availableWidth) { }
+    internal override void Relayout(float availableWidth)
+    {
+        _availableWidth =  availableWidth;
+    }
 
     internal override void OnPaint(ICanvas canvas, ChatBoxController controller)
     {
@@ -169,7 +182,7 @@ internal sealed class MarkdownCodeBlock : MarkdownBlock
                 ? Color.Lerp(background, new Color(0xFF, 0xFF, 0xFF, background.Alpha), 0.1)!.Value
                 : Color.Lerp(background, new Color(0, 0, 0, background.Alpha), 0.1)!.Value;
 
-        var rect = Rect.FromLTWH(_padding, _padding, controller.Width - _doublePadding, Height - _doublePadding);
+        var rect = Rect.FromLTWH(Padding, Padding, controller.Width - DoublePadding, Height - DoublePadding);
         canvas.Save();
         canvas.ClipRect(rect);
 
@@ -177,18 +190,19 @@ internal sealed class MarkdownCodeBlock : MarkdownBlock
         var round = RRect.FromRectAndRadius(rect, 3, 3);
         canvas.DrawRRect(round, Paint.Shared(background));
 
-        var offsetY = _padding;
+        var offsetY = Padding;
         //draw command bar
         if (_languageParagraph != null)
             canvas.DrawParagraph(_languageParagraph, 5, offsetY);
-        offsetY += _cmdBarHeight;
+        offsetY += CmdBarHeight;
         canvas.DrawLine(rect.X, offsetY, rect.Right, offsetY,
             Paint.Shared(CodeTokenizer.EditorForeground, PaintStyle.Stroke));
 
         //draw lines or diagram
         if (_picture != null)
         {
-            canvas.DrawPicture(_picture, 0, offsetY);
+            var scale = PictureScale;
+            canvas.DrawPicture(_picture, Matrix3.CreateScaleTranslation(scale, scale, 0, offsetY));
         }
         else
         {
