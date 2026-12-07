@@ -2,7 +2,7 @@ namespace PixUI;
 
 public interface ICanvas : IDisposable
 {
-    ISurface? Surface { get; } //TODO: remove it
+    ISurface? Surface { get; }
 
     #region ====Draw Methods====
 

@@ -15,6 +15,7 @@ internal sealed class EmbedPreviewer : View
     {
         _context = context;
         _context.PreviewController.InvalidateAction = Run;
+        _context.PreviewController.TakeScreenshot = TakeScreenshot;
 
         Child = new Container { Child = MakeLoading() }.RefBy(ref _containerRef);
     }
@@ -107,6 +108,13 @@ internal sealed class EmbedPreviewer : View
 
         var asmData = dllStream.ToArray();
         return asmData;
+    }
+
+    private IImage? TakeScreenshot()
+    {
+        var winPt = _containerRef.LocalToWindow(0, 0);
+        var winSize = new SizeI((int)_containerRef.LayoutBounds.Width, (int)_containerRef.LayoutBounds.Height);
+        return Root?.Window.TakeScreenshot(RectI.FromLTWH((int)winPt.X, (int)winPt.Y, winSize.Width, winSize.Height));
     }
 }
 

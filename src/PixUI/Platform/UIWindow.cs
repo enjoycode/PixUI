@@ -12,7 +12,7 @@ public abstract class UIWindow
 
         Overlay = new Overlay(this);
         RootWidget = new Root(this, child);
-        
+
         Current = this; //TODO:暂单窗体
     }
 
@@ -386,11 +386,43 @@ public abstract class UIWindow
     /// <summary>
     /// 启动文本输入监听(可能重入,由实现者判断重入)
     /// </summary>
-    public virtual void StartTextInput() { }
+    public virtual void StartTextInput()
+    {
+    }
 
-    public virtual void SetTextInputRect(Rect rect) { }
+    public virtual void SetTextInputRect(Rect rect)
+    {
+    }
 
-    public virtual void StopTextInput() { }
+    public virtual void StopTextInput()
+    {
+    }
 
     #endregion
+
+    /// <summary>
+    /// 窗口截图指定区载
+    /// </summary>
+    /// <param name="region">逻辑像素区域</param>
+    /// <returns>null when error</returns>
+    public IImage? TakeScreenshot(RectI region)
+    {
+        var canvas = GetOffscreenCanvas();
+        if (canvas.Surface == null) return null;
+        var surface = canvas.Surface;
+        var surfaceSize = new SizeI((int)Width, (int)Height);
+
+        var left = Math.Max(0, region.Left);
+        var top = Math.Max(0, region.Top);
+        var right = Math.Min(surfaceSize.Width, region.Right);
+        var bottom = Math.Min(surfaceSize.Height, region.Bottom);
+        if (right <= left || bottom <= top)
+            return null;
+
+        left = (int)(left * ScaleFactor);
+        top = (int)(top * ScaleFactor);
+        right = (int)(right * ScaleFactor);
+        bottom = (int)(bottom * ScaleFactor);
+        return surface.Snapshot(RectI.FromLTWH(left, top, right - left, bottom - top));
+    }
 }

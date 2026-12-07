@@ -47,6 +47,11 @@ internal sealed class PreviewController
     }
 
     /// <summary>
+    /// 用于截屏的委托
+    /// </summary>
+    internal Func<IImage?>? TakeScreenshot { get; set; }
+
+    /// <summary>
     /// 用于重新加载大纲视图
     /// </summary>
     internal Action? RefreshOutlineAction { get; set; }

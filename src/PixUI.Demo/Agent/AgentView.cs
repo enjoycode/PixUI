@@ -54,7 +54,10 @@ internal sealed class AgentView : View
             new System.ClientModel.ApiKeyCredential(AIOptions.ApiKey),
             new OpenAI.OpenAIClientOptions { Endpoint = new Uri(AIOptions.Url) });
 #pragma warning disable OPENAI001
-        var chatClient = openAIClient.GetResponsesClient().AsIChatClient(AIOptions.Model);
+        // Responses 适配层会丢弃 FunctionResultContent 中的图片 DataContent，
+        // 这里用 ScreenshotRelayChatClient 把截图工具结果以 input_image 用户消息的形式中转给模型。
+        var chatClient = new ScreenshotRelayChatClient(
+            openAIClient.GetResponsesClient().AsIChatClient(AIOptions.Model));
 #pragma warning restore OPENAI001
         // var loggingClient = new ChatClientBuilder(ollamaClient)
         //     .UseLogging(loggerFactory)
@@ -116,6 +119,7 @@ internal sealed class AgentView : View
         AIFunctionFactory.Create(CodeTool.ReadDemoCode),
         AIFunctionFactory.Create(CodeTool.WriteDemoCode),
         AIFunctionFactory.Create(CodeTool.GetDemoCodeProblems),
+        AIFunctionFactory.Create(ScreenshotTool.TakeScreenshot),
     ];
 
     private async void OnSendMessage(string message)
