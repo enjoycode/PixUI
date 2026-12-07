@@ -65,10 +65,50 @@ public sealed class SKImage : SKObject, ISKReferenceCounted, IImage
         return image;
     }
 
-    public SKData Encode(EncodedImageFormat format, int quality)
+    public bool Encode(Stream dst, EncodedImageFormat format, int quality)
     {
-        //TODO: remove this or use `SkPngEncoder::Encode`, `SkJpegEncoder::Encode`, `SkWebpEncoder::Encode`
-        throw new NotImplementedException();
+        var raster = ToRasterImage(true);
+        try
+        {
+            using var pixmap = raster.PeekPixels();
+            return pixmap != null && pixmap.Encode(dst, format, quality);
+        }
+        finally
+        {
+            if (this != raster)
+                raster.Dispose();
+        }
+    }
+
+    public bool PeekPixels(SKPixmap pixmap)
+    {
+        var result = SkiaApi.sk_image_peek_pixels(Handle, pixmap.Handle);
+        GC.KeepAlive(this);
+        GC.KeepAlive(pixmap);
+        if (result)
+            pixmap.pixelSource = this;
+        return result;
+    }
+
+    public SKPixmap? PeekPixels()
+    {
+        var pixmap = new SKPixmap();
+        if (!PeekPixels(pixmap))
+        {
+            pixmap.Dispose();
+            pixmap = null;
+        }
+
+        return pixmap;
+    }
+
+    public SKImage ToRasterImage(bool ensurePixelData)
+    {
+        var image = ensurePixelData
+            ? GetObject(SkiaApi.sk_image_make_raster_image(Handle))
+            : GetObject(SkiaApi.sk_image_make_non_texture_image(Handle));
+        GC.KeepAlive(this);
+        return image!;
     }
 
     #region ====ToShader====

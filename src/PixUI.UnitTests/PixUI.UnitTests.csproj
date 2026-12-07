@@ -123,4 +123,11 @@
         </None>
     </ItemGroup>
 
+    <ItemGroup Condition="'$(IsWindows)'=='true' And '$(IsArm64)'!='true'">
+        <None Include="..\..\out\mswin\ganesh-x64\skia.dll">
+            <Link>skia.dll</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+    </ItemGroup>
+
 </Project>

@@ -8,6 +8,8 @@ public interface IImage : IDisposable
 
     int Height { get; }
 
+    bool Encode(Stream dst, EncodedImageFormat format, int quality);
+
     IShader? ToShader(TileMode tileX = TileMode.Clamp, TileMode tileY = TileMode.Clamp);
     IShader? ToShader(TileMode tileX, TileMode tileY, Matrix3 localMatrix);
 }
