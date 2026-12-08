@@ -1,3 +1,5 @@
+using System.Collections.Specialized;
+
 namespace PixUI;
 
 public sealed class ListViewController<T> : WidgetController<ListViewBase<T>>
@@ -11,16 +13,80 @@ public sealed class ListViewController<T> : WidgetController<ListViewBase<T>>
             : ScrollDirection.Horizontal);
     }
 
+    /// <summary>
+    /// 数据源
+    /// </summary>
+    /// <remarks>
+    /// 如果数据源实现了INotifyCollectionChanged接口，集合变更时会自动刷新
+    /// </remarks>
     public IList<T>? DataSource
     {
         get;
         set
         {
+            if (field is INotifyCollectionChanged oldCollection)
+                oldCollection.CollectionChanged -= OnCollectionChanged;
             field = value;
+            if (field is INotifyCollectionChanged newCollection)
+                newCollection.CollectionChanged += OnCollectionChanged;
             ScrollController.Reset();
-            if (Widget != null!)
-                Widget.OnDataSourceChanged();
+            OnCollectionChanged(NotifyCollectionChangedAction.Reset);
         }
+    }
+    
+    private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) 
+        => OnCollectionChanged(e.Action);
+
+    private void OnCollectionChanged(NotifyCollectionChangedAction action)
+    {
+        Refresh();
+    }
+    
+    /// <summary>
+    /// 添加元素并刷新
+    /// </summary>
+    /// <param name="item"></param>
+    public void Add(T item)
+    {
+        DataSource ??= new List<T>();
+        DataSource.Add(item);
+        if (DataSource is not INotifyCollectionChanged)
+            OnCollectionChanged(NotifyCollectionChangedAction.Add);
+    }
+    
+    /// <summary>
+    /// 删除元素并刷新
+    /// </summary>
+    public void Remove(T item)
+    {
+        if (DataSource == null) return;
+        var indexInDataView = DataSource.IndexOf(item);
+        if (indexInDataView < 0)
+            throw new Exception("The specified item does not exist in the data source.");
+        RemoveAt(indexInDataView);
+    }
+    
+    /// <summary>
+    /// 删除元素并刷新
+    /// </summary>
+    public void RemoveAt(int index)
+    {
+        if (DataSource == null) throw new Exception("DataSource is empty.");
+        if (index < 0 || index >= DataSource.Count)
+            throw new ArgumentOutOfRangeException(nameof(index));
+        
+        DataSource.RemoveAt(index);
+        if (DataSource is not INotifyCollectionChanged)
+            OnCollectionChanged(NotifyCollectionChangedAction.Remove);
+    }
+
+    /// <summary>
+    /// 如果数据源非INotifyCollectionChanged，外部添加移除元素后调此刷新
+    /// </summary>
+    public void Refresh()
+    {
+        if (Widget != null!)
+            Widget.OnDataSourceChanged();
     }
 
     /// <summary>
@@ -236,11 +302,15 @@ public abstract class ListViewBase<T> : MultiChildWidget<Widget>, IScrollable
 public sealed class ListView<T> : ListViewBase<T>
 {
     public ListView(Func<T, int, Widget> itemBuilder, IList<T>? dataSource = null,
-        ListViewController<T>? controller = null) : base(itemBuilder, dataSource, controller) { }
+        ListViewController<T>? controller = null) : base(itemBuilder, dataSource, controller)
+    {
+    }
 }
 
 public sealed class ListView : ListViewBase<Widget>
 {
     public ListView(Axis axis = Axis.Vertical) :
-        base(static (w, _) => w, null, new ListViewController<Widget>(axis)) { }
+        base(static (w, _) => w, null, new ListViewController<Widget>(axis))
+    {
+    }
 }
