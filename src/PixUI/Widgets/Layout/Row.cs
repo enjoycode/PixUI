@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace PixUI;
 
 [BindableWidget]
@@ -14,6 +16,7 @@ public sealed partial class Row : MultiChildWidget<Widget>, ISizable
 
     private VerticalAlignment _alignment = VerticalAlignment.Middle;
     private float _spacing;
+    private float _totalFlex;
 
     public VerticalAlignment Alignment
     {
@@ -52,8 +55,7 @@ public sealed partial class Row : MultiChildWidget<Widget>, ISizable
         float maxHeightOfChild = 0;
 
         //先计算非Expanded的子级
-        bool hasExpanded = false;
-        float totalFlex = 0;
+        _totalFlex = 0;
         for (var i = 0; i < _children.Count; i++)
         {
             if (i != 0 && remainWidth >= _spacing)
@@ -62,8 +64,7 @@ public sealed partial class Row : MultiChildWidget<Widget>, ISizable
             var child = _children[i];
             if (child is Expanded expanded)
             {
-                hasExpanded = true;
-                totalFlex += expanded.Flex;
+                _totalFlex += expanded.Flex;
                 continue;
             }
 
@@ -80,7 +81,7 @@ public sealed partial class Row : MultiChildWidget<Widget>, ISizable
         }
 
         //再计算Expanded子级
-        if (hasExpanded)
+        if (_totalFlex > 0)
         {
             foreach (var child in _children)
             {
@@ -92,7 +93,7 @@ public sealed partial class Row : MultiChildWidget<Widget>, ISizable
                     }
                     else
                     {
-                        child.PerformLayout(new(remainWidth * (expanded.Flex / totalFlex), maxSize.Height));
+                        child.PerformLayout(new(remainWidth * (expanded.Flex / _totalFlex), maxSize.Height));
                         maxHeightOfChild = Math.Max(maxHeightOfChild, child.H);
                     }
                 }
@@ -124,15 +125,111 @@ public sealed partial class Row : MultiChildWidget<Widget>, ISizable
 
     protected internal override void OnChildSizeChanged(Widget child, float dx, float dy, AffectsByRelayout affects)
     {
-        //TODO:暂全部重新布局并设脏区域为全部重绘，可优化
+        Debug.Assert(AutoSize);
+
         var oldWidth = W;
         var oldHeight = H;
-        PerformLayout(AvailableSize);
-        affects.Widget = this;
-        affects.OldX = 0;
-        affects.OldY = 0;
-        affects.OldW = W;
-        affects.OldH = H;
+
+        var width = Width.Value == null
+            ? AvailableSize.Width
+            : Math.Min(Width.Value.Value, AvailableSize.Width);
+        var height = Height.Value == null
+            ? AvailableSize.Height
+            : Math.Min(Height.Value.Value, AvailableSize.Height);
+
+        //TODO:可优化变窄或变高但不是原来最高的
+
+        if (dy != 0)
+        {
+            //重新计算最高的
+            var newHeight = 0f;
+            foreach (var item in _children)
+            {
+                newHeight = Math.Min(Math.Max(item.H, newHeight), height);
+            }
+
+            SetLayoutSize(oldWidth, newHeight);
+
+            //重设Y坐标
+            foreach (var item in _children)
+            {
+                var childY = _alignment switch
+                {
+                    VerticalAlignment.Bottom => H - item.H,
+                    VerticalAlignment.Middle => (H - item.H) / 2,
+                    _ => 0
+                };
+                item.SetLayoutLocation(item.X, childY);
+            }
+        }
+
+        if (dx != 0)
+        {
+            if (_totalFlex > 0)
+            {
+                //重新计算所有Expanded布局，这里只有可能是非Expanded改变宽度
+                var remainWidth = W;
+                for (var i = 0; i < _children.Count; i++)
+                {
+                    if (i != 0 && remainWidth >= _spacing)
+                        remainWidth = Math.Max(0, remainWidth - _spacing);
+                    if (_children[i] is Expanded) continue; //Expanded宽度由剩余空间决定，不参与扣除
+                    if (remainWidth < _children[i].W) //eg: 子组件改变后宽度超出原总宽
+                    {
+                        _children[i].PerformLayout(new(remainWidth, height));
+                        remainWidth -= _children[i].W;
+                        break;
+                    }
+
+                    remainWidth -= _children[i].W;
+                }
+
+                var totalWidth = 0f;
+                for (var i = 0; i < _children.Count; i++)
+                {
+                    if (i != 0) totalWidth += _spacing;
+
+                    var c = _children[i];
+                    if (totalWidth >= W)
+                        c.PerformLayout(Size.Empty);
+                    if (c is Expanded expanded)
+                    {
+                        c.PerformLayout(remainWidth <= 0
+                            ? Size.Empty
+                            : new(remainWidth * (expanded.Flex / _totalFlex), height));
+                    }
+
+                    c.SetLayoutLocation(totalWidth, c.Y);
+                    totalWidth += c.W;
+                }
+
+                //不需要SetSize，不会超出原大小
+            }
+            else
+            {
+                var totalWidth = 0f;
+                for (var i = 0; i < _children.Count; i++)
+                {
+                    if (i != 0) totalWidth += _spacing;
+                    var remainWidth = width - totalWidth;
+                    var c = _children[i];
+                    if (remainWidth >= c.W)
+                    {
+                        c.SetLayoutLocation(totalWidth, c.Y);
+                        totalWidth += c.W;
+                    }
+                    else
+                    {
+                        c.PerformLayout(new(Math.Max(0, remainWidth), height));
+                        c.SetLayoutLocation(totalWidth, c.Y);
+                        totalWidth += c.W;
+                    }
+                }
+
+                SetLayoutSize(Math.Min(width, W + dx), H);
+            }
+        }
+
         TryNotifyParentIfSizeChanged(oldWidth, oldHeight, affects);
     }
 }

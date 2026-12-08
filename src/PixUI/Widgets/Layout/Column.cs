@@ -175,6 +175,7 @@ public sealed partial class Column : MultiChildWidget<Widget>, ISizable
                 {
                     if (i != 0 && remainHeight >= _spacing)
                         remainHeight = Math.Max(0, remainHeight - _spacing);
+                    if (_children[i] is Expanded) continue; //Expanded高度由剩余空间决定，不参与扣除
                     if (remainHeight < _children[i].H) //eg: 子组件改变后高度超出原总高
                     {
                         _children[i].PerformLayout(new(width, remainHeight));
@@ -182,7 +183,7 @@ public sealed partial class Column : MultiChildWidget<Widget>, ISizable
                         break;
                     }
 
-                    remainHeight -= _children[i].H; //TODO:***不要扣除Expanded的高度
+                    remainHeight -= _children[i].H;
                 }
 
                 var totalHeight = 0f;
