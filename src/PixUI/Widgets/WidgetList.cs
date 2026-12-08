@@ -48,6 +48,22 @@ public sealed class WidgetList<T> : Collection<T> where T : Widget
         base.SetItem(index, item);
     }
 
+    /// <summary>
+    /// 将指定范围的子组件移动到新位置，不变更Parent挂载状态
+    /// </summary>
+    internal void MoveItems(int oldIndex, int newIndex, int count)
+    {
+        var items = new T[count];
+        for (var i = 0; i < count; i++)
+            items[i] = this[oldIndex + i];
+
+        for (var i = oldIndex + count - 1; i >= oldIndex; i--)
+            base.RemoveItem(i);
+
+        for (var i = 0; i < count; i++)
+            base.InsertItem(newIndex + i, items[i]);
+    }
+
     internal bool MoveItem(T item, MoveChildAction action)
     {
         if (Count <= 1) return false;

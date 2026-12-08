@@ -30,20 +30,65 @@ public sealed class ListViewController<T> : WidgetController<ListViewBase<T>>
             if (field is INotifyCollectionChanged newCollection)
                 newCollection.CollectionChanged += OnCollectionChanged;
             ScrollController.Reset();
-            OnCollectionChanged(NotifyCollectionChangedAction.Reset);
+            OnCollectionChanged(NotifyCollectionChangedAction.Reset, 0, 0);
         }
     }
     
-    private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) 
-        => OnCollectionChanged(e.Action);
-
-    private void OnCollectionChanged(NotifyCollectionChangedAction _)
+    private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        Refresh();
+        if (e.Action is NotifyCollectionChangedAction.Replace)
+        {
+            OnItemsReplaced(e.NewStartingIndex, e.NewItems?.Count ?? 0);
+            return;
+        }
+
+        if (e.Action is NotifyCollectionChangedAction.Move)
+        {
+            OnItemsMoved(e.OldStartingIndex, e.NewStartingIndex, e.OldItems?.Count ?? 0);
+            return;
+        }
+
+        var (changedIndex, changedCount) = e.Action switch
+        {
+            NotifyCollectionChangedAction.Add => (e.NewStartingIndex, e.NewItems?.Count ?? 0),
+            NotifyCollectionChangedAction.Remove => (e.OldStartingIndex, e.OldItems?.Count ?? 0),
+            _ => (0, 0)
+        };
+        OnCollectionChanged(e.Action, changedIndex, changedCount);
+    }
+
+    private void OnItemsReplaced(int startingIndex, int count)
+    {
+        if (Widget == null!) return;
+        Widget.OnItemsReplaced(startingIndex, count);
+    }
+
+    private void OnItemsMoved(int oldStartingIndex, int newStartingIndex, int count)
+    {
+        if (Widget == null!) return;
+        Widget.OnItemsMoved(oldStartingIndex, newStartingIndex, count);
+    }
+
+    private void OnCollectionChanged(NotifyCollectionChangedAction action, int changedIndex, int changedCount)
+    {
+        if (Widget == null!) return;
+
+        switch (action)
+        {
+            case NotifyCollectionChangedAction.Add when changedCount > 0:
+                Widget.OnItemsAdded(changedIndex, changedCount);
+                break;
+            case NotifyCollectionChangedAction.Remove when changedCount > 0:
+                Widget.OnItemsRemoved(changedIndex, changedCount);
+                break;
+            default:
+                Widget.OnDataSourceChanged();
+                break;
+        }
     }
     
     /// <summary>
-    /// 添加元素并刷新
+    /// 添加元素并局部刷新：仅构建新增的子组件
     /// </summary>
     /// <param name="item"></param>
     public void Add(T item)
@@ -51,11 +96,11 @@ public sealed class ListViewController<T> : WidgetController<ListViewBase<T>>
         DataSource ??= new List<T>();
         DataSource.Add(item);
         if (DataSource is not INotifyCollectionChanged)
-            OnCollectionChanged(NotifyCollectionChangedAction.Add);
+            OnCollectionChanged(NotifyCollectionChangedAction.Add, DataSource.Count - 1, 1);
     }
     
     /// <summary>
-    /// 删除元素并刷新
+    /// 删除元素并局部刷新：移除指定元素对应的子组件
     /// </summary>
     public void Remove(T item)
     {
@@ -67,7 +112,7 @@ public sealed class ListViewController<T> : WidgetController<ListViewBase<T>>
     }
     
     /// <summary>
-    /// 删除元素并刷新
+    /// 删除元素并局部刷新：仅移除对应索引的子组件
     /// </summary>
     public void RemoveAt(int index)
     {
@@ -77,7 +122,7 @@ public sealed class ListViewController<T> : WidgetController<ListViewBase<T>>
         
         DataSource.RemoveAt(index);
         if (DataSource is not INotifyCollectionChanged)
-            OnCollectionChanged(NotifyCollectionChangedAction.Remove);
+            OnCollectionChanged(NotifyCollectionChangedAction.Remove, index, 1);
     }
 
     /// <summary>
@@ -169,6 +214,166 @@ public abstract class ListViewBase<T> : MultiChildWidget<Widget>, IScrollable
         Relayout();
     }
 
+    /// <summary>
+    /// 局部更新：仅构建新增的子组件并插入到对应位置，然后重新计算子组件位置并重绘
+    /// </summary>
+    /// <remarks>
+    /// 子组件与数据源不同步时回退为全量重建；
+    /// itemBuilder的index参数仅在构建时传入，已存在的子组件不会因索引变化而重建。
+    /// </remarks>
+    internal void OnItemsAdded(int startingIndex, int count)
+    {
+        var dataSource = Controller.DataSource;
+        if (dataSource == null || count <= 0 || startingIndex < 0
+            || _children.Count != dataSource.Count - count
+            || startingIndex + count > dataSource.Count)
+        {
+            OnDataSourceChanged();
+            return;
+        }
+
+        for (var i = 0; i < count; i++)
+        {
+            var index = startingIndex + i;
+            var child = _itemBuilder(dataSource[index], index);
+            LayoutNewItem(child);
+            _children.Insert(index, child);
+        }
+
+        RecalcChildrenLocation();
+        Repaint();
+    }
+
+    /// <summary>
+    /// 局部更新：仅移除被删除的子组件，然后重新计算子组件位置并重绘
+    /// </summary>
+    /// <remarks>子组件与数据源不同步时回退为全量重建。</remarks>
+    internal void OnItemsRemoved(int startingIndex, int count)
+    {
+        var dataSource = Controller.DataSource;
+        if (dataSource == null || count <= 0 || startingIndex < 0
+            || _children.Count != dataSource.Count + count
+            || startingIndex + count > _children.Count)
+        {
+            OnDataSourceChanged();
+            return;
+        }
+
+        for (var i = startingIndex + count - 1; i >= startingIndex; i--)
+            _children.RemoveAt(i);
+
+        RecalcChildrenLocation();
+        Repaint();
+    }
+
+    /// <summary>
+    /// 局部更新：仅重新构建被替换范围内的子组件，然后重新计算子组件位置并重绘
+    /// </summary>
+    /// <remarks>
+    /// 子组件与数据源不同步时回退为全量重建；
+    /// itemBuilder的index参数仅在构建时传入，未受影响的子组件不会重建。
+    /// </remarks>
+    internal void OnItemsReplaced(int startingIndex, int count)
+    {
+        var dataSource = Controller.DataSource;
+        if (dataSource == null || count <= 0 || startingIndex < 0
+            || _children.Count != dataSource.Count
+            || startingIndex + count > dataSource.Count)
+        {
+            OnDataSourceChanged();
+            return;
+        }
+
+        for (var i = 0; i < count; i++)
+        {
+            var index = startingIndex + i;
+            var child = _itemBuilder(dataSource[index], index);
+            LayoutNewItem(child);
+            _children[index] = child;
+        }
+
+        RecalcChildrenLocation();
+        Repaint();
+    }
+
+    /// <summary>
+    /// 局部更新：仅移动子组件位置而不重新构建，然后重新计算子组件位置并重绘
+    /// </summary>
+    /// <remarks>子组件与数据源不同步时回退为全量重建。</remarks>
+    internal void OnItemsMoved(int oldStartingIndex, int newStartingIndex, int count)
+    {
+        var dataSource = Controller.DataSource;
+        if (dataSource == null || count <= 0
+            || oldStartingIndex < 0 || newStartingIndex < 0
+            || _children.Count != dataSource.Count
+            || oldStartingIndex + count > _children.Count
+            || newStartingIndex + count > dataSource.Count)
+        {
+            OnDataSourceChanged();
+            return;
+        }
+
+        if (oldStartingIndex != newStartingIndex)
+            _children.MoveItems(oldStartingIndex, newStartingIndex, count);
+
+        RecalcChildrenLocation();
+        Repaint();
+    }
+
+    /// <summary>
+    /// 按当前滚动方向为新增的子组件执行布局计算
+    /// </summary>
+    private void LayoutNewItem(Widget child)
+    {
+        if (Controller.ScrollController.Direction == ScrollDirection.Vertical)
+            child.PerformLayout(new(W, float.PositiveInfinity));
+        else
+            child.PerformLayout(new(float.PositiveInfinity, H));
+    }
+
+    /// <summary>
+    /// 子组件增删改移或尺寸变化后重新计算各子组件的布局位置，并夹紧滚动偏移
+    /// </summary>
+    private void RecalcChildrenLocation()
+    {
+        if (Controller.ScrollController.Direction == ScrollDirection.Vertical)
+        {
+            float y = 0;
+            foreach (var child in _children)
+            {
+                child.SetLayoutLocation(0, y);
+                y += child.H;
+            }
+
+            var maxOffsetY = 0f;
+            if (_children.Count > 0)
+            {
+                var lastChild = _children[^1];
+                maxOffsetY = Math.Max(0, lastChild.Y + lastChild.H - H);
+            }
+
+            Controller.ScrollController.Clamp(0, maxOffsetY);
+        }
+        else
+        {
+            float x = 0;
+            foreach (var child in _children)
+            {
+                child.SetLayoutLocation(x, 0);
+                x += child.W;
+            }
+
+            var maxOffsetX = 0f;
+            if (_children.Count > 0)
+            {
+                var lastChild = _children[^1];
+                maxOffsetX = Math.Max(0, lastChild.X + lastChild.W - W);
+            }
+
+            Controller.ScrollController.Clamp(maxOffsetX, 0);
+        }
+    }
+
     protected override void OnLayout(Size maxSize)
     {
         if (Controller.ScrollController.Direction == ScrollDirection.Vertical)
@@ -210,8 +415,9 @@ public abstract class ListViewBase<T> : MultiChildWidget<Widget>, IScrollable
 
     protected internal override void OnChildSizeChanged(Widget child, float dx, float dy, AffectsByRelayout affects)
     {
-        //TODO:暂全部重新布局并设脏区域为全部重绘，可优化
-        PerformLayout(AvailableSize);
+        //子组件的新尺寸已由自身布局计算完成，此处只需重新计算各子组件位置并夹紧滚动偏移
+        RecalcChildrenLocation();
+        //TODO:脏区域可缩小为受影响区域，暂用全部区域
         affects.Widget = this;
         affects.OldX = 0;
         affects.OldY = 0;
