@@ -37,7 +37,7 @@ public sealed class ListViewController<T> : WidgetController<ListViewBase<T>>
     private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) 
         => OnCollectionChanged(e.Action);
 
-    private void OnCollectionChanged(NotifyCollectionChangedAction action)
+    private void OnCollectionChanged(NotifyCollectionChangedAction _)
     {
         Refresh();
     }
@@ -193,6 +193,19 @@ public abstract class ListViewBase<T> : MultiChildWidget<Widget>, IScrollable
         }
 
         SetLayoutSize(maxSize.Width, maxSize.Height);
+
+        var maxOffsetX = 0f;
+        var maxOffsetY = 0f;
+        if (_children.Count > 0)
+        {
+            var lastChild = _children[^1];
+            if (Controller.ScrollController.Direction == ScrollDirection.Vertical)
+                maxOffsetY = Math.Max(0, lastChild.Y + lastChild.H - maxSize.Height);
+            else
+                maxOffsetX = Math.Max(0, lastChild.X + lastChild.W - maxSize.Width);
+        }
+
+        Controller.ScrollController.Clamp(maxOffsetX, maxOffsetY);
     }
 
     protected internal override void OnChildSizeChanged(Widget child, float dx, float dy, AffectsByRelayout affects)

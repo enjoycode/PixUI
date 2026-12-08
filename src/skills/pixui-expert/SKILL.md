@@ -82,12 +82,12 @@ Create state implicitly from a value, for example `State<float> floatState = 12f
 
 ### Layout and Painting
 
-- `Container` provides size, padding, and fill color, auto expanded to available space.
+- `Container` provides size, padding, and fill color. If `Width` is not explicitly set, it expands to take up all available width; likewise, if `Height` is not explicitly set, it expands to take up all available height. Specify `Width` and/or `Height` explicitly to prevent that expansion in a dimension.
 - `View` is tight-layout by default (`IsLayoutTight = true`): with no child its layout size is 0×0; with a child it wraps the child. To make it expand to fill the available space like `Container`, set `IsLayoutTight = false` in the constructor, e.g. `public MyView() { IsLayoutTight = false; }`. 
 - `Card` adds a themed surface, shape, margin, padding, elevation, and shadow.
 - `Row` lays out children horizontally; `Column` lays out children vertically.
 - `Stack` is absolute-positioned; use `Positioned` children with `Left`, `Right`, `Top`, `Bottom`, `Width`, or `Height`.
-- `Expanded` consumes remaining width or height according to `Flex`.
+- `Expanded` consumes remaining width or height according to `Flex`. It only works as a direct child of `Row` or `Column`; never place it under any other widget.
 - `Spacing`, `Alignment`, `Padding`, `Width`, and `Height` are the most common layout properties.
 - **Hard constraint: Never assign `float.NaN` (or any NaN value/expression) to `Width` or `Height`.** This is invalid generated code for PixUI. Do not emit it in object initializers, later assignments. Use a valid finite `float` value, or omit the property and let the layout determine the size. Before returning code, check every `Width` and `Height` assignment and remove any NaN value.
 - `Padding` & `Margin` use `EdgeInsets` struct, `EdgeInsets.All(8)` for all, `EdgetInsets.Only(left, top, right, bottom)` for custom.
