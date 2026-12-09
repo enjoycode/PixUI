@@ -62,6 +62,7 @@ public sealed class RxProxy<T> : State<T>
     private readonly string? _propertyName;
 
     public override bool Readonly => _setter == null;
+    public override object? BoxedValue => Value;
 
     private void OnTargetPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

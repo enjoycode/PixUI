@@ -12,6 +12,8 @@ public abstract class State : IDisposable
     private const int DefaultInitialCapacity = 2;
 
     public abstract bool Readonly { get; }
+    
+    public abstract object? BoxedValue { get; }
 
     protected virtual bool Listenable => true;
 
@@ -166,6 +168,7 @@ internal sealed class UnsetState<T> : State<T>
 
     private readonly T _value;
 
+    public override object? BoxedValue => _value;
     public override bool Readonly => true;
     protected override bool Listenable => false;
 
@@ -187,7 +190,7 @@ public sealed class DefaultStyle<T> : State<T>
     }
 
     private readonly T _value;
-
+    public override object? BoxedValue => _value;
     public override bool Readonly => true;
     protected override bool Listenable => false;
 

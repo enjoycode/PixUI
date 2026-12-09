@@ -10,6 +10,7 @@ public sealed class RxValue<T> : State<T>
     private T _value;
 
     public override bool Readonly => false;
+    public override object? BoxedValue => _value;
 
     public override T Value
     {
