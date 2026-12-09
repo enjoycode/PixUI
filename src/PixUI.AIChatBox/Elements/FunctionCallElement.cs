@@ -7,7 +7,7 @@ internal sealed class FunctionCallElement : MessageElement
     public FunctionCallElement(string name, IDictionary<string, object?>? args)
     {
         using var pb = ParagraphBuilder.Create(ChatBoxTheme.ParagraphStyle);
-        pb.PushStyle(ChatBoxTheme.NormalTextStyle);
+        pb.PushStyle(ChatBoxTheme.ToolCallTextStyle);
         pb.AddText($"{name}(");
 
         if (args != null && args.Count > 0)
@@ -46,6 +46,7 @@ internal sealed class FunctionCallElement : MessageElement
         }
 
         pb.AddText(")");
+        pb.Pop();
         _paragraph = pb.Build();
     }
 
@@ -65,9 +66,18 @@ internal sealed class FunctionCallElement : MessageElement
         var rect = Rect.FromLTWH(0, 0, controller.Width, Height);
         rect.Inflate(-1, -1);
         var round = RRect.FromRectAndRadius(rect, 3, 3);
-        canvas.DrawRRect(round, Paint.Shared(Colors.Magenta, PaintStyle.Stroke));
+        var bgPaint = Paint.Shared(ChatBoxTheme.ToolCallBackgroundColor);
+        bgPaint.IsAntialias = true;
+        canvas.DrawRRect(round, bgPaint);
 
-        _toolIcon.Paint(canvas, Colors.Magenta, PADDING, PADDING);
+        var accentRect = Rect.FromLTWH(rect.Left, rect.Top, 3, rect.Height);
+        var accentPaint = Paint.Shared(ChatBoxTheme.ToolCallAccentColor);
+        accentPaint.IsAntialias = true;
+        var accentRRect = RRect.FromRectAndCorner(accentRect, Radius.Circular(3), Radius.Empty, Radius.Circular(3),
+            Radius.Empty);
+        canvas.DrawRRect(accentRRect, accentPaint);
+
+        _toolIcon.Paint(canvas, ChatBoxTheme.ToolCallAccentColor, PADDING, PADDING);
 
         if (_paragraph != null)
             canvas.DrawParagraph(_paragraph, PADDING + 20, PADDING);

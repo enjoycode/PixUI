@@ -89,7 +89,11 @@ public sealed class UserMessage : ChatMessage
     {
         // draw border
         var border = RRect.FromRectAndRadius(Rect.FromLTWH(LIFT, 0, controller.Width - LIFT, H), 5, 5);
-        var paint = Paint.Shared(Colors.LightGray);
+        var paint = Paint.Shared(ChatBoxTheme.UserBubbleBorderColor, PaintStyle.Stroke);
+        paint.IsAntialias = true;
+        canvas.DrawRRect(border, paint);
+
+        paint = Paint.Shared(ChatBoxTheme.UserBubbleBackgroundColor);
         paint.IsAntialias = true;
         canvas.DrawRRect(border, paint);
 

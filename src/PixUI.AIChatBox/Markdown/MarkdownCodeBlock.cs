@@ -176,11 +176,7 @@ internal sealed class MarkdownCodeBlock : MarkdownBlock
 
     internal override void OnPaint(ICanvas canvas, ChatBoxController controller)
     {
-        var background = CodeTokenizer.EditorBackground;
-        if (background == ChatBoxTheme.BackgroundColor)
-            background = ChatBoxTheme.IsDarkTheme
-                ? Color.Lerp(background, new Color(0xFF, 0xFF, 0xFF, background.Alpha), 0.1)!.Value
-                : Color.Lerp(background, new Color(0, 0, 0, background.Alpha), 0.1)!.Value;
+        var background = ChatBoxTheme.CodeBlockBackgroundColor;
 
         var rect = Rect.FromLTWH(Padding, Padding, controller.Width - DoublePadding, Height - DoublePadding);
         canvas.Save();
