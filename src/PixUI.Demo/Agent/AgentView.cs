@@ -73,7 +73,7 @@ internal sealed class AgentView : View
         //     //.UseAIContextProviders()
         //     .Build();
 
-        var skillsProvider = new AgentSkillsProvider(ResolveSkillsDirectory(),
+        var skillsProvider = new AgentSkillsProvider(EmbeddedSkillsLoader.LoadSkills(),
             options: new AgentSkillsProviderOptions()
             {
                 DisableLoadSkillApproval = true,
@@ -102,25 +102,6 @@ internal sealed class AgentView : View
             AIContextProviders = [skillsProvider],
         };
         _agent = new ChatClientAgent(chatClient, clientOptions);
-    }
-
-    private static string ResolveSkillsDirectory()
-    {
-        var appBaseDirectory = AppContext.BaseDirectory;
-        var candidates = new[]
-        {
-            System.IO.Path.Combine(appBaseDirectory, "skills"),
-            System.IO.Path.GetFullPath(System.IO.Path.Combine(appBaseDirectory, "..", "Resources", "skills"))
-        };
-
-        foreach (var candidate in candidates)
-        {
-            if (Directory.Exists(candidate))
-                return candidate;
-        }
-
-        throw new DirectoryNotFoundException(
-            $"Could not find the Agent Skills directory. Checked: {string.Join(", ", candidates)}");
     }
 
     private static IList<AITool> BuildTools() =>

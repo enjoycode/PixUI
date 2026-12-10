@@ -31,11 +31,9 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Content Include="..\skills\**\*">
+        <EmbeddedResource Include="..\skills\**\*">
             <Link>skills\%(RecursiveDir)%(Filename)%(Extension)</Link>
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-            <PublishFolderType>Resource</PublishFolderType>
-        </Content>
+        </EmbeddedResource>
     </ItemGroup>
 
     <ItemGroup>
