@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -33,11 +34,11 @@ public static class CodeTool
 
         var end = limit < 0 ? lines.Count : Math.Min(lines.Count, offset - 1 + limit);
         var sb = new StringBuilder();
+        using var tw = new StringWriter(sb);
         for (var i = offset - 1; i < end; i++)
         {
-            var lineSpanWithLineBreak = lines[i].SpanIncludingLineBreak;
-            sb.Append('L').Append(i + 1).Append(": ")
-                .Append(lineSpanWithLineBreak);
+            sb.Append('L').Append(i + 1).Append(": ");
+            text.Write(tw, lines[i].SpanIncludingLineBreak);
         }
 
         return sb.ToString();
@@ -57,8 +58,13 @@ public static class CodeTool
     {
         var doc = Ctx.RoslynDocument;
         var text = await doc.GetTextAsync();
-        var newCode = ApplyDiff(text.ToString(), diff);
-        Ctx.CodeEditorController.Replace(newCode);
+        var changes = GetTextChanges(text, diff);
+        // Apply bottom-up so earlier changes do not shift the spans of later ones.
+        for (var i = changes.Count - 1; i >= 0; i--)
+        {
+            var change = changes[i];
+            Ctx.CodeEditorController.Replace(change.Span.Start, change.Span.Length, change.NewText ?? string.Empty);
+        }
     }
 
     [Description("Get demo code problems")]
@@ -75,9 +81,9 @@ public static class CodeTool
                     IsError = d.Severity == DiagnosticSeverity.Error,
                     Message = d.GetMessage(),
                     StartLine = textSpan.StartLinePosition.Line + 1,
-                    StartColumn = textSpan.StartLinePosition.Character,
+                    StartColumn = textSpan.StartLinePosition.Character + 1,
                     EndLine = textSpan.EndLinePosition.Line + 1,
-                    EndColumn = textSpan.EndLinePosition.Character,
+                    EndColumn = textSpan.EndLinePosition.Character + 1,
                 };
             })
             .ToArray();
@@ -120,44 +126,91 @@ public static class CodeTool
         return lines;
     }
 
-    private static string ApplyDiff(string content, string diff)
+    private static List<TextChange> GetTextChanges(SourceText sourceText, string diff)
     {
-        var lines = SplitLines(content);
         var hunks = ParseDiffHunks(diff);
         if (hunks.Count == 0)
-            throw new ArgumentException("The diff contains no hunk; expected at least one '@@ ... @@' header.");
+            throw new ArgumentException(
+                "The diff contains no hunk; expected at least one hunk header starting with @@.");
 
-        // Apply hunks bottom-up so earlier edits do not shift the line numbers of later hunks.
-        foreach (var hunk in hunks.OrderByDescending(h => h.OldStart))
+        var lines = sourceText.Lines;
+        var eol = GetNewLine(sourceText);
+        var changes = new List<TextChange>();
+        // Exclusive end offset of the previous hunk; hunks must be ordered and non-overlapping
+        // because the changes are applied bottom-up against the original text.
+        var previousEnd = 0;
+
+        foreach (var hunk in hunks)
         {
-            var startIndex = hunk.OldLines.Count > 0
-                ? hunk.OldStart - 1
-                : Math.Clamp(hunk.OldStart, 0, lines.Count);
-            if (startIndex < 0 || startIndex + hunk.OldLines.Count > lines.Count)
-                throw new ArgumentException(
-                    $"Hunk {hunk.Index} (@@ -{hunk.OldStart} @@) is out of range for the current file of {lines.Count} line(s).");
-
-            for (var i = 0; i < hunk.OldLines.Count; i++)
+            if (hunk.OldLines.Count > 0)
             {
-                var expected = hunk.OldLines[i];
-                var actual = lines[startIndex + i];
-                if (actual != expected)
+                // Diff line numbers are 1-based; SourceText.Lines is 0-based.
+                var firstLine = hunk.OldStart - 1;
+                var lastLine = firstLine + hunk.OldLines.Count - 1;
+                if (firstLine < 0 || lastLine >= lines.Count)
                     throw new ArgumentException(
-                        $"Hunk {hunk.Index} does not match the current code at line {startIndex + i + 1}: " +
-                        $"expected [{expected}], found [{actual}]. " +
-                        "Call ReadDemoCode again to refresh the content and line numbers.");
-            }
+                        $"Hunk {hunk.Index} (@@ -{hunk.OldStart} @@) is out of range for the current file of {lines.Count} line(s).");
 
-            lines.RemoveRange(startIndex, hunk.OldLines.Count);
-            lines.InsertRange(startIndex, hunk.NewLines);
+                for (var i = 0; i < hunk.OldLines.Count; i++)
+                {
+                    var expected = hunk.OldLines[i];
+                    var actual = sourceText.ToString(lines[firstLine + i].Span);
+                    if (actual != expected)
+                        throw new ArgumentException(
+                            $"Hunk {hunk.Index} does not match the current code at line {firstLine + i + 1}: " +
+                            $"expected [{expected}], found [{actual}]. " +
+                            "Call ReadDemoCode again to refresh the content and line numbers.");
+                }
+
+                var span = TextSpan.FromBounds(lines[firstLine].Span.Start, lines[lastLine].SpanIncludingLineBreak.End);
+                if (span.Start < previousEnd)
+                    throw new ArgumentException(
+                        $"Hunk {hunk.Index} overlaps the previous hunk or is out of order; hunks must be ordered and non-overlapping.");
+
+                var newText = string.Join(eol, hunk.NewLines);
+                if (newText.Length > 0 && lines[lastLine].SpanIncludingLineBreak.Length > lines[lastLine].Span.Length)
+                    newText += eol; // the replaced range includes the trailing line break
+                changes.Add(new TextChange(span, newText));
+                previousEnd = span.End;
+            }
+            else
+            {
+                // Pure insertion hunk (OldLines empty): OldStart is the 1-based line after which the new lines go.
+                var insertAtEnd = hunk.OldStart >= lines.Count;
+                var offset = insertAtEnd ? sourceText.Length : lines[hunk.OldStart].Span.Start;
+                if (offset < previousEnd)
+                    throw new ArgumentException(
+                        $"Hunk {hunk.Index} overlaps the previous hunk or is out of order; hunks must be ordered and non-overlapping.");
+
+                var newText = string.Join(eol, hunk.NewLines);
+                if (newText.Length > 0)
+                    newText = insertAtEnd && !EndsWithLineBreak(sourceText) ? eol + newText : newText + eol;
+                changes.Add(new TextChange(new TextSpan(offset, 0), newText));
+                previousEnd = offset;
+            }
         }
 
-        var eol = content.Contains("\r\n") ? "\r\n" : "\n";
-        var endsWithBreak = content.Length > 0 && content[^1] is '\n' or '\r';
-        var result = string.Join(eol, lines);
-        if (endsWithBreak && lines.Count > 0)
-            result += eol;
-        return result;
+        return changes;
+    }
+
+    private static bool EndsWithLineBreak(SourceText text)
+    {
+        if (text.Length == 0)
+            return true;
+        var lastLine = text.Lines[text.Lines.Count - 1];
+        return lastLine.SpanIncludingLineBreak.Length > lastLine.Span.Length;
+    }
+
+    private static string GetNewLine(SourceText text)
+    {
+        foreach (var line in text.Lines)
+        {
+            var lineBreak = line.SpanIncludingLineBreak;
+            if (lineBreak.Length > line.Span.Length)
+                return text.ToString(TextSpan.FromBounds(line.Span.End, lineBreak.End));
+        }
+
+        return "\n";
     }
 
     private static List<DiffHunk> ParseDiffHunks(string diff)

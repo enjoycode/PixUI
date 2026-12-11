@@ -46,7 +46,12 @@ internal sealed class AgentView : View
         3. WriteDemoCode 接收标准 git diff（unified diff）格式：
            a. 每个修改块以 @@ -旧起始行,旧行数 +新起始行,新行数 @@ 开头，行号与 ReadDemoCode 的 L 行号一致（均为 1-based）；
            b. 块内以空格开头的行是上下文行（保持不变），以 - 开头的行是要删除的行，以 + 开头的行是新增的行；
-           c. 上下文行与删除行必须与最近一次 ReadDemoCode 读出的内容逐字符一致，任何不一致都会导致写回失败。
+           c. 上下文行与删除行必须与最近一次 ReadDemoCode 读出的内容逐字符一致，任何不一致都会导致写回失败；
+           d. 只输出标准 diff 行（@@ 块头与以空格/-/+ 开头的正文行），不得输出 "\ No newline at end of file" 等 git 扩展标记，
+              也不得输出 "diff --git"、"index"、"---/+++" 等文件头行；
+           e. 块头行数必须与块内实际行数严格一致：旧行数 = 上下文行数 + 删除行数，新行数 = 上下文行数 + 新增行数（纯插入块旧行数为 0，纯删除块新行数为 0）；
+              大段修改时先逐行数清 -/+ 行再写块头，不得凭估算；行数不匹配时整个 diff 会被拒绝，不会部分应用。
+           f. 调用 WriteDemoCode 前**必须按规则a,b,c,d,e逐块自检**。
         4. 修改流程固定为：全文读取 → 基于最新全文生成 git diff → WriteDemoCode(diff) 应用 → 调用 GetDemoCodeProblems 检查并修复编译错误；
            一旦 diff 应用失败或出现编译错误，立即回到"全文读取 → 重新生成 diff"流程，基于最新内容重新生成完整 diff，不要试图在旧 diff 上局部修补。
         5. 从读取结果中记录顶层示例类的原始名称；名称以 ReadDemoCode 的结果为准，不得猜测、改名、删除或新增。
@@ -92,7 +97,7 @@ internal sealed class AgentView : View
                 AllowMultipleToolCalls = true,
                 Reasoning = new ReasoningOptions()
                 {
-                    Effort = ReasoningEffort.Low,
+                    Effort = ReasoningEffort.High,
                     Output = ReasoningOutput.Summary
                 },
             },
