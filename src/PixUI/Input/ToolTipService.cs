@@ -73,10 +73,9 @@ public sealed class ToolTipService : IDisposable
         CloseForOwner(owner);
     }
 
-    internal void UnregisterMouseRegion(MouseRegion mouseRegion, Widget owner)
+    internal void UnregisterMouseRegion(MouseRegion mouseRegion)
     {
         _registeredMouseRegions.Remove(mouseRegion);
-        CloseForOwner(owner);
     }
 
     /// <summary>

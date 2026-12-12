@@ -27,6 +27,9 @@ public abstract partial class Widget : IDisposable
                 throw new InvalidOperationException("Widget already has parent");
             if (SuspendingMount && value == null) return; //忽略移动过程中设上级为空
 
+            if (value == null && this is IMouseRegion mouseRegion)
+                mouseRegion.MouseRegion.DetachOwner(this);
+
             _parent = value;
 
             // 自动挂载或取消挂载至WidgetTree
@@ -145,10 +148,7 @@ public abstract partial class Widget : IDisposable
 
         IsMounted = false;
         if (this is IMouseRegion mouseRegion)
-        {
-            mouseRegion.MouseRegion.DetachOwner(this);
             mouseRegion.MouseRegion.RaiseOwnerUnmounted();
-        }
 
         var visitor = new UnmountChildrenVisitor();
         VisitChildren(ref visitor);

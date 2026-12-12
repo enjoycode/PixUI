@@ -31,7 +31,6 @@ public interface IDroppable : IMouseRegion
 public sealed class MouseRegion
 {
     private Widget? _owner;
-    private ToolTipService? _toolTipService;
     private Widget? _toolTip;
     private Func<Point, ToolTipCandidate?>? _toolTipProvider;
 
@@ -118,7 +117,6 @@ public sealed class MouseRegion
             throw new InvalidOperationException("A MouseRegion cannot be shared by multiple widgets.");
 
         _owner = owner;
-        _toolTipService = owner.Root?.Window.ToolTipService;
         UpdateToolTipRegistration();
     }
 
@@ -127,15 +125,14 @@ public sealed class MouseRegion
         if (!ReferenceEquals(_owner, owner))
             return;
 
-        _toolTipService?.UnregisterMouseRegion(this, owner);
-        _toolTipService = null;
+        owner.Root?.Window.ToolTipService.UnregisterMouseRegion(this);
         _owner = null;
     }
 
     private void UpdateToolTipRegistration()
     {
-        if (_owner?.IsMounted == true)
-            _toolTipService?.UpdateMouseRegionRegistration(this, _owner);
+        if (_owner is { IsMounted: true } owner)
+            owner.Root?.Window.ToolTipService.UpdateMouseRegionRegistration(this, owner);
     }
 
     internal void RaiseOwnerUnmounted() => OwnerUnmounted?.Invoke();
