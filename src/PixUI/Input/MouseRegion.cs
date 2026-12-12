@@ -46,20 +46,6 @@ public sealed class MouseRegion
     public Widget? ToolTip { get; set; }
 
     /// <summary>
-    /// Optional delay override for <see cref="ToolTip"/>.
-    /// </summary>
-    public TimeSpan? ToolTipShowDelay
-    {
-        get;
-        set
-        {
-            if (value is { } delay && delay < TimeSpan.Zero)
-                throw new ArgumentOutOfRangeException(nameof(value));
-            field = value;
-        }
-    }
-
-    /// <summary>
     /// Resolves a tooltip candidate from a point in this mouse region's local coordinates.
     /// When set, this takes precedence over <see cref="ToolTip"/>.
     /// </summary>
@@ -98,7 +84,7 @@ public sealed class MouseRegion
         if (ToolTipProvider != null)
             return ToolTipProvider(localPosition);
 
-        return ToolTip == null ? null : new ToolTipCandidate(ToolTip, ToolTip, showDelay: ToolTipShowDelay);
+        return ToolTip == null ? null : new ToolTipCandidate(ToolTip, ToolTip);
     }
 
     internal void RaiseOwnerUnmounted() => OwnerUnmounted?.Invoke();
