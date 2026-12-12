@@ -38,6 +38,12 @@ public sealed class Root : SingleChildWidget, IRootWidget
         //do nothing
     }
 
+    protected override void DisposeInternal()
+    {
+        Window.ToolTipService.Dispose();
+        base.DisposeInternal();
+    }
+
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
     {
         canvas.Clear(Window.BackgroundColor);

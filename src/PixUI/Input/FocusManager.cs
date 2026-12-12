@@ -247,6 +247,18 @@ internal sealed class FocusManagerStack
         return _stack[0];
     }
 
+    internal bool IsFocusedWithin(Widget root)
+    {
+        foreach (var manager in _stack)
+        {
+            var focused = manager.FocusedWidget;
+            if (focused != null && (ReferenceEquals(focused, root) || root.IsAnyParentOf(focused)))
+                return true;
+        }
+
+        return false;
+    }
+
     private FocusManager GetFocusManagerWithFocused()
     {
         for (var i = _stack.Count - 1; i > 0; i--)

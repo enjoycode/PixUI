@@ -12,6 +12,7 @@ public abstract class UIWindow
 
         Overlay = new Overlay(this);
         RootWidget = new Root(this, child);
+        ToolTipService = new ToolTipService(this);
 
         Current = this; //TODO:暂单窗体
     }
@@ -25,6 +26,7 @@ public abstract class UIWindow
 
     protected readonly Root RootWidget;
     public readonly Overlay Overlay;
+    public ToolTipService ToolTipService { get; }
 
     internal readonly FocusManagerStack FocusManagerStack = new();
     public readonly EventHookManager EventHookManager = new();
@@ -138,6 +140,7 @@ public abstract class UIWindow
     {
         LastMouseX = e.X;
         LastMouseY = e.Y;
+        var dragStarted = false;
 
         if (e.Buttons == PointerButtons.None) //无按键开始HitTest
         {
@@ -152,9 +155,16 @@ public abstract class UIWindow
         else if (e.Buttons == PointerButtons.Left)
         {
             //判断是否可以启动Drag或已在Drag过程中
-            if (DragDropManager.MaybeStart(this, ref _hitResultOnPointDown, e))
-                return;
+            dragStarted = DragDropManager.MaybeStart(this, ref _hitResultOnPointDown, e);
         }
+
+        var toolTipHitResult = e.Buttons == PointerButtons.None
+            ? _oldHitResult
+            : HitTestAt(e.X, e.Y);
+        ToolTipService.OnPointerMove(e.X, e.Y, toolTipHitResult);
+
+        if (dragStarted)
+            return;
 
         //如果命中MouseRegion，则向上传播事件(TODO: 考虑不传播)
         if (_oldHitResult.IsHitAnyMouseRegion)
@@ -164,6 +174,7 @@ public abstract class UIWindow
     public void OnPointerMoveOutWindow()
     {
         LastMouseX = LastMouseY = -1;
+        ToolTipService.OnPointerLeaveWindow();
         CompareAndSwapHitTestResult();
         EventHookManager.HookEvent(EventType.MoveOutWindow, null);
     }
@@ -171,6 +182,7 @@ public abstract class UIWindow
     public void OnPointerDown(PointerEvent pointerEvent)
     {
         LastPointerDown = new Point(pointerEvent.X, pointerEvent.Y);
+        ToolTipService.OnPointerInput(HitTestAt(pointerEvent.X, pointerEvent.Y));
 
         if (EventHookManager.HookEvent(EventType.PointerDown, pointerEvent))
             return;
@@ -193,6 +205,8 @@ public abstract class UIWindow
 
     public void OnPointerUp(PointerEvent pointerEvent)
     {
+        ToolTipService.OnPointerInput(HitTestAt(pointerEvent.X, pointerEvent.Y));
+
         if (!_oldHitResult.IsHitAnyMouseRegion)
             return;
 
@@ -220,6 +234,8 @@ public abstract class UIWindow
 
     public void OnScroll(ScrollEvent scrollEvent)
     {
+        ToolTipService.OnScroll(HitTestAt(scrollEvent.X, scrollEvent.Y));
+
         if (!_oldHitResult.IsHitAnyWidget) return;
 
         var scrollable = _oldHitResult.LastHitWidget!.FindParent(w => w is IScrollable);
@@ -251,15 +267,25 @@ public abstract class UIWindow
 
     public void OnKeyDown(KeyEvent keyEvent)
     {
+        ToolTipService.OnKeyboardInput(HitTestAt(LastMouseX, LastMouseY));
+
         if (EventHookManager.HookEvent(EventType.KeyDown, keyEvent))
             return;
 
         FocusManagerStack.OnKeyDown(keyEvent, this);
     }
 
-    public void OnKeyUp(KeyEvent keyEvent) => FocusManagerStack.OnKeyUp(keyEvent);
+    public void OnKeyUp(KeyEvent keyEvent)
+    {
+        ToolTipService.OnKeyboardInput(HitTestAt(LastMouseX, LastMouseY));
+        FocusManagerStack.OnKeyUp(keyEvent);
+    }
 
-    public void OnTextInput(string text) => FocusManagerStack.OnTextInput(text);
+    public void OnTextInput(string text)
+    {
+        ToolTipService.OnKeyboardInput(HitTestAt(LastMouseX, LastMouseY));
+        FocusManagerStack.OnTextInput(text);
+    }
 
     #endregion
 
@@ -292,6 +318,16 @@ public abstract class UIWindow
             Overlay.HitTest(winX, winY, _newHitResult);
         if (!_newHitResult.IsHitAnyWidget /*IsHitAnyMouseRegion*/)
             RootWidget.HitTest(winX, winY, _newHitResult);
+    }
+
+    private HitTestResult HitTestAt(float winX, float winY)
+    {
+        var result = new HitTestResult();
+        if (Overlay.HasEntry)
+            Overlay.HitTest(winX, winY, result);
+        if (!result.IsHitAnyWidget)
+            RootWidget.HitTest(winX, winY, result);
+        return result;
     }
 
     private void CompareAndSwapHitTestResult()

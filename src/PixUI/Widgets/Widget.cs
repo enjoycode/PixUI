@@ -141,6 +141,9 @@ public abstract partial class Widget : IDisposable
         if (!IsMounted) return;
 
         IsMounted = false;
+        if (this is IMouseRegion mouseRegion)
+            mouseRegion.MouseRegion.RaiseOwnerUnmounted();
+
         var visitor = new UnmountChildrenVisitor();
         VisitChildren(ref visitor);
         OnUnmounted();

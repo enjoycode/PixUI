@@ -127,6 +127,26 @@ public sealed class HitTestResult
 
     internal HitTestEntry? LastEntry => _path.Count == 0 ? null : _path[_path.Count - 1];
 
+    internal bool TryGetToolTipCandidate(float winX, float winY, out Widget? owner,
+        out ToolTipCandidate? candidate)
+    {
+        for (var i = _path.Count - 1; i >= 0; i--)
+        {
+            var entry = _path[i];
+            var local = MatrixUtils.TransformPoint(entry.Transform, winX, winY);
+            candidate = entry.Widget.MouseRegion.GetToolTipCandidate(new Point(local.Dx, local.Dy));
+            if (candidate == null)
+                continue;
+
+            owner = (Widget)entry.Widget;
+            return true;
+        }
+
+        owner = null;
+        candidate = null;
+        return false;
+    }
+
     /// <summary>
     /// 检测新坐标是否仍旧在最后一个命中的Widget区域内
     /// </summary>
