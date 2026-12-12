@@ -22,6 +22,7 @@ global using gr_vk_extensions_t = System.IntPtr;
 global using gr_vk_memory_allocator_t = System.IntPtr;
 global using gr_vkinterface_t = System.IntPtr;
 global using sk_bitmap_t = System.IntPtr;
+global using sk_blender_t = System.IntPtr;
 global using sk_canvas_t = System.IntPtr;
 global using sk_codec_t = System.IntPtr;
 global using sk_colorfilter_t = System.IntPtr;
