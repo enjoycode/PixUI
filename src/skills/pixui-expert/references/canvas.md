@@ -96,7 +96,7 @@ All draw calls are affected by the current transform and clip. `IPaint.Style` de
 | `IImage` | Raster image created with `Image.FromEncodedData(...)` or rasterized from a picture. |
 | `IPicture` | Recorded vector drawing produced by `PictureRecorder`. |
 | `ISurface` | Drawing target that exposes a canvas and can produce image snapshots. |
-| `Rect`, `RectI`, `RRect` | Floating-point, integer, and rounded-rectangle geometry. |
+| `Rect`, `RectI`, `RRect` | Floating-point, integer, and rounded-rectangle geometry. use `RRect.FromRectAndRadius(rect, radiusX, radiusY)` for uniform corners, or `RRect.FromRectAndCorner(rect, Radius.Circular(8), ...)` for per-corner radii.|
 | `Matrix3`, `Matrix4` | Canvas transformations; `Matrix4` is used for concatenation/replacement and `Matrix3` for picture transforms and total-matrix queries. |
 | `ClipOp` | `Intersect` or `Difference` clip operation. |
 
