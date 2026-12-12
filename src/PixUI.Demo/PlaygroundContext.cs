@@ -2,6 +2,7 @@ using System;
 using System.Buffers;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
 using System.Reflection;
 using System.Reflection.Metadata;
 using System.Text.Json;
@@ -39,6 +40,7 @@ internal sealed class PlaygroundContext
             CreateMetadataReference(Assembly.Load("System.Linq")),
             CreateMetadataReference(Assembly.Load("System.ObjectModel")),
             CreateMetadataReference(Assembly.Load("System.Collections")),
+            CreateMetadataReference(typeof(HttpClient).Assembly),
             CreateMetadataReference(typeof(IBufferWriter<>).Assembly),
             CreateMetadataReference(typeof(JsonSerializer).Assembly),
             CreateMetadataReference(typeof(Console).Assembly),
