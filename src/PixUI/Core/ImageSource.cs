@@ -3,9 +3,11 @@ namespace PixUI;
 /// <summary>
 /// 图像来源
 /// </summary>
-public sealed class ImageSource
+public sealed class ImageSource : IDisposable
 {
     private ImageSource() { }
+
+    private static readonly Lazy<HttpClient> SharedHttpClient = new(() => new HttpClient());
 
     /// <summary>
     /// 是否正在加载中
@@ -43,8 +45,7 @@ public sealed class ImageSource
     {
         try
         {
-            using var httpClient = new HttpClient();
-            await using var response = await httpClient.GetStreamAsync(url);
+            await using var response = await SharedHttpClient.Value.GetStreamAsync(url);
             imageSource.Image = PixUI.Image.FromEncodedData(response);
             imageSource.Loading = false;
             imageSource.OnLoaded?.Invoke();
@@ -55,4 +56,6 @@ public sealed class ImageSource
             imageSource.OnLoaded?.Invoke();
         }
     }
+
+    public void Dispose() => Image?.Dispose();
 }
