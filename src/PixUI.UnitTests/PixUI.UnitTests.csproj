@@ -33,6 +33,7 @@
       <ProjectReference Include="..\PixUI.Live.Design\PixUI.Live.Design.csproj" />
       <ProjectReference Include="..\PixUI.Live.Json\PixUI.Live.Json.csproj" />
       <ProjectReference Include="..\PixUI.Live\PixUI.Live.csproj" />
+      <ProjectReference Include="..\PixUI.Platform.Headless\PixUI.Platform.Headless.csproj" />
       <ProjectReference Include="..\PixUI\PixUI.csproj" />
     </ItemGroup>
     

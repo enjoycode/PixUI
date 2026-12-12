@@ -103,6 +103,8 @@ Project("{D954291E-2A0B-460D-934E-DC6B0785DB48}") = "PixUI.SourceGenerator.Share
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.ChainExtensions", "PixUI.ChainExtensions\PixUI.ChainExtensions.csproj", "{E5413397-8583-463E-A863-0E465D296BF9}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.Platform.Headless", "PixUI.Platform.Headless\PixUI.Platform.Headless.csproj", "{5F6EC9A5-EC3E-43F3-9FC8-4A3223BBC0A2}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -269,6 +271,10 @@ Global
 		{E5413397-8583-463E-A863-0E465D296BF9}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E5413397-8583-463E-A863-0E465D296BF9}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E5413397-8583-463E-A863-0E465D296BF9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5F6EC9A5-EC3E-43F3-9FC8-4A3223BBC0A2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5F6EC9A5-EC3E-43F3-9FC8-4A3223BBC0A2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5F6EC9A5-EC3E-43F3-9FC8-4A3223BBC0A2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5F6EC9A5-EC3E-43F3-9FC8-4A3223BBC0A2}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -309,6 +315,7 @@ Global
 		{B1F74BA1-5E78-4241-AA45-62F5A4EC2503} = {BF75208F-8F5C-4C30-BA13-33D2BECA18FE}
 		{59C20C27-63CC-4A1C-980C-6D98DFEE7EA0} = {BF75208F-8F5C-4C30-BA13-33D2BECA18FE}
 		{0B75E415-F1CD-445F-A63A-38635B884E83} = {BF75208F-8F5C-4C30-BA13-33D2BECA18FE}
+		{5F6EC9A5-EC3E-43F3-9FC8-4A3223BBC0A2} = {D2C4D843-BC5D-4F4A-B773-E44E14323ABA}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {CC639009-5F80-440A-A7F1-4A3C36AA556D}

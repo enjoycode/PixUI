@@ -114,6 +114,12 @@ public abstract class UIWindow
         RootWidget.Repaint();
     }
 
+    protected void ResizeRoot(Size size)
+    {
+        RootWidget.ResetAvailableSize(size);
+        RootWidget.Relayout();
+    }
+
     /// <summary>
     /// 完成离屏绘制
     /// </summary>
