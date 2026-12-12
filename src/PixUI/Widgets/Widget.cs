@@ -130,6 +130,9 @@ public abstract partial class Widget : IDisposable
         if (IsMounted) return;
 
         IsMounted = true;
+        if (this is IMouseRegion mouseRegion)
+            mouseRegion.MouseRegion.AttachOwner(this);
+
         var visitor = new MountChildrenVisitor();
         VisitChildren(ref visitor);
         OnMounted();
@@ -142,7 +145,10 @@ public abstract partial class Widget : IDisposable
 
         IsMounted = false;
         if (this is IMouseRegion mouseRegion)
+        {
+            mouseRegion.MouseRegion.DetachOwner(this);
             mouseRegion.MouseRegion.RaiseOwnerUnmounted();
+        }
 
         var visitor = new UnmountChildrenVisitor();
         VisitChildren(ref visitor);

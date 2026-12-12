@@ -186,6 +186,32 @@ public sealed class ToolTipServiceTest
         }
     }
 
+    [Test]
+    public void RegistrationTracksTooltipConfigurationChangesAfterMount()
+    {
+        var owner = new TestMouseWidget(80, 80);
+        var content = new TestMouseWidget(40, 24);
+        var app = HeadlessApplication.Run(() => owner, 240, 160);
+        try
+        {
+            app.Window.ToolTipService.ShowDelay = TimeSpan.Zero;
+            owner.MouseRegion.ToolTipProvider = _ => new ToolTipCandidate("dynamic", content);
+            app.Window.MovePointer(10, 10);
+
+            Assert.That(app.Window.ToolTipService.IsOpen, Is.True);
+
+            owner.MouseRegion.ToolTipProvider = null;
+
+            Assert.That(app.Window.ToolTipService.IsOpen, Is.False);
+            Assert.That(content.Parent, Is.Null);
+        }
+        finally
+        {
+            app.Window.ToolTipService.Dispose();
+            app.Dispose();
+        }
+    }
+
     private sealed class TestMouseWidget : Widget, IMouseRegion
     {
         private readonly float _width;

@@ -13,6 +13,7 @@ public sealed class ToolTipService : IDisposable
     }
 
     private readonly UIWindow _window;
+    private readonly HashSet<MouseRegion> _registeredMouseRegions = new();
     private readonly Dictionary<Widget, Action> _ownerUnmountHandlers = new();
     private Timer? _showTimer;
     private Timer? _closeTimer;
@@ -56,6 +57,27 @@ public sealed class ToolTipService : IDisposable
     }
 
     public bool IsOpen => _entry != null;
+
+    internal void UpdateMouseRegionRegistration(MouseRegion mouseRegion, Widget owner)
+    {
+        if (_disposed)
+            return;
+
+        if (owner.IsMounted && ReferenceEquals(owner.Root?.Window, _window) && mouseRegion.HasToolTip)
+        {
+            _registeredMouseRegions.Add(mouseRegion);
+            return;
+        }
+
+        _registeredMouseRegions.Remove(mouseRegion);
+        CloseForOwner(owner);
+    }
+
+    internal void UnregisterMouseRegion(MouseRegion mouseRegion, Widget owner)
+    {
+        _registeredMouseRegions.Remove(mouseRegion);
+        CloseForOwner(owner);
+    }
 
     /// <summary>
     /// Shows a tooltip for a mounted mouse-region owner.
@@ -112,6 +134,8 @@ public sealed class ToolTipService : IDisposable
         var position = new Point(x, y);
         var moved = !_lastPointerPosition.Equals(position);
         _lastPointerPosition = position;
+        if (_registeredMouseRegions.Count == 0 && _entry == null && _pending == null)
+            return;
 
         if (IsPointerOverTooltip(hitResult))
         {
@@ -122,7 +146,7 @@ public sealed class ToolTipService : IDisposable
         }
 
         CandidateState? candidate = null;
-        if (hitResult.TryGetToolTipCandidate(x, y, out var owner, out var value))
+        if (hitResult.TryGetToolTipCandidate(x, y, _registeredMouseRegions, out var owner, out var value))
             candidate = new CandidateState(owner!, value!.Value);
 
         if (_active is { } active && candidate is { } current && IsSameCandidate(active, current))
@@ -158,6 +182,9 @@ public sealed class ToolTipService : IDisposable
         if (_disposed) return;
 
         _lastPointerPosition = new Point(-1, -1);
+        if (_entry == null && _pending == null)
+            return;
+
         CancelPending();
         if (_active != null)
             ScheduleClose();
@@ -166,7 +193,7 @@ public sealed class ToolTipService : IDisposable
 
     internal void OnPointerInput(HitTestResult hitResult)
     {
-        if (_disposed) return;
+        if (_disposed || (_entry == null && _pending == null)) return;
 
         CancelPending();
         if (IsPointerOverTooltip(hitResult))
@@ -179,7 +206,7 @@ public sealed class ToolTipService : IDisposable
 
     internal void OnKeyboardInput(HitTestResult hitResult)
     {
-        if (_disposed) return;
+        if (_disposed || (_entry == null && _pending == null)) return;
 
         CancelPending();
         if (_entry != null &&
@@ -352,6 +379,15 @@ public sealed class ToolTipService : IDisposable
     }
 
     private void OnOwnerUnmounted(Widget owner)
+    {
+        if (_pending is { } pending && ReferenceEquals(pending.Owner, owner))
+            CancelPending();
+        if (_active is { } active && ReferenceEquals(active.Owner, owner))
+            HideActive();
+        RefreshOwnerSubscriptions();
+    }
+
+    private void CloseForOwner(Widget owner)
     {
         if (_pending is { } pending && ReferenceEquals(pending.Owner, owner))
             CancelPending();
