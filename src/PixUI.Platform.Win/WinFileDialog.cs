@@ -77,7 +77,7 @@ internal sealed class WinFileDialog : IPlatformFileDialog
         var path = GetSelectedPath(item);
 
         //save file
-        await using var fs = File.OpenWrite(path);
+        await using var fs = new FileStream(path, FileMode.Truncate, FileAccess.Write, FileShare.ReadWrite);
         await options.FileStream.CopyToAsync(fs);
     }
 
