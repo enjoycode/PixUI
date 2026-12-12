@@ -40,6 +40,7 @@ internal sealed class PlaygroundContext
             CreateMetadataReference(Assembly.Load("System.Linq")),
             CreateMetadataReference(Assembly.Load("System.ObjectModel")),
             CreateMetadataReference(Assembly.Load("System.Collections")),
+            CreateMetadataReference(typeof(Uri).Assembly),
             CreateMetadataReference(typeof(HttpClient).Assembly),
             CreateMetadataReference(typeof(IBufferWriter<>).Assembly),
             CreateMetadataReference(typeof(JsonSerializer).Assembly),

@@ -36,7 +36,7 @@ internal sealed class MenuPad : View
     private MenuItem[] BuildMenuItems() =>
     [
         MenuItem.SubMenu("File", MaterialIcons.Code, [
-            MenuItem.Item("Open", MaterialIcons.FileOpen),
+            MenuItem.Item("Open", MaterialIcons.FileOpen, OpenFile),
             MenuItem.Item("Save", MaterialIcons.SaveAs, SaveFile),
         ]),
         MenuItem.Item("Tool", MaterialIcons.Build),
@@ -59,6 +59,24 @@ internal sealed class MenuPad : View
         catch (Exception e)
         {
             Notification.Error($"Save Error: {e.Message}");
+        }
+    }
+
+    private async void OpenFile()
+    {
+        try
+        {
+            var files = await FileDialog.OpenFileAsync(new OpenFileOptions { Title = "打开文件" });
+            if (files.Length == 0) return;
+            var file = files[0];
+            using var textReader = new StreamReader(file.FileStream);
+            var sourceCode = await textReader.ReadToEndAsync();
+            //_context.WidgetTypeName = System.IO.Path.GetFileNameWithoutExtension(file.FileName);
+            _context.CodeEditorController.Replace(sourceCode);
+        }
+        catch (Exception e)
+        {
+            Notification.Error($"Open Error: {e.Message}");
         }
     }
 }
