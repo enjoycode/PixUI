@@ -80,7 +80,7 @@ unsafe partial class SkiaApi
     // sk_shader_t* sk_shader_new_sweep_gradient_color4f(const sk_point_t* center, const sk_color4f_t* colors, const sk_colorspace_t* colorspace, const float[-1] colorPos, int colorCount, sk_shader_tilemode_t tileMode, float startAngle, float endAngle, const sk_matrix_t* localMatrix)
 
     [LibraryImport(SKIA)]
-    internal static partial sk_shader_t sk_shader_new_sweep_gradient_color4f(Point* center, SKColorF* colors,
+    internal static partial sk_shader_t sk_shader_new_sweep_gradient_color4f(Point* center, ColorF* colors,
         sk_colorspace_t colorspace, Single* colorPos, Int32 colorCount, TileMode tileMode, Single startAngle,
         Single endAngle, Matrix3* localMatrix);
 

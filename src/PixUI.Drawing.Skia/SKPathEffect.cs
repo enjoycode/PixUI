@@ -21,7 +21,9 @@ public unsafe class SKPathEffect : SKObject, ISKReferenceCounted, IPathEffect
     {
         if (path == null)
             throw new ArgumentNullException(nameof(path));
-        return GetObject(SkiaApi.sk_path_effect_create_1d_path(path.Handle, advance, phase, style));
+        var result = GetObject(SkiaApi.sk_path_effect_create_1d_path(path.Handle, advance, phase, style));
+        GC.KeepAlive(path);
+        return result;
     }
 
     public static SKPathEffect? Create2DLine(float width, Matrix3 matrix)
@@ -33,7 +35,9 @@ public unsafe class SKPathEffect : SKObject, ISKReferenceCounted, IPathEffect
     {
         if (path == null)
             throw new ArgumentNullException(nameof(path));
-        return GetObject(SkiaApi.sk_path_effect_create_2d_path(&matrix, path.Handle));
+        var result = GetObject(SkiaApi.sk_path_effect_create_2d_path(&matrix, path.Handle));
+        GC.KeepAlive(path);
+        return result;
     }
 
     public static SKPathEffect? CreateDash(float[] intervals, float phase)
@@ -48,35 +52,33 @@ public unsafe class SKPathEffect : SKObject, ISKReferenceCounted, IPathEffect
         }
     }
 
-    #region ====CanvasKit不支持的====
+    public static SKPathEffect? CreateCompose(SKPathEffect outer, SKPathEffect inner)
+    {
+        if (outer == null)
+            throw new ArgumentNullException(nameof(outer));
+        if (inner == null)
+            throw new ArgumentNullException(nameof(inner));
+        var result = GetObject(SkiaApi.sk_path_effect_create_compose(outer.Handle, inner.Handle));
+        GC.KeepAlive(outer);
+        GC.KeepAlive(inner);
+        return result;
+    }
 
-    // public static PathEffect CreateCompose(PathEffect outer, PathEffect inner)
-    // {
-    //     if (outer == null)
-    //         throw new ArgumentNullException(nameof(outer));
-    //     if (inner == null)
-    //         throw new ArgumentNullException(nameof(inner));
-    //     return GetObject(SkiaApi.sk_path_effect_create_compose(outer.Handle, inner.Handle));
-    // }
+    public static SKPathEffect? CreateSum(SKPathEffect first, SKPathEffect second)
+    {
+        if (first == null)
+            throw new ArgumentNullException(nameof(first));
+        if (second == null)
+            throw new ArgumentNullException(nameof(second));
+        var result = GetObject(SkiaApi.sk_path_effect_create_sum(first.Handle, second.Handle));
+        GC.KeepAlive(first);
+        GC.KeepAlive(second);
+        return result;
+    }
 
-    // public static PathEffect CreateSum(PathEffect first, PathEffect second)
-    // {
-    //     if (first == null)
-    //         throw new ArgumentNullException(nameof(first));
-    //     if (second == null)
-    //         throw new ArgumentNullException(nameof(second));
-    //     return GetObject(SkiaApi.sk_path_effect_create_sum(first.Handle, second.Handle));
-    // }
-
-    // public static SKPathEffect CreateTrim(float start, float stop)
-    // {
-    //     return CreateTrim(start, stop, SKTrimPathEffectMode.Normal);
-    // }
-
-    // public static SKPathEffect CreateTrim(float start, float stop, SKTrimPathEffectMode mode)
-    // {
-    //     return GetObject(SkiaApi.sk_path_effect_create_trim(start, stop, mode));
-    // }
-
-    #endregion
+    public static SKPathEffect? CreateTrim(float start, float stop,
+        TrimPathEffectMode mode = TrimPathEffectMode.Normal)
+    {
+        return GetObject(SkiaApi.sk_path_effect_create_trim(start, stop, mode));
+    }
 }

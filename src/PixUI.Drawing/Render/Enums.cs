@@ -226,6 +226,12 @@ public enum Path1DPathEffectStyle
     Morph = 2,
 }
 
+public enum TrimPathEffectMode
+{
+    Normal = 0,
+    Inverted = 1,
+}
+
 public enum TileMode
 {
     Clamp = 0,

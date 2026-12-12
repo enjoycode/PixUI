@@ -26,18 +26,166 @@ public sealed class SkiaRender : IRender
     public IShader? MakeShaderLinearGradient(Point start, Point end, Color[] colors, float[]? colorPos, TileMode mode)
         => SKShader.CreateLinearGradient(start, end, colors, colorPos, mode);
 
-    public IMaskFilter? MakeMaskFilterBlur(BlurStyle blurStyle, float sigma)
-        => SKMaskFilter.CreateBlur(blurStyle, sigma);
+    public IShader? MakeShaderSweepGradient(Point center, ColorF[] colors, float[]? colorPos, TileMode tileMode,
+        float startAngle, float endAngle, Matrix3? localMatrix, IColorSpace colorSpace)
+        => SKShader.CreateSweepGradient(center, colors, (SKColorSpace)colorSpace, colorPos, tileMode, startAngle,
+            endAngle, localMatrix ?? Matrix3.Identity);
+
+    public IMaskFilter? MakeMaskFilterBlur(BlurStyle blurStyle, float sigma, bool respectCTM)
+        => SKMaskFilter.CreateBlur(blurStyle, sigma, respectCTM);
+
+    public IMaskFilter? MakeMaskFilterGamma(float gamma)
+        => SKMaskFilter.CreateGamma(gamma);
+
+    public IMaskFilter? MakeMaskFilterClip(byte min, byte max)
+        => SKMaskFilter.CreateClip(min, max);
+
+    public IMaskFilter? MakeMaskFilterShader(IShader shader)
+        => SKMaskFilter.CreateShader((SKShader)shader);
+
+    public IBlender MakeBlenderBlendMode(BlendMode mode)
+        => SKBlender.CreateBlendMode(mode);
+
+    public IBlender? MakeBlenderArithmetic(float k1, float k2, float k3, float k4, bool enforcePMColor)
+        => SKBlender.CreateArithmetic(k1, k2, k3, k4, enforcePMColor);
+
+    public IImageFilter? MakeImageFilterMatrix(Matrix3 matrix, IImageFilter? input)
+        => SKImageFilter.CreateMatrix(matrix, default, ToSkiaImageFilter(input));
+
+    public IImageFilter? MakeImageFilterBlur(float sigmaX, float sigmaY, TileMode tileMode, IImageFilter? input,
+        Rect? cropRect)
+        => SKImageFilter.CreateBlur(sigmaX, sigmaY, tileMode, ToSkiaImageFilter(input), cropRect);
+
+    public IImageFilter? MakeImageFilterColorFilter(IColorFilter colorFilter, IImageFilter? input, Rect? cropRect)
+        => SKImageFilter.CreateColorFilter((SKColorFilter)colorFilter, ToSkiaImageFilter(input), cropRect);
+
+    public IImageFilter? MakeImageFilterCompose(IImageFilter outer, IImageFilter inner)
+        => SKImageFilter.CreateCompose((SKImageFilter)outer, (SKImageFilter)inner);
+
+    public IImageFilter? MakeImageFilterCrop(Rect rect, TileMode tileMode, IImageFilter? input)
+        => SKImageFilter.CreateCrop(rect, tileMode, ToSkiaImageFilter(input));
+
+    public IImageFilter? MakeImageFilterDisplacementMapEffect(ColorChannel xChannel, ColorChannel yChannel,
+        float scale, IImageFilter displacement, IImageFilter? input, Rect? cropRect)
+        => SKImageFilter.CreateDisplacementMapEffect(xChannel, yChannel, scale, (SKImageFilter)displacement,
+            ToSkiaImageFilter(input), cropRect);
 
     public IImageFilter? MakeImageFilterDropShadow(float dx, float dy, float sigmaX, float sigmaY,
-        Color color, IImageFilter? input)
-        => SKImageFilter.CreateDropShadow(dx, dy, sigmaX, sigmaY, color, input as SKImageFilter);
+        Color color, IImageFilter? input, Rect? cropRect)
+        => SKImageFilter.CreateDropShadow(dx, dy, sigmaX, sigmaY, color, ToSkiaImageFilter(input), cropRect);
 
-    public IImageFilter? MakeImageFilterBlur(float sigmaX, float sigmaY, TileMode tileMode, IImageFilter? input)
-        => SKImageFilter.CreateBlur(sigmaX, sigmaY, tileMode, input as SKImageFilter);
+    public IImageFilter? MakeImageFilterDropShadowOnly(float dx, float dy, float sigmaX, float sigmaY,
+        Color color, IImageFilter? input, Rect? cropRect)
+        => SKImageFilter.CreateDropShadowOnly(dx, dy, sigmaX, sigmaY, color, ToSkiaImageFilter(input), cropRect);
+
+    public IImageFilter? MakeImageFilterEmpty()
+        => SKImageFilter.CreateEmpty();
+
+    public IImageFilter? MakeImageFilterDistantLitDiffuse(Point3 direction, Color lightColor, float surfaceScale,
+        float kd, IImageFilter? input, Rect? cropRect)
+        => SKImageFilter.CreateDistantLitDiffuse(direction, lightColor, surfaceScale, kd,
+            ToSkiaImageFilter(input), cropRect);
+
+    public IImageFilter? MakeImageFilterPointLitDiffuse(Point3 location, Color lightColor, float surfaceScale,
+        float kd, IImageFilter? input, Rect? cropRect)
+        => SKImageFilter.CreatePointLitDiffuse(location, lightColor, surfaceScale, kd,
+            ToSkiaImageFilter(input), cropRect);
+
+    public IImageFilter? MakeImageFilterSpotLitDiffuse(Point3 location, Point3 target, float specularExponent,
+        float cutoffAngle, Color lightColor, float surfaceScale, float kd, IImageFilter? input, Rect? cropRect)
+        => SKImageFilter.CreateSpotLitDiffuse(location, target, specularExponent, cutoffAngle, lightColor, surfaceScale,
+            kd, ToSkiaImageFilter(input), cropRect);
+
+    public IImageFilter? MakeImageFilterDistantLitSpecular(Point3 direction, Color lightColor, float surfaceScale,
+        float ks, float shininess, IImageFilter? input, Rect? cropRect)
+        => SKImageFilter.CreateDistantLitSpecular(direction, lightColor, surfaceScale, ks, shininess,
+            ToSkiaImageFilter(input), cropRect);
+
+    public IImageFilter? MakeImageFilterPointLitSpecular(Point3 location, Color lightColor, float surfaceScale,
+        float ks, float shininess, IImageFilter? input, Rect? cropRect)
+        => SKImageFilter.CreatePointLitSpecular(location, lightColor, surfaceScale, ks, shininess,
+            ToSkiaImageFilter(input), cropRect);
+
+    public IImageFilter? MakeImageFilterSpotLitSpecular(Point3 location, Point3 target, float specularExponent,
+        float cutoffAngle, Color lightColor, float surfaceScale, float ks, float shininess, IImageFilter? input,
+        Rect? cropRect)
+        => SKImageFilter.CreateSpotLitSpecular(location, target, specularExponent, cutoffAngle, lightColor,
+            surfaceScale, ks, shininess, ToSkiaImageFilter(input), cropRect);
+
+    public IImageFilter? MakeImageFilterMatrixConvolution(SizeI kernelSize, ReadOnlySpan<float> kernel, float gain,
+        float bias, Point kernelOffset, TileMode tileMode, bool convolveAlpha, IImageFilter? input, Rect? cropRect)
+        => SKImageFilter.CreateMatrixConvolution(kernelSize, kernel, gain, bias, kernelOffset, tileMode,
+            convolveAlpha, ToSkiaImageFilter(input), cropRect);
+
+    public IImageFilter? MakeImageFilterMerge(IImageFilter? first, IImageFilter? second, Rect? cropRect)
+        => SKImageFilter.CreateMerge(ToSkiaImageFilter(first), ToSkiaImageFilter(second), cropRect);
+
+    public IImageFilter? MakeImageFilterMerge(IImageFilter?[] filters, Rect? cropRect)
+    {
+        var skFilters = new SKImageFilter?[filters.Length];
+        for (var i = 0; i < filters.Length; i++)
+            skFilters[i] = ToSkiaImageFilter(filters[i]);
+        return SKImageFilter.CreateMerge(skFilters, cropRect);
+    }
+
+    public IImageFilter? MakeImageFilterDilate(float radiusX, float radiusY, IImageFilter? input, Rect? cropRect)
+        => SKImageFilter.CreateDilate(radiusX, radiusY, ToSkiaImageFilter(input), cropRect);
+
+    public IImageFilter? MakeImageFilterErode(float radiusX, float radiusY, IImageFilter? input, Rect? cropRect)
+        => SKImageFilter.CreateErode(radiusX, radiusY, ToSkiaImageFilter(input), cropRect);
+
+    public IImageFilter? MakeImageFilterOffset(float dx, float dy, IImageFilter? input, Rect? cropRect)
+        => SKImageFilter.CreateOffset(dx, dy, ToSkiaImageFilter(input), cropRect);
+
+    public IImageFilter? MakeImageFilterPicture(IPicture picture, Rect? cropRect)
+        => SKImageFilter.CreatePicture((SKPicture)picture, cropRect);
+
+    public IImageFilter? MakeImageFilterTile(Rect src, Rect dst, IImageFilter input)
+        => SKImageFilter.CreateTile(src, dst, (SKImageFilter)input);
+
+    public IImageFilter? MakeImageFilterBlendMode(BlendMode mode, IImageFilter? background,
+        IImageFilter? foreground, Rect? cropRect)
+        => SKImageFilter.CreateBlendMode(mode, ToSkiaImageFilter(background), ToSkiaImageFilter(foreground), cropRect);
+
+    public IImageFilter? MakeImageFilterBlendMode(IBlender blender, IImageFilter? background,
+        IImageFilter? foreground, Rect? cropRect)
+        => SKImageFilter.CreateBlendMode((SKBlender)blender, ToSkiaImageFilter(background),
+            ToSkiaImageFilter(foreground), cropRect);
+
+    public IImageFilter? MakeImageFilterArithmetic(float k1, float k2, float k3, float k4, bool enforcePMColor,
+        IImageFilter? background, IImageFilter? foreground, Rect? cropRect)
+        => SKImageFilter.CreateArithmetic(k1, k2, k3, k4, enforcePMColor, ToSkiaImageFilter(background),
+            ToSkiaImageFilter(foreground), cropRect);
+
+    public IImageFilter? MakeImageFilterImage(IImage image)
+        => SKImageFilter.CreateImage((SKImage)image);
+
+    public IImageFilter? MakeImageFilterImage(IImage image, Rect src, Rect dst)
+        => SKImageFilter.CreateImage((SKImage)image, src, dst, default);
+
+    public IImageFilter? MakeImageFilterMagnifier(Rect lensBounds, float zoomAmount, float inset,
+        IImageFilter? input, Rect? cropRect)
+        => SKImageFilter.CreateMagnifier(lensBounds, zoomAmount, inset, default, ToSkiaImageFilter(input), cropRect);
+
+    public IImageFilter? MakeImageFilterShader(IShader? shader, bool dither, Rect? cropRect)
+        => SKImageFilter.CreateShader((SKShader?)shader, dither, cropRect);
+
+    private static SKImageFilter? ToSkiaImageFilter(IImageFilter? filter) => (SKImageFilter?)filter;
 
     public IColorFilter? MakeColorFilterBlendMode(Color color, BlendMode blendMode)
         => SKColorFilter.CreateBlendMode(color, blendMode);
+
+    public IColorFilter? MakeColorFilterLighting(Color mul, Color add)
+        => SKColorFilter.CreateLighting(mul, add);
+
+    public IColorFilter? MakeColorFilterCompose(IColorFilter outer, IColorFilter inner)
+        => SKColorFilter.CreateCompose((SKColorFilter)outer, (SKColorFilter)inner);
+
+    public IColorFilter? MakeColorFilterLumaColor()
+        => SKColorFilter.CreateLumaColor();
+
+    public IColorFilter? MakeColorFilterColorMatrix(float[] matrix)
+        => SKColorFilter.CreateColorMatrix(matrix);
 
     public ITextStyle MakeTextStyle() => new SKTextStyle();
 
@@ -59,6 +207,27 @@ public sealed class SkiaRender : IRender
         SKPathEffect.CreateDash(intervals, phase);
 
     public IPathEffect? MakePathEffectCorner(float radius) => SKPathEffect.CreateCorner(radius);
+
+    public IPathEffect? MakePathEffectDiscrete(float segLength, float deviation, uint seedAssist)
+        => SKPathEffect.CreateDiscrete(segLength, deviation, seedAssist);
+
+    public IPathEffect? MakePathEffect1DPath(IPath path, float advance, float phase, Path1DPathEffectStyle style)
+        => SKPathEffect.Create1DPath((SKPath)path, advance, phase, style);
+
+    public IPathEffect? MakePathEffect2DLine(float width, Matrix3 matrix)
+        => SKPathEffect.Create2DLine(width, matrix);
+
+    public IPathEffect? MakePathEffect2DPath(Matrix3 matrix, IPath path)
+        => SKPathEffect.Create2DPath(matrix, (SKPath)path);
+
+    public IPathEffect? MakePathEffectCompose(IPathEffect outer, IPathEffect inner)
+        => SKPathEffect.CreateCompose((SKPathEffect)outer, (SKPathEffect)inner);
+
+    public IPathEffect? MakePathEffectSum(IPathEffect first, IPathEffect second)
+        => SKPathEffect.CreateSum((SKPathEffect)first, (SKPathEffect)second);
+
+    public IPathEffect? MakePathEffectTrim(float start, float stop, TrimPathEffectMode mode)
+        => SKPathEffect.CreateTrim(start, stop, mode);
 
     public IGpuContext MakeWebGpuContext(IntPtr instanceId, IntPtr deviceId, IntPtr queueId)
     {

@@ -12,6 +12,15 @@ public static class MaskFilter
     public static float ConvertSigmaToRadius(float sigma) =>
         sigma > 0.5f ? (sigma - 0.5f) / BlurSigmaScale : 0.0f;
 
-    public static IMaskFilter? CreateBlur(BlurStyle blurStyle, float sigma)
-        => Render.Backend.MakeMaskFilterBlur(blurStyle, sigma);
+    public static IMaskFilter? CreateBlur(BlurStyle blurStyle, float sigma, bool respectCTM = true)
+        => Render.Backend.MakeMaskFilterBlur(blurStyle, sigma, respectCTM);
+
+    public static IMaskFilter? CreateGamma(float gamma)
+        => Render.Backend.MakeMaskFilterGamma(gamma);
+
+    public static IMaskFilter? CreateClip(byte min, byte max)
+        => Render.Backend.MakeMaskFilterClip(min, max);
+
+    public static IMaskFilter? CreateShader(IShader shader)
+        => Render.Backend.MakeMaskFilterShader(shader);
 }

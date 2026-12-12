@@ -59,7 +59,7 @@ unsafe partial class SkiaApi
 
     [LibraryImport(SKIA)]
     internal static partial sk_path_effect_t sk_path_effect_create_trim(Single start, Single stop,
-        SKTrimPathEffectMode mode);
+        TrimPathEffectMode mode);
 
 
     // void sk_path_effect_unref(sk_path_effect_t* t)
