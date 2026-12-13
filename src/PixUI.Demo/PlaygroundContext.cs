@@ -14,6 +14,7 @@ using PixUI.AIChatBox;
 using PixUI.CodeEditor;
 using PixUI.CodeEditor.Roslyn;
 using PixUI.Diagram;
+using PixUI.KanBan;
 using PixUI.Live;
 using PixUI.Live.Design;
 using PixUI.Live.Json;
@@ -45,11 +46,12 @@ internal sealed class PlaygroundContext
             CreateMetadataReference(typeof(IBufferWriter<>).Assembly),
             CreateMetadataReference(typeof(JsonSerializer).Assembly),
             CreateMetadataReference(typeof(Console).Assembly),
-            
+
             CreateMetadataReference(typeof(Color).Assembly),
             CreateMetadataReference(typeof(Widget).Assembly),
             CreateMetadataReference(typeof(MaterialIcons).Assembly),
             CreateMetadataReference(typeof(DataGrid<>).Assembly),
+            CreateMetadataReference(typeof(KanBanController<>).Assembly),
             //LiveView
             CreateMetadataReference(typeof(LiveWidgetManager).Assembly),
             CreateMetadataReference(typeof(DesignCanvas).Assembly),

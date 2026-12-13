@@ -16,6 +16,7 @@
         <ProjectReference Include="..\PixUI.CodeEditor.TreeSitter\PixUI.CodeEditor.TreeSitter.csproj"/>
         <ProjectReference Include="..\PixUI.CodeEditor\PixUI.CodeEditor.csproj"/>
         <ProjectReference Include="..\PixUI.Diagram\PixUI.Diagram.csproj" />
+        <ProjectReference Include="..\PixUI.KanBan\PixUI.KanBan.csproj" />
         <ProjectReference Include="..\PixUI.Live.Design\PixUI.Live.Design.csproj" />
         <ProjectReference Include="..\PixUI.Live.Json\PixUI.Live.Json.csproj" />
         <ProjectReference Include="..\PixUI.LiveCharts.Widgets\PixUI.LiveCharts.Widgets.csproj" />
@@ -101,6 +102,8 @@
         <EmbeddedResource Include="Resources\Demos\Data\DemoTreeView.cs" />
         <Compile Remove="Resources\Demos\Data\DemoDataGrid.cs" />
         <EmbeddedResource Include="Resources\Demos\Data\DemoDataGrid.cs" />
+        <Compile Remove="Resources\Demos\Data\DemoKanBan.cs" />
+        <EmbeddedResource Include="Resources\Demos\Data\DemoKanBan.cs" />
         <Compile Remove="Resources\Demos\Animation\DemoAnimation.cs" />
         <EmbeddedResource Include="Resources\Demos\Animation\DemoAnimation.cs" />
         <Compile Remove="Resources\Demos\Navigation\DemoMenu.cs" />

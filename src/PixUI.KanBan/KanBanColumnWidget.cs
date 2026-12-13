@@ -1,0 +1,241 @@
+namespace PixUI.KanBan;
+
+/// <summary>
+/// 看板列：固定标题头 + 可垂直滚动的卡片列表，接受卡片放置（追加到列尾）
+/// </summary>
+internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollable
+{
+    internal const float HeaderHeight = 32;
+    internal const float CardSpacing = 8;
+    internal const float InnerPadding = 8;
+    private const float HintThickness = 3;
+
+    private static readonly BorderRadius BackgroundRadius = BorderRadius.All(Radius.Circular(6));
+    private static readonly Color BackgroundColor = new(0xFFF1F3F5);
+
+    private readonly KanBanController<TCard> _controller;
+    private readonly ScrollController _scrollController = new(ScrollDirection.Vertical);
+    private readonly Text _titleText;
+    private readonly Text _countText;
+    private readonly List<KanBanCardWidget<TCard>> _cardWidgets = new();
+
+    internal KanBanColumnWidget(KanBanView<TCard> board, KanBanColumn<TCard> column)
+    {
+        _controller = board.Controller;
+        Column = column;
+
+        MouseRegion = new MouseRegion(null, false);
+
+        _titleText = new Text(column.Title) { FontSize = 14 };
+        _titleText.Parent = this;
+        _countText = new Text(column.Cards.Count.ToString()) { FontSize = 12, TextColor = Colors.Gray };
+        _countText.Parent = this;
+
+        RebuildCards();
+    }
+
+    public MouseRegion MouseRegion { get; }
+
+    internal KanBanColumn<TCard> Column { get; }
+
+    internal IReadOnlyList<KanBanCardWidget<TCard>> CardWidgets => _cardWidgets;
+
+    #region ====IScrollable====
+
+    public float ScrollOffsetX => _scrollController.OffsetX;
+
+    public float ScrollOffsetY => _scrollController.OffsetY;
+
+    public ScrollDirection ScrollDirection => _scrollController.Direction;
+
+    public ScrollBarVisibility ShowScrollBar => ScrollBarVisibility.Never;
+
+    private float CardsContentHeight { get; set; }
+
+    private float MaxScrollOffsetY => Math.Max(0, CardsContentHeight - (H - HeaderHeight));
+
+    public Offset OnScroll(float dx, float dy)
+    {
+        if (_cardWidgets.Count == 0) return Offset.Empty;
+
+        var offset = _scrollController.OnScroll(0, dy, 0, MaxScrollOffsetY);
+        if (!offset.IsEmpty)
+            Repaint();
+        return offset;
+    }
+
+    #endregion
+
+    #region ====DragDrop====
+
+    public bool AllowDrop(DragEvent dragEvent) => _controller.AllowDrop;
+
+    public void OnDragOver(DragEvent dragEvent, Point local)
+    {
+        if (dragEvent.TransferItem is not KanBanCardWidget<TCard> sourceWidget)
+        {
+            dragEvent.DropEffect = DropEffect.None;
+            return;
+        }
+
+        //列级放置语义：追加到列尾
+        dragEvent.DropPosition = DropPosition.In;
+        if (_controller.OnAllowDrop != null &&
+            !_controller.OnAllowDrop(Column, sourceWidget.Card, dragEvent))
+        {
+            dragEvent.DropEffect = DropEffect.None;
+            dragEvent.DropHintImage = null;
+            return;
+        }
+
+        dragEvent.DropEffect = DropEffect.Move;
+        dragEvent.DropHintImage = BuildAppendHintImage();
+    }
+
+    public void OnDragLeave(DragEvent dragEvent) { }
+
+    public void OnDrop(DragEvent dragEvent, Point local)
+    {
+        if (dragEvent.TransferItem is KanBanCardWidget<TCard> sourceWidget)
+            _controller.MoveCard(sourceWidget.Card, Column, Column.Cards.Count);
+    }
+
+    private IImage BuildAppendHintImage()
+    {
+        var scale = Root!.Window.ScaleFactor;
+        var y = _cardWidgets.Count == 0
+            ? HeaderHeight
+            : _cardWidgets[^1].Y + _cardWidgets[^1].H - ScrollOffsetY;
+        y = Math.Clamp(y, HeaderHeight, H - HintThickness);
+
+        var rect = Rect.FromLTWH(0, 0, W * scale, H * scale);
+        using var recorder = PictureRecorder.Create();
+        using var canvas = recorder.BeginRecording(rect);
+        canvas.Scale(scale, scale);
+        canvas.DrawRect(Rect.FromLTWH(0, y, W, HintThickness), Paint.Shared(Theme.FocusedColor));
+        return Image.FromPicture(recorder.EndRecording(), new SizeI((int)(W * scale), (int)(H * scale)));
+    }
+
+    #endregion
+
+    #region ====Card Management====
+
+    internal void RebuildCards()
+    {
+        foreach (var old in _cardWidgets)
+            old.Parent = null;
+        _cardWidgets.Clear();
+
+        foreach (var card in Column.Cards)
+        {
+            var widget = new KanBanCardWidget<TCard>(_controller, this, card);
+            widget.Parent = this;
+            _cardWidgets.Add(widget);
+        }
+
+        _countText.Text = Column.Cards.Count.ToString();
+        Relayout();
+        Repaint();
+    }
+
+    #endregion
+
+    #region ====Overrides====
+
+    public override bool IsOpaque => true;
+
+    public override void VisitChildren<TVisitor>(ref TVisitor visitor)
+    {
+        if (visitor.Visit(_titleText)) return;
+        if (visitor.Visit(_countText)) return;
+        foreach (var widget in _cardWidgets)
+        {
+            if (visitor.Visit(widget)) break;
+        }
+    }
+
+    protected override void OnLayout(Size maxSize)
+    {
+        SetLayoutSize(maxSize.Width, maxSize.Height);
+
+        var innerWidth = maxSize.Width - 2 * InnerPadding;
+
+        //标题头固定，不随卡片滚动
+        _titleText.PerformLayout(innerWidth, HeaderHeight);
+        _titleText.SetLayoutLocation(InnerPadding, (HeaderHeight - _titleText.H) / 2);
+
+        _countText.PerformLayout(innerWidth, HeaderHeight);
+        _countText.SetLayoutLocation(maxSize.Width - InnerPadding - _countText.W,
+            (HeaderHeight - _countText.H) / 2);
+
+        //卡片按内容坐标布局，卡片区独立滚动
+        var y = HeaderHeight;
+        foreach (var widget in _cardWidgets)
+        {
+            widget.PerformLayout(innerWidth, float.PositiveInfinity);
+            widget.SetLayoutLocation(InnerPadding, y);
+            y += widget.H + CardSpacing;
+        }
+
+        CardsContentHeight = _cardWidgets.Count == 0 ? 0 : y - CardSpacing - HeaderHeight;
+        _scrollController.Clamp(0, MaxScrollOffsetY);
+    }
+
+    protected internal override void BeforePaint(ICanvas canvas, bool onlyTransform = false,
+        IDirtyArea? dirtyArea = null)
+    {
+        if (!onlyTransform)
+        {
+            canvas.Save();
+            canvas.Translate(X, Y);
+            canvas.ClipRect(Rect.FromLTWH(0, 0, W, H), ClipOp.Intersect, false);
+            dirtyArea?.ApplyClip(canvas);
+        }
+        else
+        {
+            canvas.Translate(X, Y);
+        }
+    }
+
+    protected internal override void AfterPaint(ICanvas canvas) => canvas.Restore();
+
+    public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
+    {
+        //列背景
+        var rrect = BackgroundRadius.ToRRect(Rect.FromLTWH(0, 0, W, H));
+        canvas.DrawRRect(rrect, Paint.Shared(BackgroundColor));
+
+        if (area is RepaintChild repaintChild)
+        {
+            repaintChild.Repaint(canvas);
+            return;
+        }
+
+        //标题头（固定）
+        PaintChild(_titleText, canvas, area);
+        PaintChild(_countText, canvas, area);
+
+        //卡片区（裁剪 + 垂直滚动）
+        canvas.Save();
+        canvas.ClipRect(Rect.FromLTWH(0, HeaderHeight, W, H - HeaderHeight), ClipOp.Intersect, false);
+        canvas.Translate(0, -ScrollOffsetY);
+
+        var offsetY = ScrollOffsetY;
+        var dirtyRect = area?.GetRect() ?? Rect.FromLTWH(0, 0, W, H);
+        foreach (var widget in _cardWidgets)
+        {
+            var vy = widget.Y - offsetY;
+            if (vy >= dirtyRect.Bottom) break;
+            var vb = vy + widget.H;
+            if (vb <= dirtyRect.Top) continue;
+
+            widget.BeforePaint(canvas);
+            widget.OnPaint(canvas);
+            widget.AfterPaint(canvas);
+        }
+
+        canvas.Restore();
+    }
+
+    #endregion
+}
