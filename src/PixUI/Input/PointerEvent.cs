@@ -22,33 +22,42 @@ public sealed class PointerEvent : PropagateEvent
     public float DeltaX { get; private set; }
     public float DeltaY { get; private set; }
 
-    public PointerEvent(PointerButtons buttons, float x, float y, float dx, float dy)
+    /// <summary>
+    /// 平台报告的原生点击次数(第一次点击为1,双击的第二次为2…)，仅Down事件有意义
+    /// </summary>
+    public int ClickCount { get; private set; } = 1;
+
+    public PointerEvent(PointerButtons buttons, float x, float y, float dx, float dy, int clickCount = 1)
     {
         Buttons = buttons;
         X = x;
         Y = y;
         DeltaX = dx;
         DeltaY = dy;
+        ClickCount = clickCount;
     }
 
-    public static PointerEvent UseDefault(PointerButtons buttons, float x, float y, float dx, float dy)
+    public static PointerEvent UseDefault(PointerButtons buttons, float x, float y, float dx, float dy,
+        int clickCount = 1)
     {
         Default.Buttons = buttons;
         Default.X = x;
         Default.Y = y;
         Default.DeltaX = dx;
         Default.DeltaY = dy;
+        Default.ClickCount = clickCount;
         Default.ResetHandled();
         return Default;
     }
 
-    public void Reset(PointerButtons buttons, float x, float y, float dx, float dy)
+    public void Reset(PointerButtons buttons, float x, float y, float dx, float dy, int clickCount = 1)
     {
         Buttons = buttons;
         X = x;
         Y = y;
         DeltaX = dx;
         DeltaY = dy;
+        ClickCount = clickCount;
         IsHandled = false;
     }
 

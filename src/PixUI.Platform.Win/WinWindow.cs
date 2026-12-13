@@ -120,7 +120,7 @@ public sealed class WinWindow : NativeWindow
         _hasRegisterWinCls = true;
 
         var wndClass = new WNDCLASS();
-        wndClass.style = 1 | 2 | 0x00000020;//CS_HREDRAW | CS_VREDRAW | CS_OWNDC;
+        wndClass.style = 1 | 2 | 0x00000008 | 0x00000020; //CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS | CS_OWNDC;
         wndClass.lpfnWndProc = _wndProc;
         wndClass.cbClsExtra = 0;
         wndClass.cbWndExtra = 0;
@@ -167,7 +167,8 @@ public sealed class WinWindow : NativeWindow
                 var yPos = (lParam.ToInt32() >> 16) / win.ScaleFactor;
                 var buttons = GetButtonsFromWParam(wParam.ToInt64());
                 //Console.WriteLine($"MouseMove: pos=[{xPos}, {yPos}] btn={buttons}");
-                win.OnPointerMove(PointerEvent.UseDefault(buttons, xPos, yPos, xPos - win.LastMouseX, yPos - win.LastMouseY));
+                win.OnPointerMove(PointerEvent.UseDefault(buttons, xPos, yPos, xPos - win.LastMouseX,
+                    yPos - win.LastMouseY));
                 return eventHandled;
             }
             case Msg.WM_NCMOUSEMOVE:
@@ -195,10 +196,18 @@ public sealed class WinWindow : NativeWindow
             }
             case Msg.WM_LBUTTONDOWN:
             case Msg.WM_RBUTTONDOWN:
+            case Msg.WM_RBUTTONDBLCLK:
             {
                 var xPos = (lParam.ToInt32() & 0xFFFF) / win.ScaleFactor;
                 var yPos = (lParam.ToInt32() >> 16) / win.ScaleFactor;
                 win.OnPointerDown(PointerEvent.UseDefault(GetButtonsFromWParam(wParam.ToInt64()), xPos, yPos, 0, 0));
+                return eventHandled;
+            }
+            case Msg.WM_LBUTTONDBLCLK:
+            {
+                var xPos = (lParam.ToInt32() & 0xFFFF) / win.ScaleFactor;
+                var yPos = (lParam.ToInt32() >> 16) / win.ScaleFactor;
+                win.OnPointerDown(PointerEvent.UseDefault(GetButtonsFromWParam(wParam.ToInt64()), xPos, yPos, 0, 0, 2));
                 return eventHandled;
             }
             case Msg.WM_LBUTTONUP:
@@ -294,6 +303,7 @@ public sealed class WinWindow : NativeWindow
                 {
                     win.OnTextInput(ch.ToString());
                 }
+
                 return eventHandled;
             }
             case Msg.WM_PAINT:

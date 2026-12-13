@@ -197,7 +197,12 @@ public abstract class UIWindow
         if (!_oldHitResult.IsHitAnyMouseRegion) return;
 
         _hitResultOnPointDown = _oldHitResult.LastEntry;
-        _oldHitResult.PropagatePointerEvent(pointerEvent, (w, e) => w.RaisePointerDown(e));
+        _oldHitResult.PropagatePointerEvent(pointerEvent, (w, e) =>
+        {
+            w.RaisePointerDown(e);
+            if (e.ClickCount >= 2 && e.Buttons == PointerButtons.Left)
+                w.RaisePointerDoubleClick(e);
+        });
 
         //Set focus widget after propagate event
         FocusManagerStack.Focus(_oldHitResult.LastHitWidget, this);
@@ -428,17 +433,11 @@ public abstract class UIWindow
     /// <summary>
     /// 启动文本输入监听(可能重入,由实现者判断重入)
     /// </summary>
-    public virtual void StartTextInput()
-    {
-    }
+    public virtual void StartTextInput() { }
 
-    public virtual void SetTextInputRect(Rect rect)
-    {
-    }
+    public virtual void SetTextInputRect(Rect rect) { }
 
-    public virtual void StopTextInput()
-    {
-    }
+    public virtual void StopTextInput() { }
 
     #endregion
 

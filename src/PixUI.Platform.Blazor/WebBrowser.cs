@@ -62,15 +62,12 @@ public static partial class WebBrowser
     }
 
     [JSExport]
-    private static void OnMouseMoveOutWindow()
-    {
-        WebApplication.Window.OnPointerMoveOutWindow();
-    }
+    private static void OnMouseMoveOutWindow() { WebApplication.Window.OnPointerMoveOutWindow(); }
 
     [JSExport]
-    private static void OnMouseDown(int button, int x, int y, int dx, int dy)
+    private static void OnMouseDown(int button, int x, int y, int dx, int dy, int clickCount)
     {
-        var args = PointerEvent.UseDefault(ConvertButton(button), x, y, dx, dy);
+        var args = PointerEvent.UseDefault(ConvertButton(button), x, y, dx, dy, clickCount);
         WebApplication.Window.OnPointerDown(args);
     }
 

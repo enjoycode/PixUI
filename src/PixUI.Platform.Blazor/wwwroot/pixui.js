@@ -82,7 +82,7 @@ export let PixUI = {
         window.onmousedown = ev => {
             ev.preventDefault();
             ev.stopPropagation();
-            this._api.OnMouseDown(ev.button, ev.x, ev.y, ev.movementX, ev.movementY)
+            this._api.OnMouseDown(ev.button, ev.x, ev.y, ev.movementX, ev.movementY, ev.detail)
         }
         window.onmouseup = ev => {
             ev.preventDefault();

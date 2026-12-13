@@ -51,9 +51,7 @@ public sealed class HeadlessWindow : UIWindow
 
     protected override ICanvas GetOffscreenCanvas() => _offscreenSurface.Canvas;
 
-    protected override void FlushOffScreen()
-    {
-    }
+    protected override void FlushOffScreen() { }
 
     protected override void Present()
     {
@@ -146,9 +144,9 @@ public sealed class HeadlessWindow : UIWindow
         OnPointerMove(PointerEvent.UseDefault(buttons, x, y, dx, dy));
     }
 
-    public void PointerDown(float x, float y, PointerButtons buttons = PointerButtons.Left)
+    public void PointerDown(float x, float y, PointerButtons buttons = PointerButtons.Left, int clickCount = 1)
     {
-        OnPointerDown(PointerEvent.UseDefault(buttons, x, y, 0, 0));
+        OnPointerDown(PointerEvent.UseDefault(buttons, x, y, 0, 0, clickCount));
     }
 
     public void PointerUp(float x, float y, PointerButtons buttons = PointerButtons.Left)
@@ -156,10 +154,7 @@ public sealed class HeadlessWindow : UIWindow
         OnPointerUp(PointerEvent.UseDefault(buttons, x, y, 0, 0));
     }
 
-    public void Scroll(float x, float y, float dx, float dy)
-    {
-        OnScroll(ScrollEvent.Make(x, y, dx, dy));
-    }
+    public void Scroll(float x, float y, float dx, float dy) { OnScroll(ScrollEvent.Make(x, y, dx, dy)); }
 
     public void KeyDown(Keys keys) => OnKeyDown(KeyEvent.UseDefault(keys));
 

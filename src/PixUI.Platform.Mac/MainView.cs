@@ -92,7 +92,7 @@ internal sealed class MainView : NSView
         var pos = theEvent.LocationInWindow;
 
         MacWindow.OnPointerDown(PointerEvent.UseDefault(PointerButtons.Left, (float)pos.X,
-            (float)(rect.Height - pos.Y), 0, 0));
+            (float)(rect.Height - pos.Y), 0, 0, (int)theEvent.ClickCount));
     }
 
     public override void RightMouseDown(NSEvent theEvent)
@@ -102,7 +102,7 @@ internal sealed class MainView : NSView
         var pos = theEvent.LocationInWindow;
 
         MacWindow.OnPointerDown(PointerEvent.UseDefault(PointerButtons.Right, (float)pos.X,
-            (float)(rect.Height - pos.Y), 0, 0));
+            (float)(rect.Height - pos.Y), 0, 0, (int)theEvent.ClickCount));
     }
 
     public override void MouseUp(NSEvent theEvent)

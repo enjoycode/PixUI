@@ -55,6 +55,12 @@ public sealed class MouseRegion
     public event Action<PointerEvent>? PointerUp;
     public event Action<PointerEvent>? PointerMove;
     public event Action<PointerEvent>? PointerTap;
+
+    /// <summary>
+    /// 平台原生点击次数>=2(左键)时激发,即双击的第二次按下
+    /// </summary>
+    public event Action<PointerEvent>? PointerDoubleClick;
+
     public event Action<bool>? HoverChanged;
 
     public MouseRegion(Func<Cursor>? cursor = null, bool opaque = true)
@@ -70,6 +76,8 @@ public sealed class MouseRegion
     internal void RaisePointerUp(PointerEvent theEvent) => PointerUp?.Invoke(theEvent);
 
     internal void RaisePointerTap(PointerEvent theEvent) => PointerTap?.Invoke(theEvent);
+
+    internal void RaisePointerDoubleClick(PointerEvent theEvent) => PointerDoubleClick?.Invoke(theEvent);
 
     internal void RaiseHoverChanged(bool hover)
     {
