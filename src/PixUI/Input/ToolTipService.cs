@@ -13,8 +13,7 @@ public sealed class ToolTipService : IDisposable
     }
 
     private readonly UIWindow _window;
-    private readonly HashSet<MouseRegion> _registeredMouseRegions = new();
-    private readonly Dictionary<Widget, Action> _ownerUnmountHandlers = new();
+    private readonly HashSet<Widget> _registeredProviders = new(ReferenceEqualityComparer.Instance);
     private Timer? _showTimer;
     private Timer? _closeTimer;
     private CandidateState? _pending;
@@ -58,24 +57,17 @@ public sealed class ToolTipService : IDisposable
 
     public bool IsOpen => _entry != null;
 
-    internal void UpdateMouseRegionRegistration(MouseRegion mouseRegion, Widget owner)
+    internal void RegisterToolTipProvider(Widget owner)
     {
-        if (_disposed)
-            return;
-
-        if (owner.IsMounted && ReferenceEquals(owner.Root?.Window, _window) && mouseRegion.HasToolTip)
-        {
-            _registeredMouseRegions.Add(mouseRegion);
-            return;
-        }
-
-        _registeredMouseRegions.Remove(mouseRegion);
-        CloseForOwner(owner);
+        if (!_disposed && owner.IsMounted && owner is ITooltipProvider &&
+            ReferenceEquals(owner.Root?.Window, _window))
+            _registeredProviders.Add(owner);
     }
 
-    internal void UnregisterMouseRegion(MouseRegion mouseRegion)
+    internal void UnregisterToolTipOwner(Widget owner)
     {
-        _registeredMouseRegions.Remove(mouseRegion);
+        _registeredProviders.Remove(owner);
+        CloseForOwner(owner);
     }
 
     /// <summary>
@@ -119,8 +111,6 @@ public sealed class ToolTipService : IDisposable
         var entry = new ToolTipOverlayEntry(candidate.Content, position);
         _entry = entry;
         _active = new CandidateState(owner, candidate);
-        RefreshOwnerSubscriptions();
-
         _window.Overlay.Show(entry);
         if (_window.LastMouseX >= 0 && _window.LastMouseY >= 0)
             _window.NewHitTestForPopup();
@@ -133,19 +123,18 @@ public sealed class ToolTipService : IDisposable
         var position = new Point(x, y);
         var moved = !_lastPointerPosition.Equals(position);
         _lastPointerPosition = position;
-        if (_registeredMouseRegions.Count == 0 && _entry == null && _pending == null)
+        if (_registeredProviders.Count == 0 && _entry == null && _pending == null)
             return;
 
         if (IsPointerOverTooltip(hitResult))
         {
             CancelPending();
             CancelCloseTimer();
-            RefreshOwnerSubscriptions();
             return;
         }
 
         CandidateState? candidate = null;
-        if (hitResult.TryGetToolTipCandidate(x, y, _registeredMouseRegions, out var owner, out var value))
+        if (hitResult.TryGetToolTipCandidate(x, y, _registeredProviders, out var owner, out var value))
             candidate = new CandidateState(owner!, value!.Value);
 
         if (_active is { } active && candidate is { } current && IsSameCandidate(active, current))
@@ -153,7 +142,6 @@ public sealed class ToolTipService : IDisposable
             _active = current;
             CancelPending();
             CancelCloseTimer();
-            RefreshOwnerSubscriptions();
             return;
         }
 
@@ -162,7 +150,6 @@ public sealed class ToolTipService : IDisposable
             CancelPending();
             if (_active != null)
                 ScheduleClose();
-            RefreshOwnerSubscriptions();
             return;
         }
 
@@ -173,7 +160,6 @@ public sealed class ToolTipService : IDisposable
         if (_active is { } currentActive && !IsSameCandidate(currentActive, resolved))
             ScheduleClose();
 
-        RefreshOwnerSubscriptions();
     }
 
     internal void OnPointerLeaveWindow()
@@ -187,7 +173,6 @@ public sealed class ToolTipService : IDisposable
         CancelPending();
         if (_active != null)
             ScheduleClose();
-        RefreshOwnerSubscriptions();
     }
 
     internal void OnPointerInput(HitTestResult hitResult)
@@ -327,63 +312,6 @@ public sealed class ToolTipService : IDisposable
             if (_window.LastMouseX >= 0 && _window.LastMouseY >= 0)
                 _window.NewHitTestForPopup();
         }
-
-        RefreshOwnerSubscriptions();
-    }
-
-    private void RefreshOwnerSubscriptions()
-    {
-        while (true)
-        {
-            Widget? staleOwner = null;
-            foreach (var owner in _ownerUnmountHandlers.Keys)
-            {
-                if (!IsOwnerTracked(owner))
-                {
-                    staleOwner = owner;
-                    break;
-                }
-            }
-
-            if (staleOwner == null)
-                break;
-
-            UnsubscribeOwner(staleOwner);
-        }
-
-        if (_active is { } active)
-            SubscribeOwner(active.Owner);
-        if (_pending is { } pending)
-            SubscribeOwner(pending.Owner);
-    }
-
-    private bool IsOwnerTracked(Widget owner) =>
-        (_active is { } active && ReferenceEquals(active.Owner, owner)) ||
-        (_pending is { } pending && ReferenceEquals(pending.Owner, owner));
-
-    private void SubscribeOwner(Widget owner)
-    {
-        if (_ownerUnmountHandlers.ContainsKey(owner))
-            return;
-
-        Action handler = () => OnOwnerUnmounted(owner);
-        _ownerUnmountHandlers.Add(owner, handler);
-        ((IMouseRegion)owner).MouseRegion.OwnerUnmounted += handler;
-    }
-
-    private void UnsubscribeOwner(Widget owner)
-    {
-        ((IMouseRegion)owner).MouseRegion.OwnerUnmounted -= _ownerUnmountHandlers[owner];
-        _ownerUnmountHandlers.Remove(owner);
-    }
-
-    private void OnOwnerUnmounted(Widget owner)
-    {
-        if (_pending is { } pending && ReferenceEquals(pending.Owner, owner))
-            CancelPending();
-        if (_active is { } active && ReferenceEquals(active.Owner, owner))
-            HideActive();
-        RefreshOwnerSubscriptions();
     }
 
     private void CloseForOwner(Widget owner)
@@ -392,7 +320,6 @@ public sealed class ToolTipService : IDisposable
             CancelPending();
         if (_active is { } active && ReferenceEquals(active.Owner, owner))
             HideActive();
-        RefreshOwnerSubscriptions();
     }
 
     private void ThrowIfDisposed()
@@ -409,9 +336,7 @@ public sealed class ToolTipService : IDisposable
         CancelPending();
         CancelCloseTimer();
         HideActive();
-        foreach (var (owner, handler) in _ownerUnmountHandlers)
-            ((IMouseRegion)owner).MouseRegion.OwnerUnmounted -= handler;
-        _ownerUnmountHandlers.Clear();
+        _registeredProviders.Clear();
     }
 
     private readonly struct CandidateState

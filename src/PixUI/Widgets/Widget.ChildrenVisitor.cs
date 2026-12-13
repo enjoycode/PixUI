@@ -47,9 +47,16 @@ partial class Widget
 
     private readonly struct UnmountChildrenVisitor : IChildrenVisitor
     {
+        public UnmountChildrenVisitor(ToolTipService? toolTipService)
+        {
+            _toolTipService = toolTipService;
+        }
+
+        private readonly ToolTipService? _toolTipService;
+
         public bool Visit(Widget child)
         {
-            child.Unmount();
+            child.Unmount(_toolTipService);
             return false;
         }
     }

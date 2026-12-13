@@ -28,12 +28,19 @@ public interface IDroppable : IMouseRegion
     void OnDrop(DragEvent dragEvent, Point local);
 }
 
+/// <summary>
+/// Resolves tooltip candidates for points within a mouse-region widget.
+/// </summary>
+public interface ITooltipProvider : IMouseRegion
+{
+    /// <summary>
+    /// Returns the tooltip candidate at a point in the owning widget's local coordinates.
+    /// </summary>
+    ToolTipCandidate? GetToolTipCandidate(Point localPosition);
+}
+
 public sealed class MouseRegion
 {
-    private Widget? _owner;
-    private Widget? _toolTip;
-    private Func<Point, ToolTipCandidate?>? _toolTipProvider;
-
     /// <summary>
     /// Hover时的Cursor
     /// </summary>
@@ -44,41 +51,11 @@ public sealed class MouseRegion
     /// </summary>
     public bool Opaque { get; set; }
 
-    /// <summary>
-    /// Tooltip content for this entire mouse region.
-    /// </summary>
-    public Widget? ToolTip
-    {
-        get => _toolTip;
-        set
-        {
-            if (ReferenceEquals(_toolTip, value)) return;
-            _toolTip = value;
-            UpdateToolTipRegistration();
-        }
-    }
-
-    /// <summary>
-    /// Resolves a tooltip candidate from a point in this mouse region's local coordinates.
-    /// When set, this takes precedence over <see cref="ToolTip"/>.
-    /// </summary>
-    public Func<Point, ToolTipCandidate?>? ToolTipProvider
-    {
-        get => _toolTipProvider;
-        set
-        {
-            if (ReferenceEquals(_toolTipProvider, value)) return;
-            _toolTipProvider = value;
-            UpdateToolTipRegistration();
-        }
-    }
-
     public event Action<PointerEvent>? PointerDown;
     public event Action<PointerEvent>? PointerUp;
     public event Action<PointerEvent>? PointerMove;
     public event Action<PointerEvent>? PointerTap;
     public event Action<bool>? HoverChanged;
-    internal event Action? OwnerUnmounted;
 
     public MouseRegion(Func<Cursor>? cursor = null, bool opaque = true)
     {
@@ -100,42 +77,6 @@ public sealed class MouseRegion
             PixUI.Cursor.Current = hover ? Cursor() : Cursors.Arrow;
         HoverChanged?.Invoke(hover);
     }
-
-    internal ToolTipCandidate? GetToolTipCandidate(Point localPosition)
-    {
-        if (ToolTipProvider != null)
-            return ToolTipProvider(localPosition);
-
-        return ToolTip == null ? null : new ToolTipCandidate(ToolTip, ToolTip);
-    }
-
-    internal bool HasToolTip => ToolTip != null || ToolTipProvider != null;
-
-    internal void AttachOwner(Widget owner)
-    {
-        if (_owner != null && !ReferenceEquals(_owner, owner))
-            throw new InvalidOperationException("A MouseRegion cannot be shared by multiple widgets.");
-
-        _owner = owner;
-        UpdateToolTipRegistration();
-    }
-
-    internal void DetachOwner(Widget owner)
-    {
-        if (!ReferenceEquals(_owner, owner))
-            return;
-
-        owner.Root?.Window.ToolTipService.UnregisterMouseRegion(this);
-        _owner = null;
-    }
-
-    private void UpdateToolTipRegistration()
-    {
-        if (_owner is { IsMounted: true } owner)
-            owner.Root?.Window.ToolTipService.UpdateMouseRegionRegistration(this, owner);
-    }
-
-    internal void RaiseOwnerUnmounted() => OwnerUnmounted?.Invoke();
 
     internal void RestoreHoverCursor()
     {

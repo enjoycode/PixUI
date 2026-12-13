@@ -14,9 +14,9 @@ public sealed class ToolTipServiceTest
     [Test]
     public void ShowDelayIsCancelledWhenPointerLeavesCandidate()
     {
-        var owner = new TestMouseWidget(80, 80);
+        var owner = new TestToolTipWidget(80, 80);
         var content = new TestMouseWidget(40, 24);
-        owner.MouseRegion.ToolTipProvider = point =>
+        owner.CandidateProvider = point =>
             point.X < 70 ? new ToolTipCandidate("symbol", content) : null;
 
         var app = HeadlessApplication.Run(() => owner, 240, 160);
@@ -45,11 +45,13 @@ public sealed class ToolTipServiceTest
     [Test]
     public void TooltipHitTestingKeepsInteractiveContentOpenDuringGracePeriod()
     {
-        var owner = new TestMouseWidget(80, 80);
         var button = new TestMouseWidget(40, 24);
         var pointerDownCount = 0;
         button.MouseRegion.PointerDown += _ => pointerDownCount++;
-        owner.MouseRegion.ToolTip = button;
+        var owner = new TestToolTipWidget(80, 80)
+        {
+            CandidateProvider = _ => new ToolTipCandidate("button", button)
+        };
 
         var app = HeadlessApplication.Run(() => owner, 240, 160);
         try
@@ -87,10 +89,10 @@ public sealed class ToolTipServiceTest
     [Test]
     public void CandidateChangeWithinSameOwnerReplacesTooltipAfterDelay()
     {
-        var owner = new TestMouseWidget(200, 80);
+        var owner = new TestToolTipWidget(200, 80);
         var first = new TestMouseWidget(40, 24);
         var second = new TestMouseWidget(40, 24);
-        owner.MouseRegion.ToolTipProvider = point =>
+        owner.CandidateProvider = point =>
             point.X < 70
                 ? new ToolTipCandidate("first", first)
                 : point.X < 140
@@ -124,10 +126,10 @@ public sealed class ToolTipServiceTest
     [Test]
     public void ReturningToActiveCandidateCancelsPendingReplacement()
     {
-        var owner = new TestMouseWidget(200, 80);
+        var owner = new TestToolTipWidget(200, 80);
         var first = new TestMouseWidget(40, 24);
         var second = new TestMouseWidget(40, 24);
-        owner.MouseRegion.ToolTipProvider = point =>
+        owner.CandidateProvider = point =>
             point.X < 70
                 ? new ToolTipCandidate("first", first)
                 : point.X < 140
@@ -163,9 +165,9 @@ public sealed class ToolTipServiceTest
     [Test]
     public void UnmountingOwnerClosesTooltip()
     {
-        var owner = new TestMouseWidget(80, 80);
+        var owner = new TestToolTipWidget(80, 80);
         var content = new TestMouseWidget(40, 24);
-        owner.MouseRegion.ToolTip = content;
+        owner.CandidateProvider = _ => new ToolTipCandidate("static", content);
 
         var app = HeadlessApplication.Run(() => owner, 240, 160);
         try
@@ -187,20 +189,72 @@ public sealed class ToolTipServiceTest
     }
 
     [Test]
-    public void RegistrationTracksTooltipConfigurationChangesAfterMount()
+    public void UnmountingAncestorUnregistersNestedProvider()
+    {
+        var owner = new TestToolTipWidget(80, 80)
+        {
+            CandidateProvider = _ => new ToolTipCandidate("nested", new TestMouseWidget(40, 24))
+        };
+        var parent = new TestContainerWidget(owner);
+        var app = HeadlessApplication.Run(() => parent, 240, 160);
+        try
+        {
+            app.Window.ToolTipService.ShowDelay = TimeSpan.Zero;
+            app.Window.MovePointer(10, 10);
+            Assert.That(app.Window.ToolTipService.IsOpen, Is.True);
+
+            parent.Dispose();
+
+            Assert.That(app.Window.ToolTipService.IsOpen, Is.False);
+        }
+        finally
+        {
+            app.Window.ToolTipService.Dispose();
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void UnmountingManualTooltipOwnerClosesTooltip()
     {
         var owner = new TestMouseWidget(80, 80);
+        var app = HeadlessApplication.Run(() => owner, 240, 160);
+        try
+        {
+            app.Window.ToolTipService.ShowToolTip(owner,
+                new ToolTipCandidate("manual", new TestMouseWidget(40, 24)));
+            Assert.That(app.Window.ToolTipService.IsOpen, Is.True);
+
+            owner.Dispose();
+
+            Assert.That(app.Window.ToolTipService.IsOpen, Is.False);
+        }
+        finally
+        {
+            app.Window.ToolTipService.Dispose();
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ProviderCanReturnNoCandidateAfterMount()
+    {
+        var owner = new TestToolTipWidget(80, 80);
         var content = new TestMouseWidget(40, 24);
         var app = HeadlessApplication.Run(() => owner, 240, 160);
         try
         {
             app.Window.ToolTipService.ShowDelay = TimeSpan.Zero;
-            owner.MouseRegion.ToolTipProvider = _ => new ToolTipCandidate("dynamic", content);
+            app.Window.ToolTipService.CloseDelay = TimeSpan.Zero;
+            var hasCandidate = true;
+            owner.CandidateProvider = _ =>
+                hasCandidate ? new ToolTipCandidate("dynamic", content) : null;
             app.Window.MovePointer(10, 10);
 
             Assert.That(app.Window.ToolTipService.IsOpen, Is.True);
 
-            owner.MouseRegion.ToolTipProvider = null;
+            hasCandidate = false;
+            app.Window.MovePointer(10, 10);
 
             Assert.That(app.Window.ToolTipService.IsOpen, Is.False);
             Assert.That(content.Parent, Is.Null);
@@ -212,7 +266,7 @@ public sealed class ToolTipServiceTest
         }
     }
 
-    private sealed class TestMouseWidget : Widget, IMouseRegion
+    private class TestMouseWidget : Widget, IMouseRegion
     {
         private readonly float _width;
         private readonly float _height;
@@ -228,5 +282,35 @@ public sealed class ToolTipServiceTest
 
         protected override void OnLayout(Size maxSize) =>
             SetLayoutSize(Math.Min(maxSize.Width, _width), Math.Min(maxSize.Height, _height));
+    }
+
+    private sealed class TestToolTipWidget : TestMouseWidget, ITooltipProvider
+    {
+        public TestToolTipWidget(float width, float height) : base(width, height) { }
+
+        public Func<Point, ToolTipCandidate?>? CandidateProvider { get; set; }
+
+        public ToolTipCandidate? GetToolTipCandidate(Point localPosition) =>
+            CandidateProvider?.Invoke(localPosition);
+    }
+
+    private sealed class TestContainerWidget : Widget
+    {
+        private readonly Widget _child;
+
+        public TestContainerWidget(Widget child)
+        {
+            _child = child;
+            _child.Parent = this;
+        }
+
+        public override void VisitChildren<TVisitor>(ref TVisitor visitor) => visitor.Visit(_child);
+
+        protected override void OnLayout(Size maxSize)
+        {
+            _child.PerformLayout(maxSize);
+            _child.SetLayoutLocation(0, 0);
+            SetLayoutSize(_child.W, _child.H);
+        }
     }
 }

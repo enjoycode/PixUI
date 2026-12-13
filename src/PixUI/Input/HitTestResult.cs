@@ -127,19 +127,19 @@ public sealed class HitTestResult
 
     internal HitTestEntry? LastEntry => _path.Count == 0 ? null : _path[_path.Count - 1];
 
-    internal bool TryGetToolTipCandidate(float winX, float winY, HashSet<MouseRegion> registeredRegions,
+    internal bool TryGetToolTipCandidate(float winX, float winY, HashSet<Widget> registeredProviders,
         out Widget? owner,
         out ToolTipCandidate? candidate)
     {
         for (var i = _path.Count - 1; i >= 0; i--)
         {
             var entry = _path[i];
-            var mouseRegion = entry.Widget.MouseRegion;
-            if (!registeredRegions.Contains(mouseRegion))
+            var widget = (Widget)entry.Widget;
+            if (widget is not ITooltipProvider provider || !registeredProviders.Contains(widget))
                 continue;
 
             var local = MatrixUtils.TransformPoint(entry.Transform, winX, winY);
-            candidate = mouseRegion.GetToolTipCandidate(new Point(local.Dx, local.Dy));
+            candidate = provider.GetToolTipCandidate(new Point(local.Dx, local.Dy));
             if (candidate == null)
                 continue;
 

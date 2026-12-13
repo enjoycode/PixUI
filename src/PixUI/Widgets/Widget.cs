@@ -27,15 +27,14 @@ public abstract partial class Widget : IDisposable
                 throw new InvalidOperationException("Widget already has parent");
             if (SuspendingMount && value == null) return; //忽略移动过程中设上级为空
 
-            if (value == null && this is IMouseRegion mouseRegion)
-                mouseRegion.MouseRegion.DetachOwner(this);
+            var toolTipService = value == null ? Root?.Window.ToolTipService : null;
 
             _parent = value;
 
             // 自动挂载或取消挂载至WidgetTree
             if (_parent == null)
             {
-                Unmount();
+                Unmount(toolTipService);
             }
             else
             {
@@ -133,24 +132,24 @@ public abstract partial class Widget : IDisposable
         if (IsMounted) return;
 
         IsMounted = true;
-        if (this is IMouseRegion mouseRegion)
-            mouseRegion.MouseRegion.AttachOwner(this);
+        if (this is ITooltipProvider)
+            Root?.Window.ToolTipService.RegisterToolTipProvider(this);
 
         var visitor = new MountChildrenVisitor();
         VisitChildren(ref visitor);
         OnMounted();
     }
 
-    private void Unmount()
+    private void Unmount(ToolTipService? toolTipService)
     {
         if (SuspendingMount) return;
         if (!IsMounted) return;
 
         IsMounted = false;
-        if (this is IMouseRegion mouseRegion)
-            mouseRegion.MouseRegion.RaiseOwnerUnmounted();
+        if (this is IMouseRegion)
+            toolTipService?.UnregisterToolTipOwner(this);
 
-        var visitor = new UnmountChildrenVisitor();
+        var visitor = new UnmountChildrenVisitor(toolTipService);
         VisitChildren(ref visitor);
         OnUnmounted();
     }
