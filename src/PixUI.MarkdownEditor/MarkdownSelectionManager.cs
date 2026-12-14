@@ -19,6 +19,8 @@ public sealed class MarkdownSelectionManager
     public int? SelectionEnd => ActiveParagraph?.SelectionEnd;
     public bool HasSelection =>
         ActiveParagraph != null && ActiveParagraph.SelectionStart != ActiveParagraph.SelectionEnd;
+    internal MarkdownTableBlockElement? ActiveTableBoundary => _activeTableBoundary;
+    internal bool IsTableTailBoundary => _isTableTailBoundary;
 
     internal void SetActiveParagraph(MarkdownParagraphElement? paragraph)
         => SetActiveParagraph(paragraph, preservePreferredCaretX: false);

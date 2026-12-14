@@ -308,6 +308,9 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
     private bool InsertParagraphAfterCaret()
     {
+        if (SelectionManager.ActiveTableBoundary is { } boundaryTable)
+            return InsertParagraphAtTableBoundary(boundaryTable, SelectionManager.IsTableTailBoundary);
+
         var activeParagraph = SelectionManager.ActiveParagraph;
         if (activeParagraph == null) return false;
 
@@ -348,6 +351,26 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         activeParagraph.SplitAtCaretInto(insertedParagraph);
         _insertAnchorBlock = insertedParagraph.Block;
         SelectionManager.SetActiveParagraph(insertedParagraph);
+        return true;
+    }
+
+    private bool InsertParagraphAtTableBoundary(MarkdownTableBlockElement table, bool after)
+    {
+        var documentIndex = _document.IndexOf(table.Block);
+        if (documentIndex < 0)
+            throw new InvalidOperationException("The table is not part of the Markdown document.");
+
+        var blockIndex = _blocks.IndexOf(table);
+        if (blockIndex < 0)
+            throw new InvalidOperationException("The table is not part of the Markdown editor.");
+
+        var paragraph = CreateEmptyParagraphElement();
+        var insertIndex = after ? blockIndex + 1 : blockIndex;
+        _document.Insert(after ? documentIndex + 1 : documentIndex, paragraph.Block);
+        _blocks.Insert(insertIndex, paragraph);
+        _insertAnchorBlock = paragraph.Block;
+        SelectionManager.SetActiveParagraph(paragraph);
+        paragraph.CollapseSelectionToEnd();
         return true;
     }
 
