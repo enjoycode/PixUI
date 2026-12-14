@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\..\ext\mermaider\src\Mermaider\Mermaider.csproj" />
+      <ProjectReference Include="..\..\ext\mermaider\src\Sugiyama\Sugiyama.csproj" />
+      <ProjectReference Include="..\PixUI.Drawing\PixUI.Drawing.csproj" />
+    </ItemGroup>
+
+</Project>
