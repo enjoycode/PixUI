@@ -122,6 +122,25 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
         return null;
     }
 
+    public override MarkdownParagraphElement? MergeParagraphIntoPrevious(MarkdownParagraphElement paragraph)
+    {
+        foreach (var row in _rows)
+        foreach (var cell in row.Cells)
+        {
+            var paragraphIndex = cell.Paragraphs.IndexOf(paragraph);
+            if (paragraphIndex < 0) continue;
+            if (paragraphIndex == 0) return null;
+
+            var previous = cell.Paragraphs[paragraphIndex - 1];
+            previous.AppendParagraph(paragraph);
+            cell.Block.Remove(paragraph.Block);
+            cell.Paragraphs.RemoveAt(paragraphIndex);
+            return previous;
+        }
+
+        return null;
+    }
+
     public override IReadOnlyList<MarkdownParagraphElement>? GetParagraphsInContainer(
         MarkdownParagraphElement paragraph)
     {

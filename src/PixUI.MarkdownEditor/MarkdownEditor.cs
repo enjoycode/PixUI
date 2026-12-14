@@ -330,6 +330,35 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         return true;
     }
 
+    internal bool MergeParagraphIntoPrevious(MarkdownParagraphElement paragraph)
+    {
+        var topLevelBlock = FindTopLevelBlock(paragraph);
+        if (topLevelBlock == null) return false;
+
+        if (topLevelBlock is MarkdownParagraphElement)
+        {
+            var index = _blocks.IndexOf(topLevelBlock);
+            if (index <= 0 || _blocks[index - 1] is not MarkdownParagraphElement previous)
+                return false;
+
+            previous.AppendParagraph(paragraph);
+            _document.Remove(paragraph.Block);
+            _blocks.RemoveAt(index);
+            _insertAnchorBlock = previous.Block;
+            SelectionManager.SetActiveParagraph(previous);
+            paragraph.Dispose();
+            return true;
+        }
+
+        var mergedParagraph = topLevelBlock.MergeParagraphIntoPrevious(paragraph);
+        if (mergedParagraph == null) return false;
+
+        _insertAnchorBlock = topLevelBlock.Block;
+        SelectionManager.SetActiveParagraph(mergedParagraph);
+        paragraph.Dispose();
+        return true;
+    }
+
     private IEnumerable<MarkdownParagraphElement> GetEditableParagraphs() =>
         _blocks.SelectMany(block => block.GetEditableParagraphs());
 

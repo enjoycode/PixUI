@@ -165,11 +165,25 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         SetCaret(toEnd ? Text.Length : 0);
 
     internal bool IsCaretAtEnd => _caretPosition == Text.Length && _selectionStart == _selectionEnd;
+    internal bool IsCaretAtStart => _caretPosition == 0 && _selectionStart == _selectionEnd;
 
     public override void Dispose()
     {
         _paragraph?.Dispose();
         _paragraph = null;
+    }
+
+    internal void AppendParagraph(MarkdownParagraphElement paragraph)
+    {
+        var caretPosition = Text.Length;
+        foreach (var run in paragraph._runs)
+            AppendRun(_runs, run.Text, run.Format, run.LinkUrl, run.LinkTitle);
+
+        EnsureRun();
+        RebuildInlineTree();
+        _paragraph?.Dispose();
+        RebuildParagraphLayout();
+        SetCaret(caretPosition);
     }
 
     private IParagraph BuildParagraph(float width)

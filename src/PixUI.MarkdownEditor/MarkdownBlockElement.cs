@@ -29,6 +29,8 @@ public abstract class MarkdownBlockElement : IDisposable
 
     public virtual MarkdownParagraphElement? InsertParagraphAfter(MarkdownParagraphElement paragraph) => null;
 
+    public virtual MarkdownParagraphElement? MergeParagraphIntoPrevious(MarkdownParagraphElement paragraph) => null;
+
     public virtual IReadOnlyList<MarkdownParagraphElement>? GetParagraphsInContainer(
         MarkdownParagraphElement paragraph) => null;
 }

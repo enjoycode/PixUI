@@ -215,6 +215,14 @@ public sealed class MarkdownEditorTest
             Assert.That(editor.Blocks, Has.Count.EqualTo(1));
             Assert.That(table.GetEditableParagraphs().Count(), Is.EqualTo(5));
 
+            app.Window.KeyDown(Keys.Back);
+            app.Pump();
+            Assert.That(table.GetEditableParagraphs().Count(), Is.EqualTo(4));
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraph));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(paragraph.Text.Length));
+
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
             app.Window.InputText("next");
             app.Pump();
             var nextParagraph = table.GetEditableParagraphs().ElementAt(3);
@@ -235,8 +243,50 @@ public sealed class MarkdownEditorTest
             app.Pump();
             Assert.That(editor.Markdown, Does.Contain("**next**"));
 
+            app.Window.PointerDown(10, nextY);
+            app.Window.PointerUp(10, nextY);
+            app.Window.KeyDown(Keys.Back);
+            app.Pump();
+            Assert.That(table.GetEditableParagraphs().Count(), Is.EqualTo(4));
+            Assert.That(paragraph.Text, Is.EqualTo("cell text!next"));
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraph));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo("cell text!".Length));
+            Assert.That(editor.Markdown, Does.Contain("**next**"));
+
             using var picture = app.Window.CapturePicture();
             Assert.That(picture.CullRect.Width, Is.EqualTo(360));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void BackspaceAtParagraphStartMergesTopLevelParagraphBlocks()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor("first\n\nsecond"),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var previous = (MarkdownParagraphElement)editor!.Blocks[0];
+            var current = (MarkdownParagraphElement)editor.Blocks[1];
+            var paragraphY = current.Top + 8;
+
+            app.Window.PointerDown(0, paragraphY);
+            app.Window.PointerUp(0, paragraphY);
+            app.Window.KeyDown(Keys.Back);
+            app.Pump();
+
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            Assert.That(previous.Text, Is.EqualTo("firstsecond"));
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(previous));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo("first".Length));
         }
         finally
         {

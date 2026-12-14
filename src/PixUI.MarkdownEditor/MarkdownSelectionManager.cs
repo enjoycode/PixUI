@@ -50,7 +50,13 @@ public sealed class MarkdownSelectionManager
 
     internal bool InsertText(string text) => ActiveParagraph?.InsertText(text) ?? false;
 
-    internal bool DeleteBackward() => ActiveParagraph?.DeleteBackward() ?? false;
+    internal bool DeleteBackward()
+    {
+        var paragraph = ActiveParagraph;
+        if (paragraph == null) return false;
+        if (paragraph.DeleteBackward()) return true;
+        return paragraph.IsCaretAtStart && _editor.MergeParagraphIntoPrevious(paragraph);
+    }
 
     internal bool DeleteForward() => ActiveParagraph?.DeleteForward() ?? false;
 
