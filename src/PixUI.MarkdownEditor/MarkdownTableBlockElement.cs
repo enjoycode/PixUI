@@ -103,7 +103,9 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
     public override MarkdownHitTestResult? HitTest(float x, float y) =>
         HitTestCellParagraph(x, y);
 
-    public override MarkdownParagraphElement? InsertParagraphAfter(MarkdownParagraphElement paragraph)
+    public override bool InsertParagraphAfter(
+        MarkdownParagraphElement paragraph,
+        MarkdownParagraphElement insertedParagraph)
     {
         foreach (var row in _rows)
         foreach (var cell in row.Cells)
@@ -111,15 +113,13 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
             var paragraphIndex = cell.Paragraphs.IndexOf(paragraph);
             if (paragraphIndex < 0) continue;
 
-            var newBlock = new ParagraphBlock { Inline = new Markdig.Syntax.Inlines.ContainerInline() };
             var blockIndex = cell.Block.IndexOf(paragraph.Block);
-            cell.Block.Insert(blockIndex + 1, newBlock);
-            var element = new MarkdownParagraphElement(newBlock);
-            cell.Paragraphs.Insert(paragraphIndex + 1, element);
-            return element;
+            cell.Block.Insert(blockIndex + 1, insertedParagraph.Block);
+            cell.Paragraphs.Insert(paragraphIndex + 1, insertedParagraph);
+            return true;
         }
 
-        return null;
+        return false;
     }
 
     public override MarkdownParagraphElement? MergeParagraphIntoPrevious(MarkdownParagraphElement paragraph)

@@ -27,7 +27,9 @@ public abstract class MarkdownBlockElement : IDisposable
 
     public virtual void PaintOverlay(ICanvas canvas, MarkdownParagraphElement? activeParagraph, bool hasFocus) { }
 
-    public virtual MarkdownParagraphElement? InsertParagraphAfter(MarkdownParagraphElement paragraph) => null;
+    public virtual bool InsertParagraphAfter(
+        MarkdownParagraphElement paragraph,
+        MarkdownParagraphElement insertedParagraph) => false;
 
     public virtual MarkdownParagraphElement? MergeParagraphIntoPrevious(MarkdownParagraphElement paragraph) => null;
 

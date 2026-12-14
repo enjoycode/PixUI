@@ -301,33 +301,52 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     private bool InsertParagraphAfterCaret()
     {
         var activeParagraph = SelectionManager.ActiveParagraph;
-        if (activeParagraph == null || !SelectionManager.IsCaretAtEnd)
-            return false;
+        if (activeParagraph == null) return false;
 
-        foreach (var block in _blocks)
+        var topLevelBlock = FindTopLevelBlock(activeParagraph);
+        if (topLevelBlock == null) return false;
+
+        var insertedParagraph = CreateEmptyParagraphElement();
+        if (topLevelBlock != activeParagraph)
         {
-            var insertedParagraph = block.InsertParagraphAfter(activeParagraph);
-            if (insertedParagraph == null) continue;
+            if (!topLevelBlock.InsertParagraphAfter(activeParagraph, insertedParagraph))
+            {
+                insertedParagraph.Dispose();
+                return false;
+            }
 
-            _insertAnchorBlock = block.Block;
+            activeParagraph.SplitAtCaretInto(insertedParagraph);
+            _insertAnchorBlock = topLevelBlock.Block;
             SelectionManager.SetActiveParagraph(insertedParagraph);
-            insertedParagraph.CollapseSelectionToEnd();
             return true;
         }
 
-        var paragraph = new ParagraphBlock { Inline = new Markdig.Syntax.Inlines.ContainerInline() };
         var documentIndex = _document.IndexOf(activeParagraph.Block);
         if (documentIndex < 0)
+        {
+            insertedParagraph.Dispose();
             throw new InvalidOperationException("The active paragraph is not part of the Markdown document.");
+        }
 
-        _document.Insert(documentIndex + 1, paragraph);
-        var element = (MarkdownParagraphElement)MarkdownBlockElementFactory.Create(paragraph);
         var elementIndex = _blocks.IndexOf(activeParagraph);
-        _blocks.Insert(elementIndex + 1, element);
-        _insertAnchorBlock = element.Block;
-        SelectionManager.SetActiveParagraph(element);
-        element.CollapseSelectionToEnd();
+        if (elementIndex < 0)
+        {
+            insertedParagraph.Dispose();
+            throw new InvalidOperationException("The active paragraph is not part of the Markdown editor.");
+        }
+
+        _document.Insert(documentIndex + 1, insertedParagraph.Block);
+        _blocks.Insert(elementIndex + 1, insertedParagraph);
+        activeParagraph.SplitAtCaretInto(insertedParagraph);
+        _insertAnchorBlock = insertedParagraph.Block;
+        SelectionManager.SetActiveParagraph(insertedParagraph);
         return true;
+    }
+
+    private static MarkdownParagraphElement CreateEmptyParagraphElement()
+    {
+        var paragraph = new ParagraphBlock { Inline = new Markdig.Syntax.Inlines.ContainerInline() };
+        return (MarkdownParagraphElement)MarkdownBlockElementFactory.Create(paragraph);
     }
 
     internal bool MergeParagraphIntoPrevious(MarkdownParagraphElement paragraph)

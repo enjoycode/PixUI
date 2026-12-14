@@ -9,7 +9,7 @@ public sealed class DemoMarkdownEditor : View
             Spacing = 8,
             Children =
             [
-                new Text("Click a paragraph to edit. Enter at its end creates a block; Backspace at its start merges with the previous paragraph in the same container.")
+                new Text("Click a paragraph to edit. Enter splits it at the caret; Backspace at its start merges with the previous paragraph in the same container.")
                 {
                     TextColor = Colors.Gray
                 },

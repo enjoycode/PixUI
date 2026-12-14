@@ -17,8 +17,6 @@ public sealed class MarkdownSelectionManager
     public bool HasSelection =>
         ActiveParagraph != null && ActiveParagraph.SelectionStart != ActiveParagraph.SelectionEnd;
 
-    internal bool IsCaretAtEnd => ActiveParagraph?.IsCaretAtEnd ?? false;
-
     internal void SetActiveParagraph(MarkdownParagraphElement? paragraph)
     {
         if (ReferenceEquals(ActiveParagraph, paragraph)) return;

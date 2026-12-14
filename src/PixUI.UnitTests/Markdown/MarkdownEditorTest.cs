@@ -62,6 +62,46 @@ public sealed class MarkdownEditorTest
     }
 
     [Test]
+    public void ReturnSplitsFormattedTopLevelParagraphAtCaret()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor("Hello **world** again"),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
+            app.Window.PointerDown(0, paragraph.Top + 8);
+            app.Window.PointerUp(0, paragraph.Top + 8);
+            app.Window.KeyDown(Keys.Control | Keys.Home);
+            for (var i = 0; i < "Hello ".Length; i++)
+                app.Window.KeyDown(Keys.Right);
+
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+
+            Assert.That(editor.Blocks, Has.Count.EqualTo(2));
+            Assert.That(((MarkdownParagraphElement)editor.Blocks[0]).Text, Is.EqualTo("Hello "));
+            var suffix = (MarkdownParagraphElement)editor.Blocks[1];
+            Assert.That(suffix.Text, Is.EqualTo("world again"));
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(suffix));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(0));
+            Assert.That(editor.Markdown, Does.Contain("**world**"));
+
+            app.Window.InputText("!");
+            app.Pump();
+            Assert.That(suffix.Text, Is.EqualTo("!world again"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
     public void DragSelectionUsesParagraphHitTesting()
     {
         MarkdownEditor? editor = null;
@@ -287,6 +327,48 @@ public sealed class MarkdownEditorTest
             Assert.That(previous.Text, Is.EqualTo("firstsecond"));
             Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(previous));
             Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo("first".Length));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ReturnSplitsParagraphInsideTableCell()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(
+                """
+                | Name | Value |
+                | --- | --- |
+                | Try editing | Other |
+                """),
+            width: 360,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var table = editor!.Blocks[0];
+            var paragraph = table.GetEditableParagraphs().ElementAt(2);
+            app.Window.PointerDown(10, paragraph.Top + 8);
+            app.Window.PointerUp(10, paragraph.Top + 8);
+            app.Window.KeyDown(Keys.Control | Keys.Home);
+            for (var i = 0; i < "Try ".Length; i++)
+                app.Window.KeyDown(Keys.Right);
+
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+
+            var paragraphs = table.GetEditableParagraphs().ToArray();
+            Assert.That(paragraphs, Has.Length.EqualTo(5));
+            Assert.That(paragraphs[2], Is.SameAs(paragraph));
+            Assert.That(paragraphs[2].Text, Is.EqualTo("Try "));
+            Assert.That(paragraphs[3].Text, Is.EqualTo("editing"));
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraphs[3]));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(0));
         }
         finally
         {

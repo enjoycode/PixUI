@@ -164,7 +164,6 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     internal bool MoveCaretToParagraphEdge(bool toEnd) =>
         SetCaret(toEnd ? Text.Length : 0);
 
-    internal bool IsCaretAtEnd => _caretPosition == Text.Length && _selectionStart == _selectionEnd;
     internal bool IsCaretAtStart => _caretPosition == 0 && _selectionStart == _selectionEnd;
 
     public override void Dispose()
@@ -184,6 +183,46 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         _paragraph?.Dispose();
         RebuildParagraphLayout();
         SetCaret(caretPosition);
+    }
+
+    internal void SplitAtCaretInto(MarkdownParagraphElement suffix)
+    {
+        if (_selectionStart != _selectionEnd)
+            ReplaceText(_selectionStart, _selectionEnd, string.Empty);
+
+        var splitPosition = _caretPosition;
+        var prefixRuns = new List<TextRun>();
+        var suffixRuns = new List<TextRun>();
+        var textOffset = 0;
+        foreach (var run in _runs)
+        {
+            var prefixLength = Math.Clamp(splitPosition - textOffset, 0, run.Text.Length);
+            if (prefixLength > 0)
+                AppendRun(prefixRuns, run.Text[..prefixLength], run.Format, run.LinkUrl, run.LinkTitle);
+            if (prefixLength < run.Text.Length)
+                AppendRun(suffixRuns, run.Text[prefixLength..], run.Format, run.LinkUrl, run.LinkTitle);
+            textOffset += run.Text.Length;
+        }
+
+        _runs.Clear();
+        _runs.AddRange(prefixRuns);
+        EnsureRun();
+        suffix._runs.Clear();
+        suffix._runs.AddRange(suffixRuns);
+        suffix.EnsureRun();
+
+        _typingFormatOverride = null;
+        suffix._typingFormatOverride = null;
+        RebuildInlineTree();
+        suffix.RebuildInlineTree();
+
+        _paragraph?.Dispose();
+        RebuildParagraphLayout();
+        suffix._paragraph?.Dispose();
+        suffix.RebuildParagraphLayout();
+
+        _caretPosition = _selectionAnchor = _selectionStart = _selectionEnd = splitPosition;
+        suffix._caretPosition = suffix._selectionAnchor = suffix._selectionStart = suffix._selectionEnd = 0;
     }
 
     private IParagraph BuildParagraph(float width)
