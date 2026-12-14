@@ -100,6 +100,14 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
         }
     }
 
+    internal void PaintBoundaryCaret(ICanvas canvas, bool atTail)
+    {
+        const float caretWidth = 1.5f;
+        var left = atTail ? Math.Max(0, Width - caretWidth) : 0;
+        canvas.DrawRect(Rect.FromLTWH(left, 0, caretWidth, Height),
+            global::PixUI.Paint.Shared(Colors.Black));
+    }
+
     public override MarkdownHitTestResult? HitTest(float x, float y) =>
         HitTestCellParagraph(x, y);
 

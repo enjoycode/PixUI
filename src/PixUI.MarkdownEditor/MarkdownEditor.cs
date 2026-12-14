@@ -401,6 +401,17 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
             : null;
     }
 
+    internal void PaintTableBoundaryCaret(
+        ICanvas canvas,
+        MarkdownTableBlockElement table,
+        bool atTail)
+    {
+        canvas.Save();
+        canvas.Translate(0, table.Top);
+        table.PaintBoundaryCaret(canvas, atTail);
+        canvas.Restore();
+    }
+
     internal MarkdownParagraphElement? FindVerticalAdjacentEditableParagraph(
         MarkdownParagraphElement paragraph,
         bool previous,

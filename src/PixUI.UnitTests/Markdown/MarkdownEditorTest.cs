@@ -458,4 +458,65 @@ public sealed class MarkdownEditorTest
             app.Dispose();
         }
     }
+
+    [Test]
+    public void HorizontalArrowKeysStopAtTableHeadAndTail()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(
+                """
+                Before table
+
+                | A | B |
+                | --- | --- |
+                | Cell A | Cell B |
+
+                After table
+                """),
+            width: 360,
+            height: 240);
+
+        try
+        {
+            app.Pump();
+            var beforeTable = (MarkdownParagraphElement)editor!.Blocks[0];
+            var table = editor.Blocks[1];
+            var firstCell = table.GetEditableParagraphs().First();
+            var lastCell = table.GetEditableParagraphs().Last();
+            var afterTable = (MarkdownParagraphElement)editor.Blocks[2];
+
+            app.Window.PointerDown(10, firstCell.Top + 8);
+            app.Window.PointerUp(10, firstCell.Top + 8);
+            app.Window.KeyDown(Keys.Control | Keys.Home);
+            app.Window.KeyDown(Keys.Left);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(firstCell));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(0));
+            app.Pump();
+            using (var picture = app.Window.CapturePicture())
+                Assert.That(picture.CullRect.Height, Is.GreaterThan(0));
+
+            app.Window.KeyDown(Keys.Left);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(beforeTable));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(beforeTable.Text.Length));
+
+            app.Window.PointerDown(300, lastCell.Top + 8);
+            app.Window.PointerUp(300, lastCell.Top + 8);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Window.KeyDown(Keys.Right);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(lastCell));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(lastCell.Text.Length));
+            app.Pump();
+            using (var picture = app.Window.CapturePicture())
+                Assert.That(picture.CullRect.Height, Is.GreaterThan(0));
+
+            app.Window.KeyDown(Keys.Right);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(afterTable));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(0));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
 }
