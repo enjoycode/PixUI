@@ -375,4 +375,87 @@ public sealed class MarkdownEditorTest
             app.Dispose();
         }
     }
+
+    [Test]
+    public void ArrowKeysNavigateBetweenTopLevelParagraphBlocks()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor("First paragraph\n\nSecond paragraph"),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var previous = (MarkdownParagraphElement)editor!.Blocks[0];
+            var next = (MarkdownParagraphElement)editor.Blocks[1];
+            var nextY = next.Top + 8;
+
+            app.Window.PointerDown(0, nextY);
+            app.Window.PointerUp(0, nextY);
+            app.Window.KeyDown(Keys.Control | Keys.Home);
+            app.Window.KeyDown(Keys.Left);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(previous));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(previous.Text.Length));
+
+            app.Window.PointerDown(0, nextY);
+            app.Window.PointerUp(0, nextY);
+            app.Window.KeyDown(Keys.Control | Keys.Home);
+            app.Window.KeyDown(Keys.Up);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(previous));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.InRange(0, previous.Text.Length));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ArrowKeysNavigateFromParagraphIntoTableCell()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(
+                """
+                Above the table
+
+                | A | B |
+                | --- | --- |
+                | Cell A | Cell B |
+                """),
+            width: 360,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
+            var firstTableCell = editor.Blocks[1].GetEditableParagraphs().First();
+            var tableBodyCell = editor.Blocks[1].GetEditableParagraphs().ElementAt(2);
+            var paragraphY = paragraph.Top + 8;
+
+            app.Window.PointerDown(20, paragraphY);
+            app.Window.PointerUp(20, paragraphY);
+            app.Window.KeyDown(Keys.End);
+            app.Window.KeyDown(Keys.Right);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(firstTableCell));
+
+            app.Window.PointerDown(20, paragraphY);
+            app.Window.PointerUp(20, paragraphY);
+            app.Window.KeyDown(Keys.End);
+            app.Window.KeyDown(Keys.Down);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(firstTableCell));
+
+            app.Window.KeyDown(Keys.Down);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(tableBodyCell));
+            app.Window.KeyDown(Keys.Up);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(firstTableCell));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
 }

@@ -108,6 +108,43 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         return SetCaret(position);
     }
 
+    internal float GetCaretX()
+    {
+        if (_paragraph == null || Text.Length == 0) return 0;
+
+        var index = _caretPosition < Text.Length ? _caretPosition : Text.Length - 1;
+        var rect = _paragraph.GetRectForPosition(index, BoxHeightStyle.Max, BoxWidthStyle.Tight).Rect;
+        return _caretPosition < Text.Length ? rect.Left : rect.Right;
+    }
+
+    internal bool TryMoveCaretVertical(int delta, float desiredX, out bool atBoundary)
+    {
+        atBoundary = false;
+        if (_paragraph == null || _paragraph.Lines == 0)
+        {
+            atBoundary = true;
+            return false;
+        }
+
+        if (_selectionStart != _selectionEnd)
+            return SetCaret(delta < 0 ? _selectionStart : _selectionEnd);
+
+        var targetLine = GetLineAtPosition(_caretPosition) + delta;
+        if (targetLine < 0 || targetLine >= _paragraph.Lines)
+        {
+            atBoundary = true;
+            return false;
+        }
+
+        return MoveCaretToVisualLine(targetLine, desiredX);
+    }
+
+    internal bool MoveCaretToVerticalEdge(bool toEnd, float desiredX)
+    {
+        if (_paragraph == null || _paragraph.Lines == 0) return false;
+        return MoveCaretToVisualLine(toEnd ? _paragraph.Lines - 1 : 0, desiredX);
+    }
+
     internal bool InsertText(string text)
     {
         if (string.IsNullOrEmpty(text)) return false;
@@ -614,11 +651,28 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         for (var line = 0; line < _paragraph!.Lines; line++)
         {
             var metrics = _paragraph.GetLineMetricsAt(line);
-            if (position <= (int)metrics.EndIndex)
+            if (position < (int)metrics.EndIndex ||
+                (line == _paragraph.Lines - 1 && position <= (int)metrics.EndIndex))
                 return line;
         }
 
         return Math.Max(0, _paragraph.Lines - 1);
+    }
+
+    private bool MoveCaretToVisualLine(int line, float desiredX)
+    {
+        var text = Text;
+        var metrics = _paragraph!.GetLineMetricsAt(line);
+        var lineTop = 0f;
+        for (var i = 0; i < line; i++)
+            lineTop += (float)_paragraph.GetLineMetricsAt(i).Height;
+
+        var y = lineTop + (float)metrics.Height / 2;
+        var position = _paragraph.GetGlyphPositionAtCoordinate(desiredX, y).Position;
+        var start = Math.Clamp((int)metrics.StartIndex, 0, text.Length);
+        var end = Math.Clamp((int)metrics.EndIndex, start, text.Length);
+        position = Math.Clamp(position, start, end);
+        return SetCaret(ClampToTextElement(text, position));
     }
 
     private static int PreviousTextElementStart(string text, int position)

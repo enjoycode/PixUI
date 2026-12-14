@@ -275,6 +275,14 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
                 if (!SelectionManager.MoveCaret(1)) return;
                 RepaintSelectionOverlay();
                 break;
+            case Keys.Up:
+                if (!SelectionManager.MoveCaretVertical(-1)) return;
+                RepaintSelectionOverlay();
+                break;
+            case Keys.Down:
+                if (!SelectionManager.MoveCaretVertical(1)) return;
+                RepaintSelectionOverlay();
+                break;
             case Keys.Home:
                 if (!(e.Control || e.KeyData.HasFlag(Keys.Meta)
                         ? SelectionManager.MoveCaretToCellEdge(false)
@@ -380,6 +388,48 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
     private IEnumerable<MarkdownParagraphElement> GetEditableParagraphs() =>
         _blocks.SelectMany(block => block.GetEditableParagraphs());
+
+    internal MarkdownParagraphElement? FindAdjacentEditableParagraph(
+        MarkdownParagraphElement paragraph,
+        bool previous)
+    {
+        var paragraphs = GetEditableParagraphs().ToList();
+        var index = paragraphs.IndexOf(paragraph);
+        var adjacentIndex = index + (previous ? -1 : 1);
+        return index >= 0 && adjacentIndex >= 0 && adjacentIndex < paragraphs.Count
+            ? paragraphs[adjacentIndex]
+            : null;
+    }
+
+    internal MarkdownParagraphElement? FindVerticalAdjacentEditableParagraph(
+        MarkdownParagraphElement paragraph,
+        bool previous,
+        float globalX)
+    {
+        var candidates = GetEditableParagraphs()
+            .Where(candidate => !ReferenceEquals(candidate, paragraph) &&
+                                (previous
+                                    ? candidate.Top + candidate.Height <= paragraph.Top + 1
+                                    : candidate.Top >= paragraph.Top + paragraph.Height - 1))
+            .Select(candidate => new
+            {
+                Paragraph = candidate,
+                VerticalDistance = previous
+                    ? paragraph.Top - (candidate.Top + candidate.Height)
+                    : candidate.Top - (paragraph.Top + paragraph.Height),
+                HorizontalDistance = globalX < candidate.Left
+                    ? candidate.Left - globalX
+                    : globalX > candidate.Left + candidate.Width
+                        ? globalX - candidate.Left - candidate.Width
+                        : 0
+            });
+
+        return candidates
+            .OrderBy(candidate => candidate.VerticalDistance)
+            .ThenBy(candidate => candidate.HorizontalDistance)
+            .Select(candidate => candidate.Paragraph)
+            .FirstOrDefault();
+    }
 
     internal MarkdownBlockElement? FindTopLevelBlock(MarkdownParagraphElement paragraph) =>
         _blocks.FirstOrDefault(block => block.GetEditableParagraphs().Contains(paragraph));

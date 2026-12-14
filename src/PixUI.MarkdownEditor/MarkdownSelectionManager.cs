@@ -3,6 +3,7 @@ namespace PixUI.Markdown;
 public sealed class MarkdownSelectionManager
 {
     private readonly MarkdownEditor _editor;
+    private float? _preferredCaretX;
 
     internal MarkdownSelectionManager(MarkdownEditor editor)
     {
@@ -18,7 +19,12 @@ public sealed class MarkdownSelectionManager
         ActiveParagraph != null && ActiveParagraph.SelectionStart != ActiveParagraph.SelectionEnd;
 
     internal void SetActiveParagraph(MarkdownParagraphElement? paragraph)
+        => SetActiveParagraph(paragraph, preservePreferredCaretX: false);
+
+    private void SetActiveParagraph(MarkdownParagraphElement? paragraph, bool preservePreferredCaretX)
     {
+        if (!preservePreferredCaretX)
+            _preferredCaretX = null;
         if (ReferenceEquals(ActiveParagraph, paragraph)) return;
         ActiveParagraph?.ClearSelection();
         ActiveParagraph = paragraph;
@@ -46,25 +52,75 @@ public sealed class MarkdownSelectionManager
         _editor.RepaintSelectionOverlay();
     }
 
-    internal bool InsertText(string text) => ActiveParagraph?.InsertText(text) ?? false;
+    internal bool InsertText(string text)
+    {
+        _preferredCaretX = null;
+        return ActiveParagraph?.InsertText(text) ?? false;
+    }
 
     internal bool DeleteBackward()
     {
+        _preferredCaretX = null;
         var paragraph = ActiveParagraph;
         if (paragraph == null) return false;
         if (paragraph.DeleteBackward()) return true;
         return paragraph.IsCaretAtStart && _editor.MergeParagraphIntoPrevious(paragraph);
     }
 
-    internal bool DeleteForward() => ActiveParagraph?.DeleteForward() ?? false;
+    internal bool DeleteForward()
+    {
+        _preferredCaretX = null;
+        return ActiveParagraph?.DeleteForward() ?? false;
+    }
 
-    internal bool MoveCaret(int delta) => ActiveParagraph?.MoveCaret(delta) ?? false;
+    internal bool MoveCaret(int delta)
+    {
+        _preferredCaretX = null;
+        var paragraph = ActiveParagraph;
+        if (paragraph == null) return false;
+        if (paragraph.MoveCaret(delta)) return true;
 
-    internal bool MoveCaretToLineEdge(bool toEnd) =>
-        ActiveParagraph?.MoveCaretToLineEdge(toEnd) ?? false;
+        var next = _editor.FindAdjacentEditableParagraph(paragraph, delta < 0);
+        if (next == null) return false;
+        SetActiveParagraph(next);
+        next.MoveCaretToParagraphEdge(delta < 0);
+        return true;
+    }
+
+    internal bool MoveCaretVertical(int delta)
+    {
+        var paragraph = ActiveParagraph;
+        if (paragraph == null) return false;
+
+        if (HasSelection)
+        {
+            _preferredCaretX = null;
+            return paragraph.MoveCaret(delta < 0 ? -1 : 1);
+        }
+
+        var globalX = _preferredCaretX ?? paragraph.Left + paragraph.GetCaretX();
+        _preferredCaretX = globalX;
+        if (paragraph.TryMoveCaretVertical(delta, globalX - paragraph.Left, out var atBoundary))
+            return true;
+        if (!atBoundary) return false;
+
+        var adjacent = _editor.FindVerticalAdjacentEditableParagraph(paragraph, delta < 0, globalX);
+        if (adjacent == null) return false;
+
+        SetActiveParagraph(adjacent, preservePreferredCaretX: true);
+        adjacent.MoveCaretToVerticalEdge(delta < 0, globalX - adjacent.Left);
+        return true;
+    }
+
+    internal bool MoveCaretToLineEdge(bool toEnd)
+    {
+        _preferredCaretX = null;
+        return ActiveParagraph?.MoveCaretToLineEdge(toEnd) ?? false;
+    }
 
     internal bool MoveCaretToCellEdge(bool toEnd)
     {
+        _preferredCaretX = null;
         var paragraph = ActiveParagraph;
         if (paragraph == null) return false;
 
