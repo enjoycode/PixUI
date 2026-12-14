@@ -18,9 +18,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     private readonly MarkdownEditorDecorator _decoration;
     private readonly MarkdownEditorToolbar? _toolbar;
     private MarkdownDocument _document = new();
-    private MarkdownParagraphElement? _activeParagraph;
     private Block? _insertAnchorBlock;
-    private bool _isFocused;
 
     public MarkdownEditor(string markdown = "", bool showToolbar = false)
     {
@@ -37,11 +35,13 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         FocusNode.KeyDown += OnKeyDown;
 
         _decoration = new MarkdownEditorDecorator(this);
+        SelectionManager = new MarkdownSelectionManager(this);
         SetMarkdown(markdown);
     }
 
     public MouseRegion MouseRegion { get; }
     public FocusNode FocusNode { get; }
+    public MarkdownSelectionManager SelectionManager { get; }
     public IReadOnlyList<MarkdownBlockElement> Blocks => _readOnlyBlocks;
     public bool HasToolbar => _toolbar != null;
 
@@ -97,13 +97,13 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         }
     }
 
-    internal void PaintOverlay(ICanvas canvas)
+    internal void PaintOverlay(ICanvas canvas, MarkdownParagraphElement? activeParagraph, bool hasFocus)
     {
         foreach (var block in _blocks)
         {
             canvas.Save();
             canvas.Translate(0, block.Top);
-            block.PaintOverlay(canvas);
+            block.PaintOverlay(canvas, activeParagraph, hasFocus);
             canvas.Restore();
         }
     }
@@ -111,6 +111,8 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     protected override void DisposeInternal()
     {
         _toolbar?.Dispose();
+        SelectionManager.SetActiveParagraph(null);
+        SelectionManager.SetFocused(false);
         foreach (var block in _blocks)
             block.Dispose();
         _blocks.Clear();
@@ -133,6 +135,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     private void SetMarkdown(string markdown)
     {
         ArgumentNullException.ThrowIfNull(markdown);
+        SelectionManager.SetActiveParagraph(null);
 
         var document = Markdig.Markdown.Parse(markdown, _pipeline);
         var blocks = new List<MarkdownBlockElement>();
@@ -160,16 +163,15 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         _blocks.Clear();
         _blocks.AddRange(blocks);
         _document = document;
-        _activeParagraph = GetEditableParagraphs().FirstOrDefault();
-        _insertAnchorBlock = _activeParagraph == null
+        SelectionManager.SetActiveParagraph(GetEditableParagraphs().FirstOrDefault());
+        _insertAnchorBlock = SelectionManager.ActiveParagraph == null
             ? _blocks.LastOrDefault()?.Block
-            : FindTopLevelBlock(_activeParagraph)?.Block;
-        SetFocusedParagraph(_isFocused ? _activeParagraph : null);
+            : FindTopLevelBlock(SelectionManager.ActiveParagraph)?.Block;
 
         if (IsMounted)
         {
             Relayout();
-            _decoration.Repaint();
+            RepaintSelectionOverlay();
         }
     }
 
@@ -207,14 +209,11 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
                         hitResult.Target as MarkdownParagraphElement;
         if (paragraph != null)
         {
-            _activeParagraph = paragraph;
-            SetFocusedParagraph(paragraph);
-            paragraph.BeginSelection(hitResult.X, hitResult.Y);
-            _decoration.Repaint();
+            SelectionManager.BeginSelection(paragraph, hitResult.X, hitResult.Y);
         }
         else
         {
-            _decoration.Repaint();
+            RepaintSelectionOverlay();
         }
     }
 
@@ -225,21 +224,19 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         if (_toolbar is { } toolbar && toolbar.SetHovered(toolbar.HitTest(e.X, e.Y)))
             Repaint();
 
-        if (e.Buttons != PointerButtons.Left || _activeParagraph == null) return;
+        if (e.Buttons != PointerButtons.Left || SelectionManager.ActiveParagraph is not { } paragraph) return;
 
-        var paragraph = _activeParagraph;
         var localY = Math.Clamp(e.Y - paragraph.Top, 0, paragraph.Height);
         var localX = Math.Clamp(e.X - paragraph.Left, 0, paragraph.Width);
-        paragraph.UpdateSelection(localX, localY);
-        _decoration.Repaint();
+        SelectionManager.UpdateSelection(localX, localY);
     }
 
     private void OnFocusChanged(FocusChangedEvent e)
     {
-        _isFocused = e.IsFocused;
         if (e.IsFocused)
         {
-            _activeParagraph ??= GetEditableParagraphs().FirstOrDefault();
+            SelectionManager.SetActiveParagraph(
+                SelectionManager.ActiveParagraph ?? GetEditableParagraphs().FirstOrDefault());
             e.Window.StartTextInput();
         }
         else
@@ -247,45 +244,48 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
             e.Window.StopTextInput();
         }
 
-        SetFocusedParagraph(e.IsFocused ? _activeParagraph : null);
-        _decoration.Repaint();
+        SelectionManager.SetFocused(e.IsFocused);
     }
 
     private void OnTextInput(string text)
     {
-        if (_activeParagraph == null || !_activeParagraph.InsertText(text)) return;
+        if (!SelectionManager.InsertText(text)) return;
         InvalidateTextAndOverlay();
     }
 
     private void OnKeyDown(KeyEvent e)
     {
-        if (_activeParagraph == null) return;
+        if (SelectionManager.ActiveParagraph == null) return;
 
         switch (e.KeyCode)
         {
             case Keys.Back:
-                if (!_activeParagraph.DeleteBackward()) return;
+                if (!SelectionManager.DeleteBackward()) return;
                 InvalidateTextAndOverlay();
                 break;
             case Keys.Delete:
-                if (!_activeParagraph.DeleteForward()) return;
+                if (!SelectionManager.DeleteForward()) return;
                 InvalidateTextAndOverlay();
                 break;
             case Keys.Left:
-                if (!_activeParagraph.MoveCaret(-1)) return;
-                _decoration.Repaint();
+                if (!SelectionManager.MoveCaret(-1)) return;
+                RepaintSelectionOverlay();
                 break;
             case Keys.Right:
-                if (!_activeParagraph.MoveCaret(1)) return;
-                _decoration.Repaint();
+                if (!SelectionManager.MoveCaret(1)) return;
+                RepaintSelectionOverlay();
                 break;
             case Keys.Home:
-                if (!_activeParagraph.MoveCaretToLineEdge(false)) return;
-                _decoration.Repaint();
+                if (!(e.Control || e.KeyData.HasFlag(Keys.Meta)
+                        ? SelectionManager.MoveCaretToCellEdge(false)
+                        : SelectionManager.MoveCaretToLineEdge(false))) return;
+                RepaintSelectionOverlay();
                 break;
             case Keys.End:
-                if (!_activeParagraph.MoveCaretToLineEdge(true)) return;
-                _decoration.Repaint();
+                if (!(e.Control || e.KeyData.HasFlag(Keys.Meta)
+                        ? SelectionManager.MoveCaretToCellEdge(true)
+                        : SelectionManager.MoveCaretToLineEdge(true))) return;
+                RepaintSelectionOverlay();
                 break;
             case Keys.Return:
                 if (!InsertParagraphAfterCaret()) return;
@@ -300,54 +300,49 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
     private bool InsertParagraphAfterCaret()
     {
-        if (_activeParagraph == null || !_activeParagraph.IsCaretAtEnd)
+        var activeParagraph = SelectionManager.ActiveParagraph;
+        if (activeParagraph == null || !SelectionManager.IsCaretAtEnd)
             return false;
 
         foreach (var block in _blocks)
         {
-            var insertedParagraph = block.InsertParagraphAfter(_activeParagraph);
+            var insertedParagraph = block.InsertParagraphAfter(activeParagraph);
             if (insertedParagraph == null) continue;
 
-            _activeParagraph = insertedParagraph;
             _insertAnchorBlock = block.Block;
+            SelectionManager.SetActiveParagraph(insertedParagraph);
             insertedParagraph.CollapseSelectionToEnd();
-            SetFocusedParagraph(insertedParagraph);
             return true;
         }
 
         var paragraph = new ParagraphBlock { Inline = new Markdig.Syntax.Inlines.ContainerInline() };
-        var documentIndex = _document.IndexOf(_activeParagraph.Block);
+        var documentIndex = _document.IndexOf(activeParagraph.Block);
         if (documentIndex < 0)
             throw new InvalidOperationException("The active paragraph is not part of the Markdown document.");
 
         _document.Insert(documentIndex + 1, paragraph);
         var element = (MarkdownParagraphElement)MarkdownBlockElementFactory.Create(paragraph);
-        var elementIndex = _blocks.IndexOf(_activeParagraph);
+        var elementIndex = _blocks.IndexOf(activeParagraph);
         _blocks.Insert(elementIndex + 1, element);
-        _activeParagraph = element;
         _insertAnchorBlock = element.Block;
+        SelectionManager.SetActiveParagraph(element);
         element.CollapseSelectionToEnd();
-        SetFocusedParagraph(element);
         return true;
-    }
-
-    private void SetFocusedParagraph(MarkdownParagraphElement? paragraph)
-    {
-        foreach (var item in GetEditableParagraphs())
-            item.SetFocused(ReferenceEquals(item, paragraph));
     }
 
     private IEnumerable<MarkdownParagraphElement> GetEditableParagraphs() =>
         _blocks.SelectMany(block => block.GetEditableParagraphs());
 
-    private MarkdownBlockElement? FindTopLevelBlock(MarkdownParagraphElement paragraph) =>
+    internal MarkdownBlockElement? FindTopLevelBlock(MarkdownParagraphElement paragraph) =>
         _blocks.FirstOrDefault(block => block.GetEditableParagraphs().Contains(paragraph));
+
+    internal void RepaintSelectionOverlay() => _decoration.Repaint();
 
     private void InvalidateTextAndOverlay()
     {
         Relayout();
         Repaint();
-        _decoration.Repaint();
+        RepaintSelectionOverlay();
     }
 
     public void ToggleBold() => ToggleInlineFormat(paragraph => paragraph.ToggleBold());
@@ -377,9 +372,8 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         var paragraph = new ParagraphBlock { Inline = new Markdig.Syntax.Inlines.ContainerInline() };
         var element = (MarkdownParagraphElement)MarkdownBlockElementFactory.Create(paragraph);
         InsertBlock(paragraph, element);
-        _activeParagraph = element;
+        SelectionManager.SetActiveParagraph(element);
         element.CollapseSelectionToEnd();
-        SetFocusedParagraph(_isFocused ? element : null);
     }
 
     private void PerformToolbarAction(MarkdownToolbarAction action)
@@ -414,11 +408,12 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
     private void ToggleInlineFormat(Func<MarkdownParagraphElement, bool> toggle)
     {
-        if (_activeParagraph == null || !toggle(_activeParagraph)) return;
-        if (_activeParagraph.SelectionStart != _activeParagraph.SelectionEnd)
+        var paragraph = SelectionManager.ActiveParagraph;
+        if (paragraph == null || !toggle(paragraph)) return;
+        if (SelectionManager.HasSelection)
             InvalidateTextAndOverlay();
         else
-            _decoration.Repaint();
+            RepaintSelectionOverlay();
     }
 
     private void InsertMarkdownBlock(string markdown)
@@ -461,7 +456,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         {
             Relayout();
             Repaint();
-            _decoration.Repaint();
+            RepaintSelectionOverlay();
         }
     }
 

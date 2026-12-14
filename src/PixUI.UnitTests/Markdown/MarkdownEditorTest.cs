@@ -203,6 +203,13 @@ public sealed class MarkdownEditorTest
             app.Pump();
             Assert.That(editor.Markdown, Does.Contain("cell text!"));
 
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraph));
+            Assert.That(editor.SelectionManager.HasFocus, Is.True);
+            app.Window.KeyDown(Keys.Control | Keys.Home);
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(0));
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(paragraph.Text.Length));
+
             app.Window.KeyDown(Keys.Return);
             app.Pump();
             Assert.That(editor.Blocks, Has.Count.EqualTo(1));
@@ -212,6 +219,13 @@ public sealed class MarkdownEditorTest
             app.Pump();
             var nextParagraph = table.GetEditableParagraphs().ElementAt(3);
             Assert.That(nextParagraph.Text, Is.EqualTo("next"));
+
+            app.Window.KeyDown(Keys.Control | Keys.Home);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraph));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(0));
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(nextParagraph));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(nextParagraph.Text.Length));
 
             var nextY = nextParagraph.Top + 8;
             app.Window.PointerDown(10, nextY);

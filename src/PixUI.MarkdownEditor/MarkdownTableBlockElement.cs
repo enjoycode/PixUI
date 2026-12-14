@@ -89,13 +89,13 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
                     yield return paragraph;
     }
 
-    public override void PaintOverlay(ICanvas canvas)
+    public override void PaintOverlay(ICanvas canvas, MarkdownParagraphElement? activeParagraph, bool hasFocus)
     {
         foreach (var paragraph in GetEditableParagraphs())
         {
             canvas.Save();
             canvas.Translate(paragraph.Left, paragraph.Top - Top);
-            paragraph.PaintOverlay(canvas);
+            paragraph.PaintOverlay(canvas, activeParagraph, hasFocus);
             canvas.Restore();
         }
     }
@@ -117,6 +117,19 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
             var element = new MarkdownParagraphElement(newBlock);
             cell.Paragraphs.Insert(paragraphIndex + 1, element);
             return element;
+        }
+
+        return null;
+    }
+
+    public override IReadOnlyList<MarkdownParagraphElement>? GetParagraphsInContainer(
+        MarkdownParagraphElement paragraph)
+    {
+        foreach (var row in _rows)
+        foreach (var cell in row.Cells)
+        {
+            if (cell.Paragraphs.Contains(paragraph))
+                return cell.Paragraphs;
         }
 
         return null;

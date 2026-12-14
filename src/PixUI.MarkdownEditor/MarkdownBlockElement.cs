@@ -25,9 +25,12 @@ public abstract class MarkdownBlockElement : IDisposable
         yield break;
     }
 
-    public virtual void PaintOverlay(ICanvas canvas) { }
+    public virtual void PaintOverlay(ICanvas canvas, MarkdownParagraphElement? activeParagraph, bool hasFocus) { }
 
     public virtual MarkdownParagraphElement? InsertParagraphAfter(MarkdownParagraphElement paragraph) => null;
+
+    public virtual IReadOnlyList<MarkdownParagraphElement>? GetParagraphsInContainer(
+        MarkdownParagraphElement paragraph) => null;
 }
 
 public readonly struct MarkdownHitTestResult

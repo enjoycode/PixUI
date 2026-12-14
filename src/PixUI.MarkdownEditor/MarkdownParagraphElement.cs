@@ -14,7 +14,6 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     private int _selectionAnchor;
     private int _selectionStart;
     private int _selectionEnd;
-    private bool _isFocused;
     private InlineFormat? _typingFormatOverride;
 
     public MarkdownParagraphElement(ParagraphBlock block) : base(block)
@@ -53,23 +52,17 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
             ? new MarkdownHitTestResult(this, x, y)
             : null;
 
-    internal void SetFocused(bool focused)
-    {
-        if (_isFocused == focused) return;
-        _isFocused = focused;
-    }
-
     public override IEnumerable<MarkdownParagraphElement> GetEditableParagraphs()
     {
         yield return this;
     }
 
-    public override void PaintOverlay(ICanvas canvas)
+    public override void PaintOverlay(ICanvas canvas, MarkdownParagraphElement? activeParagraph, bool hasFocus)
     {
         if (_paragraph == null) return;
         if (_selectionStart != _selectionEnd)
             PaintSelection(canvas);
-        if (_isFocused)
+        if (hasFocus && ReferenceEquals(activeParagraph, this))
             PaintCaret(canvas);
     }
 
@@ -161,6 +154,15 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     {
         _caretPosition = _selectionAnchor = _selectionStart = _selectionEnd = Text.Length;
     }
+
+    internal void ClearSelection()
+    {
+        _typingFormatOverride = null;
+        _selectionAnchor = _selectionStart = _selectionEnd = _caretPosition;
+    }
+
+    internal bool MoveCaretToParagraphEdge(bool toEnd) =>
+        SetCaret(toEnd ? Text.Length : 0);
 
     internal bool IsCaretAtEnd => _caretPosition == Text.Length && _selectionStart == _selectionEnd;
 
