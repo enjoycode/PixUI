@@ -22,6 +22,7 @@
         <ProjectReference Include="..\PixUI.LiveCharts.Widgets\PixUI.LiveCharts.Widgets.csproj" />
         <ProjectReference Include="..\PixUI.LiveCharts\PixUI.LiveCharts.csproj"/>
         <ProjectReference Include="..\PixUI.Misc\PixUI.Misc.csproj"/>
+        <ProjectReference Include="..\PixUI.MarkdownEditor\PixUI.MarkdownEditor.csproj" />
 <!--        <ProjectReference Include="..\PixUI.PdfViewer\PixUI.PdfViewer.csproj"/>-->
         <ProjectReference Include="..\PixUI\PixUI.csproj"/>
     </ItemGroup>
@@ -122,6 +123,8 @@
         <EmbeddedResource Include="Resources\Demos\Other\DemoChatBox.cs" />
         <Compile Remove="Resources\Demos\Other\DemoMermaid.cs" />
         <EmbeddedResource Include="Resources\Demos\Other\DemoMermaid.cs" />
+        <Compile Remove="Resources\Demos\Other\DemoMarkdownEditor.cs" />
+        <EmbeddedResource Include="Resources\Demos\Other\DemoMarkdownEditor.cs" />
     </ItemGroup>
 
 </Project>

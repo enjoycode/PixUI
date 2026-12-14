@@ -1,0 +1,623 @@
+using System.Globalization;
+using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
+
+namespace PixUI.Markdown;
+
+public sealed class MarkdownParagraphElement : MarkdownBlockElement
+{
+    private readonly ParagraphBlock _paragraphBlock;
+    private readonly List<TextRun> _runs = [];
+    private IParagraph? _paragraph;
+    private float _availableWidth;
+    private int _caretPosition;
+    private int _selectionAnchor;
+    private int _selectionStart;
+    private int _selectionEnd;
+    private bool _isFocused;
+    private InlineFormat? _typingFormatOverride;
+
+    public MarkdownParagraphElement(ParagraphBlock block) : base(block)
+    {
+        _paragraphBlock = block;
+        ReadInline(block.Inline, InlineFormat.None, null);
+        EnsureRun();
+    }
+
+    public string Text => string.Concat(_runs.Select(run => run.Text));
+    public int CaretPosition => _caretPosition;
+    public int SelectionStart => _selectionStart;
+    public int SelectionEnd => _selectionEnd;
+    internal float Left { get; set; }
+
+    public override void Layout(float availableWidth)
+    {
+        _availableWidth = Math.Max(1, availableWidth);
+        _paragraph?.Dispose();
+        _paragraph = BuildParagraph(_availableWidth);
+        Width = _availableWidth;
+        Height = Math.Max(Theme.FontSize + 6, _paragraph.Height);
+    }
+
+    public override void Paint(ICanvas canvas)
+    {
+        if (_paragraph == null)
+            Layout(Math.Max(1, Width));
+
+        canvas.DrawParagraph(_paragraph!, 0, 0);
+        PaintStrikethrough(canvas);
+    }
+
+    public override MarkdownHitTestResult? HitTest(float x, float y) =>
+        x >= 0 && x <= Width && y >= 0 && y <= Height
+            ? new MarkdownHitTestResult(this, x, y)
+            : null;
+
+    internal void SetFocused(bool focused)
+    {
+        if (_isFocused == focused) return;
+        _isFocused = focused;
+    }
+
+    public override IEnumerable<MarkdownParagraphElement> GetEditableParagraphs()
+    {
+        yield return this;
+    }
+
+    public override void PaintOverlay(ICanvas canvas)
+    {
+        if (_paragraph == null) return;
+        if (_selectionStart != _selectionEnd)
+            PaintSelection(canvas);
+        if (_isFocused)
+            PaintCaret(canvas);
+    }
+
+    internal void BeginSelection(float x, float y)
+    {
+        _typingFormatOverride = null;
+        var position = GetPositionAt(x, y);
+        _caretPosition = _selectionAnchor = position;
+        _selectionStart = _selectionEnd = position;
+    }
+
+    internal void UpdateSelection(float x, float y)
+    {
+        _typingFormatOverride = null;
+        var position = GetPositionAt(x, y);
+        _caretPosition = position;
+        _selectionStart = Math.Min(_selectionAnchor, position);
+        _selectionEnd = Math.Max(_selectionAnchor, position);
+    }
+
+    internal bool MoveCaret(int delta)
+    {
+        var text = Text;
+        var position = _caretPosition;
+
+        if (_selectionStart != _selectionEnd)
+            position = delta < 0 ? _selectionStart : _selectionEnd;
+        else if (delta < 0)
+            position = PreviousTextElementStart(text, position);
+        else
+            position = NextTextElementStart(text, position);
+
+        return SetCaret(position);
+    }
+
+    internal bool MoveCaretToLineEdge(bool toEnd)
+    {
+        if (_paragraph == null || _paragraph.Lines == 0) return false;
+
+        var line = GetLineAtPosition(_caretPosition);
+        var metrics = _paragraph.GetLineMetricsAt(line);
+        var position = toEnd ? (int)metrics.EndIndex : (int)metrics.StartIndex;
+        return SetCaret(position);
+    }
+
+    internal bool InsertText(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return false;
+
+        ReplaceText(_selectionStart, _selectionEnd, text);
+        return true;
+    }
+
+    internal bool ToggleBold() => ToggleFormat(InlineFormat.Bold);
+
+    internal bool ToggleItalic() => ToggleFormat(InlineFormat.Italic);
+
+    internal bool ToggleStrikethrough() => ToggleFormat(InlineFormat.Strike);
+
+    internal bool DeleteBackward()
+    {
+        if (_selectionStart != _selectionEnd)
+        {
+            ReplaceText(_selectionStart, _selectionEnd, string.Empty);
+            return true;
+        }
+
+        if (_caretPosition == 0) return false;
+        var start = PreviousTextElementStart(Text, _caretPosition);
+        ReplaceText(start, _caretPosition, string.Empty);
+        return true;
+    }
+
+    internal bool DeleteForward()
+    {
+        if (_selectionStart != _selectionEnd)
+        {
+            ReplaceText(_selectionStart, _selectionEnd, string.Empty);
+            return true;
+        }
+
+        var end = NextTextElementStart(Text, _caretPosition);
+        if (end == _caretPosition) return false;
+        ReplaceText(_caretPosition, end, string.Empty);
+        return true;
+    }
+
+    internal void CollapseSelectionToEnd()
+    {
+        _caretPosition = _selectionAnchor = _selectionStart = _selectionEnd = Text.Length;
+    }
+
+    internal bool IsCaretAtEnd => _caretPosition == Text.Length && _selectionStart == _selectionEnd;
+
+    public override void Dispose()
+    {
+        _paragraph?.Dispose();
+        _paragraph = null;
+    }
+
+    private IParagraph BuildParagraph(float width)
+    {
+        using var paragraphStyle = ParagraphStyle.Create();
+        using var defaultStyle = CreateTextStyle(InlineFormat.None, null);
+        paragraphStyle.TextStyle = defaultStyle;
+        paragraphStyle.Height = 1;
+
+        using var builder = ParagraphBuilder.Create(paragraphStyle);
+        foreach (var run in _runs)
+        {
+            if (run.Text.Length == 0) continue;
+
+            using var style = CreateTextStyle(run.Format, run.LinkUrl);
+            builder.PushStyle(style);
+            builder.AddText(run.Text.AsSpan());
+            builder.Pop();
+        }
+
+        var paragraph = builder.Build();
+        paragraph.Layout(width);
+        return paragraph;
+    }
+
+    private static ITextStyle CreateTextStyle(InlineFormat format, string? linkUrl)
+    {
+        var style = TextStyle.Create();
+        style.FontSize = Theme.FontSize;
+        style.Color = linkUrl != null ? Colors.Blue : (format & InlineFormat.Code) != 0 ? Colors.DarkGray : Theme.TextColor;
+        style.FontStyle = new FontStyle(
+            (format & InlineFormat.Bold) != 0 ? FontWeight.Bold : FontWeight.Normal,
+            (format & InlineFormat.Italic) != 0 ? FontSlant.Italic : FontSlant.Upright);
+        return style;
+    }
+
+    private void PaintSelection(ICanvas canvas)
+    {
+        var paint = global::PixUI.Paint.Shared(new Color(167, 209, 255, 50));
+        var rects = new List<Rect>();
+
+        for (var index = _selectionStart; index < _selectionEnd; index++)
+        {
+            var rect = _paragraph!.GetRectForPosition(index, BoxHeightStyle.Max, BoxWidthStyle.Tight).Rect;
+            if (rect.Width <= 0 || rect.Height <= 0) continue;
+
+            var adjacent = rects.FindIndex(existing =>
+                Math.Abs(existing.Top - rect.Top) < 1 &&
+                Math.Abs(existing.Bottom - rect.Bottom) < 1 &&
+                rect.Left <= existing.Right + 1 &&
+                rect.Right >= existing.Left - 1);
+            if (adjacent < 0)
+            {
+                rects.Add(rect);
+                continue;
+            }
+
+            var previous = rects[adjacent];
+            var left = Math.Min(previous.Left, rect.Left);
+            var top = Math.Min(previous.Top, rect.Top);
+            var right = Math.Max(previous.Right, rect.Right);
+            var bottom = Math.Max(previous.Bottom, rect.Bottom);
+            rects[adjacent] = Rect.FromLTWH(left, top, right - left, bottom - top);
+        }
+
+        foreach (var rect in rects)
+            canvas.DrawRect(rect, paint);
+    }
+
+    private void PaintCaret(ICanvas canvas)
+    {
+        var text = Text;
+        Rect caret;
+        if (text.Length == 0)
+        {
+            var lineHeight = _paragraph!.Lines == 0
+                ? Height
+                : (float)_paragraph.GetLineMetricsAt(0).Height;
+            caret = Rect.FromLTWH(0, 0, 1.5f, Math.Max(1, lineHeight));
+        }
+        else if (_caretPosition < text.Length)
+        {
+            var box = _paragraph!.GetRectForPosition(_caretPosition, BoxHeightStyle.Max, BoxWidthStyle.Tight).Rect;
+            caret = Rect.FromLTWH(box.Left, box.Top, 1.5f, Math.Max(1, box.Height));
+        }
+        else
+        {
+            var index = text.Length - 1;
+            var box = _paragraph!.GetRectForPosition(index, BoxHeightStyle.Max, BoxWidthStyle.Tight).Rect;
+            caret = Rect.FromLTWH(box.Right, box.Top, 1.5f, Math.Max(1, box.Height));
+        }
+
+        canvas.DrawRect(caret, global::PixUI.Paint.Shared(Colors.Black));
+    }
+
+    private void PaintStrikethrough(ICanvas canvas)
+    {
+        var paint = global::PixUI.Paint.Shared(Theme.TextColor, PaintStyle.Stroke, 1);
+        var offset = 0;
+        foreach (var run in _runs)
+        {
+            if ((run.Format & InlineFormat.Strike) != 0)
+            {
+                foreach (var characterStart in StringInfo.ParseCombiningCharacters(run.Text))
+                {
+                    var rect = _paragraph!.GetRectForPosition(offset + characterStart,
+                        BoxHeightStyle.Max, BoxWidthStyle.Tight).Rect;
+                    if (rect.Width <= 0 || rect.Height <= 0) continue;
+
+                    var y = rect.Top + rect.Height * 0.55f;
+                    canvas.DrawLine(rect.Left, y, rect.Right, y, paint);
+                }
+            }
+
+            offset += run.Text.Length;
+        }
+    }
+
+    private int GetPositionAt(float x, float y)
+    {
+        if (_paragraph == null || Text.Length == 0) return 0;
+        var position = _paragraph.GetGlyphPositionAtCoordinate(x, y).Position;
+        return ClampToTextElement(Text, Math.Clamp(position, 0, Text.Length));
+    }
+
+    private bool SetCaret(int position)
+    {
+        position = ClampToTextElement(Text, Math.Clamp(position, 0, Text.Length));
+        if (_caretPosition == position && _selectionStart == _selectionEnd) return false;
+        _typingFormatOverride = null;
+        _caretPosition = _selectionAnchor = _selectionStart = _selectionEnd = position;
+        return true;
+    }
+
+    private void ReplaceText(int start, int end, string replacement)
+    {
+        var oldText = Text;
+        start = ClampToTextElement(oldText, Math.Clamp(start, 0, oldText.Length));
+        end = ClampToTextElement(oldText, Math.Clamp(end, start, oldText.Length));
+
+        var runs = new List<TextRun>();
+        var textOffset = 0;
+        var insertionStyle = GetStyleAt(start);
+        if (_typingFormatOverride is { } typingFormat)
+            insertionStyle = new TextRun(insertionStyle.Text, typingFormat,
+                insertionStyle.LinkUrl, insertionStyle.LinkTitle);
+        var inserted = false;
+
+        foreach (var run in _runs)
+        {
+            var runStart = textOffset;
+            var runEnd = runStart + run.Text.Length;
+            textOffset = runEnd;
+
+            var prefixEnd = Math.Min(runEnd, start);
+            if (prefixEnd > runStart)
+                AppendRun(runs, run.Text[..(prefixEnd - runStart)], run.Format, run.LinkUrl, run.LinkTitle);
+
+            if (!inserted && start <= runEnd)
+            {
+                if (replacement.Length > 0)
+                    AppendRun(runs, replacement, insertionStyle.Format,
+                        insertionStyle.LinkUrl, insertionStyle.LinkTitle);
+                inserted = true;
+            }
+
+            var suffixStart = Math.Max(runStart, end);
+            if (suffixStart < runEnd)
+                AppendRun(runs, run.Text[(suffixStart - runStart)..], run.Format, run.LinkUrl, run.LinkTitle);
+        }
+
+        if (!inserted && replacement.Length > 0)
+            AppendRun(runs, replacement, insertionStyle.Format,
+                insertionStyle.LinkUrl, insertionStyle.LinkTitle);
+
+        _runs.Clear();
+        _runs.AddRange(runs);
+        EnsureRun();
+        RebuildInlineTree();
+
+        _caretPosition = start + replacement.Length;
+        _selectionAnchor = _selectionStart = _selectionEnd = _caretPosition;
+        _paragraph?.Dispose();
+        RebuildParagraphLayout();
+    }
+
+    private bool ToggleFormat(InlineFormat format)
+    {
+        if (_selectionStart == _selectionEnd)
+        {
+            var current = _typingFormatOverride ?? GetStyleAt(_caretPosition).Format;
+            _typingFormatOverride = current ^ format;
+            return true;
+        }
+
+        var applyFormat = false;
+        var offset = 0;
+        foreach (var run in _runs)
+        {
+            var end = offset + run.Text.Length;
+            if (end > _selectionStart && offset < _selectionEnd && (run.Format & format) == 0)
+            {
+                applyFormat = true;
+                break;
+            }
+
+            offset = end;
+        }
+
+        var transformed = new List<TextRun>();
+        offset = 0;
+        foreach (var run in _runs)
+        {
+            var runStart = offset;
+            var runEnd = runStart + run.Text.Length;
+            offset = runEnd;
+
+            var selectedStart = Math.Max(runStart, _selectionStart);
+            var selectedEnd = Math.Min(runEnd, _selectionEnd);
+            if (selectedStart >= selectedEnd)
+            {
+                AppendRun(transformed, run.Text, run.Format, run.LinkUrl, run.LinkTitle);
+                continue;
+            }
+
+            if (selectedStart > runStart)
+                AppendRun(transformed, run.Text[..(selectedStart - runStart)],
+                    run.Format, run.LinkUrl, run.LinkTitle);
+
+            var selectedFormat = applyFormat ? run.Format | format : run.Format & ~format;
+            AppendRun(transformed, run.Text[(selectedStart - runStart)..(selectedEnd - runStart)],
+                selectedFormat, run.LinkUrl, run.LinkTitle);
+
+            if (selectedEnd < runEnd)
+                AppendRun(transformed, run.Text[(selectedEnd - runStart)..],
+                    run.Format, run.LinkUrl, run.LinkTitle);
+        }
+
+        _runs.Clear();
+        _runs.AddRange(transformed);
+        EnsureRun();
+        _typingFormatOverride = null;
+        RebuildInlineTree();
+        _paragraph?.Dispose();
+        RebuildParagraphLayout();
+        return true;
+    }
+
+    private void RebuildParagraphLayout()
+    {
+        _paragraph = _availableWidth > 0 ? BuildParagraph(_availableWidth) : null;
+        if (_paragraph == null) return;
+
+        Width = _availableWidth;
+        Height = Math.Max(Theme.FontSize + 6, _paragraph.Height);
+    }
+
+    private TextRun GetStyleAt(int position)
+    {
+        var offset = 0;
+        foreach (var run in _runs)
+        {
+            if (position <= offset + run.Text.Length)
+                return run;
+            offset += run.Text.Length;
+        }
+
+        return _runs.Count == 0
+            ? new TextRun(string.Empty, InlineFormat.None, null, null)
+            : _runs[^1];
+    }
+
+    private void ReadInline(ContainerInline? container, InlineFormat format, (string? Url, string? Title)? link)
+    {
+        if (container == null) return;
+
+        for (var inline = container.FirstChild; inline != null; inline = inline.NextSibling)
+        {
+            switch (inline)
+            {
+                case LiteralInline literal:
+                    AppendRun(_runs, literal.Content.ToString(), format, link?.Url, link?.Title);
+                    break;
+                case EmphasisInline emphasis:
+                    ReadInline(emphasis, ApplyEmphasis(format, emphasis), link);
+                    break;
+                case CodeInline code:
+                    AppendRun(_runs, code.Content.ToString(), format | InlineFormat.Code, link?.Url, link?.Title);
+                    break;
+                case LineBreakInline:
+                    AppendRun(_runs, "\n", format, link?.Url, link?.Title);
+                    break;
+                case LinkInline linkInline:
+                    if (linkInline.FirstChild != null)
+                        ReadInline(linkInline, format, (linkInline.Url, linkInline.Title));
+                    else
+                        AppendRun(_runs, linkInline.Url ?? string.Empty, format, linkInline.Url, linkInline.Title);
+                    break;
+                case HtmlInline html:
+                    AppendRun(_runs, html.Tag, format, link?.Url, link?.Title);
+                    break;
+                case ContainerInline nested:
+                    ReadInline(nested, format, link);
+                    break;
+                default:
+                    throw new NotSupportedException($"Markdown inline type '{inline.GetType().Name}' is not supported.");
+            }
+        }
+    }
+
+    private static InlineFormat ApplyEmphasis(InlineFormat format, EmphasisInline emphasis)
+    {
+        if (emphasis.DelimiterChar is '*' or '_')
+        {
+            if (emphasis.DelimiterCount == 1) return format | InlineFormat.Italic;
+            if (emphasis.DelimiterCount == 2) return format | InlineFormat.Bold;
+        }
+        else if (emphasis.DelimiterChar == '~' && emphasis.DelimiterCount == 2)
+        {
+            return format | InlineFormat.Strike;
+        }
+
+        return format;
+    }
+
+    private void RebuildInlineTree()
+    {
+        var root = new ContainerInline();
+        foreach (var run in _runs)
+        {
+            if (run.Text.Length == 0) continue;
+
+            Inline inline = (run.Format & InlineFormat.Code) != 0
+                ? new CodeInline(run.Text)
+                : new LiteralInline(run.Text);
+
+            if ((run.Format & InlineFormat.Bold) != 0)
+                inline = WrapInline(inline, '*', 2);
+            if ((run.Format & InlineFormat.Italic) != 0)
+                inline = WrapInline(inline, '*', 1);
+            if ((run.Format & InlineFormat.Strike) != 0)
+                inline = WrapInline(inline, '~', 2);
+            if (run.LinkUrl != null)
+            {
+                var link = new LinkInline { Url = run.LinkUrl, Title = run.LinkTitle };
+                link.AppendChild(inline);
+                inline = link;
+            }
+
+            root.AppendChild(inline);
+        }
+
+        _paragraphBlock.Inline = root;
+    }
+
+    private static Inline WrapInline(Inline child, char delimiter, int count)
+    {
+        var emphasis = new EmphasisInline { DelimiterChar = delimiter, DelimiterCount = count };
+        emphasis.AppendChild(child);
+        return emphasis;
+    }
+
+    private void EnsureRun()
+    {
+        if (_runs.Count == 0)
+            _runs.Add(new TextRun(string.Empty, InlineFormat.None, null, null));
+    }
+
+    private static void AppendRun(List<TextRun> runs, string text, InlineFormat format, string? linkUrl,
+        string? linkTitle = null)
+    {
+        if (text.Length == 0) return;
+
+        if (runs.Count > 0)
+        {
+            var last = runs[^1];
+            if (last.Format == format && last.LinkUrl == linkUrl && last.LinkTitle == linkTitle)
+            {
+                last.Text += text;
+                return;
+            }
+        }
+
+        runs.Add(new TextRun(text, format, linkUrl, linkTitle));
+    }
+
+    private int GetLineAtPosition(int position)
+    {
+        for (var line = 0; line < _paragraph!.Lines; line++)
+        {
+            var metrics = _paragraph.GetLineMetricsAt(line);
+            if (position <= (int)metrics.EndIndex)
+                return line;
+        }
+
+        return Math.Max(0, _paragraph.Lines - 1);
+    }
+
+    private static int PreviousTextElementStart(string text, int position)
+    {
+        if (position <= 0) return 0;
+        var starts = StringInfo.ParseCombiningCharacters(text);
+        var previous = 0;
+        foreach (var start in starts)
+        {
+            if (start >= position) break;
+            previous = start;
+        }
+
+        return previous;
+    }
+
+    private static int NextTextElementStart(string text, int position)
+    {
+        foreach (var start in StringInfo.ParseCombiningCharacters(text))
+        {
+            if (start > position) return start;
+        }
+
+        return text.Length;
+    }
+
+    private static int ClampToTextElement(string text, int position)
+    {
+        if (position >= text.Length) return text.Length;
+        var result = 0;
+        foreach (var start in StringInfo.ParseCombiningCharacters(text))
+        {
+            if (start > position) break;
+            result = start;
+        }
+
+        return result;
+    }
+
+    private sealed class TextRun(string text, InlineFormat format, string? linkUrl, string? linkTitle)
+    {
+        public string Text = text;
+        public InlineFormat Format = format;
+        public string? LinkUrl = linkUrl;
+        public string? LinkTitle = linkTitle;
+    }
+
+    [Flags]
+    private enum InlineFormat
+    {
+        None = 0,
+        Bold = 1,
+        Italic = 2,
+        Strike = 4,
+        Code = 8
+    }
+}

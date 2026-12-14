@@ -19,6 +19,7 @@ using PixUI.Live;
 using PixUI.Live.Design;
 using PixUI.Live.Json;
 using PixUI.LiveCharts;
+using PixUI.Markdown;
 
 namespace PixUI.Demo;
 
@@ -63,6 +64,7 @@ internal sealed class PlaygroundContext
 
             CreateMetadataReference(typeof(DiagramView).Assembly),
             CreateMetadataReference(typeof(ChatBox).Assembly),
+            CreateMetadataReference(typeof(MarkdownEditor).Assembly),
         ];
 
         var prjInfo = ProjectInfo.Create(_projectId, VersionStamp.Create(),

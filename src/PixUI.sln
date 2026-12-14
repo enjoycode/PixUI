@@ -107,6 +107,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.Platform.Headless", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.KanBan", "PixUI.KanBan\PixUI.KanBan.csproj", "{5C3959CE-4B51-4E13-8480-6F8F22FD926B}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.MarkdownEditor", "PixUI.MarkdownEditor\PixUI.MarkdownEditor.csproj", "{043CBB6E-237B-45DE-A593-9758AA442925}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -281,6 +283,10 @@ Global
 		{5C3959CE-4B51-4E13-8480-6F8F22FD926B}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{5C3959CE-4B51-4E13-8480-6F8F22FD926B}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{5C3959CE-4B51-4E13-8480-6F8F22FD926B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{043CBB6E-237B-45DE-A593-9758AA442925}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{043CBB6E-237B-45DE-A593-9758AA442925}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{043CBB6E-237B-45DE-A593-9758AA442925}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{043CBB6E-237B-45DE-A593-9758AA442925}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -323,6 +329,7 @@ Global
 		{0B75E415-F1CD-445F-A63A-38635B884E83} = {BF75208F-8F5C-4C30-BA13-33D2BECA18FE}
 		{5F6EC9A5-EC3E-43F3-9FC8-4A3223BBC0A2} = {D2C4D843-BC5D-4F4A-B773-E44E14323ABA}
 		{5C3959CE-4B51-4E13-8480-6F8F22FD926B} = {DACBAF54-20B3-43D5-8669-8B9962E5B138}
+		{043CBB6E-237B-45DE-A593-9758AA442925} = {DACBAF54-20B3-43D5-8669-8B9962E5B138}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {CC639009-5F80-440A-A7F1-4A3C36AA556D}
