@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using PixUI.Drawing.Skia;
 using PixUI.Platform.Headless;
@@ -671,6 +672,109 @@ public sealed class MarkdownEditorTest
             Assert.That(editor.Blocks[0], Is.SameAs(first));
             Assert.That(first.Text, Is.EqualTo("after"));
             Assert.That(editor.Markdown, Is.EqualTo("after"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void CodeBlockEditsSynchronizeBackToMarkdown()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(
+                """
+                ```csharp
+                public class Example {}
+                ```
+                """),
+            width: 360,
+            height: 220);
+
+        try
+        {
+            app.Pump();
+            var codeBlock = editor!.Blocks[0];
+            app.Window.PointerDown(100, codeBlock.Top + 48);
+            app.Window.PointerUp(100, codeBlock.Top + 48);
+            app.Window.InputText("X");
+            app.Pump();
+
+            Assert.That(((FencedCodeBlock)codeBlock.Block).Lines.ToString(), Does.Contain("X"));
+            Assert.That(editor.Markdown, Does.Contain("X"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task CodeBlockCopyButtonCopiesRawCode()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(
+                """
+                ```javascript
+                console.log("copy me");
+                ```
+                """),
+            width: 360,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var codeBlock = editor!.Blocks[0];
+            app.Window.PointerDown(330, codeBlock.Top + 15);
+            app.Window.PointerUp(330, codeBlock.Top + 15);
+
+            Assert.That(await Clipboard.ReadText(), Is.EqualTo("console.log(\"copy me\");"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void MermaidBlockCanToggleBetweenCodeAndPreview()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(
+                """
+                ```mermaid
+                flowchart TD
+                    A --> B
+                ```
+                """),
+            width: 360,
+            height: 220);
+
+        try
+        {
+            app.Pump();
+            var codeBlock = editor!.Blocks[0];
+            var editorHeight = codeBlock.Height;
+            var buttonX = 270;
+            var buttonY = codeBlock.Top + 15;
+
+            app.Window.PointerDown(buttonX, buttonY);
+            app.Window.PointerUp(buttonX, buttonY);
+            app.Pump();
+            var previewHeight = codeBlock.Height;
+
+            Assert.That(previewHeight, Is.LessThan(editorHeight));
+
+            app.Window.PointerDown(buttonX, buttonY);
+            app.Window.PointerUp(buttonX, buttonY);
+            app.Pump();
+
+            Assert.That(codeBlock.Height, Is.EqualTo(editorHeight));
         }
         finally
         {

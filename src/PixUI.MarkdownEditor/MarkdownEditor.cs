@@ -17,15 +17,21 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     private readonly IReadOnlyList<MarkdownBlockElement> _readOnlyBlocks;
     private readonly MarkdownEditorDecorator _decoration;
     private readonly MarkdownEditorToolbar? _toolbar;
+    private readonly IMarkdownCodePreviewRenderer? _codePreviewRenderer;
     private MarkdownDocument _document = new();
     private Block? _insertAnchorBlock;
 
-    public MarkdownEditor(string markdown = "", bool showToolbar = false)
+    public MarkdownEditor(
+        string markdown = "",
+        bool showToolbar = false,
+        IMarkdownCodePreviewRenderer? codePreviewRenderer = null)
     {
         _readOnlyBlocks = _blocks.AsReadOnly();
         _toolbar = showToolbar ? new MarkdownEditorToolbar() : null;
+        _codePreviewRenderer = codePreviewRenderer;
         MouseRegion = new MouseRegion(() =>
-            _toolbar?.HitTest(_lastPointerX, _lastPointerY) != null ? Cursors.Hand : Cursors.IBeam);
+            _toolbar?.HitTest(_lastPointerX, _lastPointerY) != null ? Cursors.Hand : Cursors.IBeam,
+            opaque: false);
         MouseRegion.PointerDown += OnPointerDown;
         MouseRegion.PointerMove += OnPointerMove;
         MouseRegion.PointerUp += OnPointerUp;
@@ -45,6 +51,15 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     public MarkdownSelectionManager SelectionManager { get; }
     public IReadOnlyList<MarkdownBlockElement> Blocks => _readOnlyBlocks;
     public bool HasToolbar => _toolbar != null;
+
+    public override void VisitChildren<TVisitor>(ref TVisitor visitor)
+    {
+        foreach (var block in _blocks)
+        {
+            if (block is MarkdownCodeBlockElement { Host: { } host } && visitor.Visit(host))
+                return;
+        }
+    }
 
     public string Markdown
     {
@@ -96,6 +111,12 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
             block.Paint(canvas);
             canvas.Restore();
         }
+
+        foreach (var block in _blocks)
+        {
+            if (block is MarkdownCodeBlockElement { Host: { IsVisible: true } host })
+                PaintChild(host, canvas, area);
+        }
     }
 
     internal void PaintOverlay(ICanvas canvas, MarkdownParagraphElement? activeParagraph, bool hasFocus)
@@ -143,7 +164,11 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         try
         {
             foreach (var block in document)
-                blocks.Add(MarkdownBlockElementFactory.Create(block));
+            {
+                var element = MarkdownBlockElementFactory.Create(block);
+                InitializeCodeBlock(element);
+                blocks.Add(element);
+            }
 
             if (blocks.Count == 0)
             {
@@ -160,9 +185,18 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         }
 
         foreach (var block in _blocks)
+        {
+            if (block is MarkdownCodeBlockElement { Host: { } host })
+                host.Parent = null;
             block.Dispose();
+        }
         _blocks.Clear();
         _blocks.AddRange(blocks);
+        foreach (var block in _blocks)
+        {
+            if (block is MarkdownCodeBlockElement { Host: { } host })
+                host.Parent = this;
+        }
         _document = document;
         SelectionManager.SetActiveParagraph(GetEditableParagraphs().FirstOrDefault());
         _insertAnchorBlock = SelectionManager.ActiveParagraph == null
@@ -207,6 +241,26 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         }
 
         _insertAnchorBlock = hitResult.Block.Block;
+        if (hitResult.Block is MarkdownCodeBlockElement codeBlock &&
+            hitResult.Target is MarkdownCodeBlockAction action)
+        {
+            switch (action)
+            {
+                case MarkdownCodeBlockAction.Copy:
+                    CopyCodeBlock(codeBlock.CodeSource);
+                    break;
+                case MarkdownCodeBlockAction.TogglePreview:
+                    codeBlock.TogglePreview();
+                    Relayout();
+                    Repaint();
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(action), action, null);
+            }
+
+            return;
+        }
+
         var paragraph = hitResult.Block as MarkdownParagraphElement ??
                         hitResult.Target as MarkdownParagraphElement;
         if (paragraph != null)
@@ -229,6 +283,11 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         if (e.Buttons != PointerButtons.Left) return;
         var hit = HitTestBlock(e.X, e.Y);
         if (hit is not { } hitResult) return;
+
+        if (hitResult.Block is MarkdownCodeBlockElement codeBlock &&
+            codeBlock.IsEditorArea(hitResult.Y) &&
+            SelectionManager.IsSelectingFromBlock(codeBlock))
+            return;
 
         var paragraph = hitResult.Block as MarkdownParagraphElement ??
                         hitResult.Target as MarkdownParagraphElement;
@@ -262,6 +321,22 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     {
         if (!SelectionManager.InsertText(text)) return;
         InvalidateTextAndOverlay();
+    }
+
+    private async void CopyCodeBlock(string code) =>
+        await Clipboard.WriteText(code);
+
+    private void OnCodeBlockChanged()
+    {
+        Relayout();
+        Repaint();
+        RepaintSelectionOverlay();
+    }
+
+    private void InitializeCodeBlock(MarkdownBlockElement element)
+    {
+        if (element is MarkdownCodeBlockElement codeBlock)
+            codeBlock.InitializeEditor(OnCodeBlockChanged, _codePreviewRenderer);
     }
 
     private void OnKeyDown(KeyEvent e)
@@ -692,7 +767,11 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         try
         {
             foreach (var block in parsedBlocks)
-                elements.Add(MarkdownBlockElementFactory.Create(block));
+            {
+                var element = MarkdownBlockElementFactory.Create(block);
+                InitializeCodeBlock(element);
+                elements.Add(element);
+            }
         }
         catch
         {
@@ -713,8 +792,11 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     private void InsertBlock(Block block, MarkdownBlockElement element, int? insertIndex = null)
     {
         var index = insertIndex ?? GetInsertIndex();
+        InitializeCodeBlock(element);
         _document.Insert(index, block);
         _blocks.Insert(index, element);
+        if (element is MarkdownCodeBlockElement { Host: { } host })
+            host.Parent = this;
         _insertAnchorBlock = block;
 
         if (IsMounted)

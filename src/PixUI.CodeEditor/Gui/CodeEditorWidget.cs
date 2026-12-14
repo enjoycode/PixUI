@@ -4,7 +4,7 @@ namespace PixUI.CodeEditor;
 
 public sealed class CodeEditorWidget : Widget, IMouseRegion, IFocusable, IScrollable
 {
-    public CodeEditorWidget(CodeEditorController controller)
+    public CodeEditorWidget(CodeEditorController controller, bool overlayOnlyWhenFocused = false)
     {
         MouseRegion = new MouseRegion();
         FocusNode = new FocusNode(true);
@@ -12,6 +12,7 @@ public sealed class CodeEditorWidget : Widget, IMouseRegion, IFocusable, IScroll
         Controller = controller;
         Controller.AttachWidget(this);
         _decoration = new EditorDecorator(this);
+        _overlayOnlyWhenFocused = overlayOnlyWhenFocused;
 
         MouseRegion.PointerDown += Controller.OnPointerDown;
         MouseRegion.PointerUp += Controller.OnPointerUp;
@@ -23,6 +24,8 @@ public sealed class CodeEditorWidget : Widget, IMouseRegion, IFocusable, IScroll
 
     internal readonly CodeEditorController Controller;
     private readonly EditorDecorator _decoration;
+    private readonly bool _overlayOnlyWhenFocused;
+    private bool _hasFocus;
 
     public MouseRegion MouseRegion { get; }
     public FocusNode FocusNode { get; }
@@ -49,6 +52,15 @@ public sealed class CodeEditorWidget : Widget, IMouseRegion, IFocusable, IScroll
 
     private void _OnFocusChanged(FocusChangedEvent e)
     {
+        _hasFocus = e.IsFocused;
+        if (_overlayOnlyWhenFocused && IsMounted)
+        {
+            if (_hasFocus)
+                Overlay!.Show(_decoration);
+            else if (_decoration.Parent is Overlay overlay)
+                overlay.Remove(_decoration);
+        }
+
         // Focused.Value = focused;
         if (e.IsFocused)
             Root?.Window.StartTextInput();
@@ -58,7 +70,8 @@ public sealed class CodeEditorWidget : Widget, IMouseRegion, IFocusable, IScroll
 
     protected override void OnMounted()
     {
-        Overlay!.Show(_decoration);
+        if (!_overlayOnlyWhenFocused || _hasFocus)
+            Overlay!.Show(_decoration);
         base.OnMounted();
     }
 

@@ -27,6 +27,8 @@ public sealed class MarkdownSelectionManager
         (ActiveParagraph != null && ActiveParagraph.SelectionStart != ActiveParagraph.SelectionEnd);
     internal bool HasCrossBlockSelection => _crossBlockSelection != null;
     internal bool IsSelecting => _isSelecting;
+    internal bool IsSelectingFromBlock(MarkdownBlockElement block) =>
+        _isSelecting && _selectionAnchor is { } anchor && ReferenceEquals(anchor.Block, block);
     internal MarkdownTableBlockElement? ActiveTableBoundary => _activeTableBoundary;
     internal bool IsTableTailBoundary => _isTableTailBoundary;
 
