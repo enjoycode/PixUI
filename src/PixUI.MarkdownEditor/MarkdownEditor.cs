@@ -28,6 +28,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
             _toolbar?.HitTest(_lastPointerX, _lastPointerY) != null ? Cursors.Hand : Cursors.IBeam);
         MouseRegion.PointerDown += OnPointerDown;
         MouseRegion.PointerMove += OnPointerMove;
+        MouseRegion.PointerUp += OnPointerUp;
 
         FocusNode = new FocusNode(true);
         FocusNode.FocusChanged += OnFocusChanged;
@@ -201,6 +202,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         if (hit is not { } hitResult)
         {
             _insertAnchorBlock = _blocks.LastOrDefault()?.Block;
+            SelectionManager.SetActiveParagraph(null);
             return;
         }
 
@@ -213,7 +215,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         }
         else
         {
-            RepaintSelectionOverlay();
+            SelectionManager.BeginBlockSelection(hitResult.Block, e.Y);
         }
     }
 
@@ -224,19 +226,28 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         if (_toolbar is { } toolbar && toolbar.SetHovered(toolbar.HitTest(e.X, e.Y)))
             Repaint();
 
-        if (e.Buttons != PointerButtons.Left || SelectionManager.ActiveParagraph is not { } paragraph) return;
+        if (e.Buttons != PointerButtons.Left) return;
+        var hit = HitTestBlock(e.X, e.Y);
+        if (hit is not { } hitResult) return;
 
-        var localY = Math.Clamp(e.Y - paragraph.Top, 0, paragraph.Height);
-        var localX = Math.Clamp(e.X - paragraph.Left, 0, paragraph.Width);
-        SelectionManager.UpdateSelection(localX, localY);
+        var paragraph = hitResult.Block as MarkdownParagraphElement ??
+                        hitResult.Target as MarkdownParagraphElement;
+        if (paragraph != null)
+            SelectionManager.UpdateSelectionOnParagraph(paragraph, hitResult.X, hitResult.Y);
+        else
+            SelectionManager.UpdateSelectionOnBlock(hitResult.Block, e.Y);
     }
+
+    private void OnPointerUp(PointerEvent e) => SelectionManager.EndSelection();
 
     private void OnFocusChanged(FocusChangedEvent e)
     {
         if (e.IsFocused)
         {
-            SelectionManager.SetActiveParagraph(
-                SelectionManager.ActiveParagraph ?? GetEditableParagraphs().FirstOrDefault());
+            if (SelectionManager.ActiveParagraph == null &&
+                !SelectionManager.IsSelecting &&
+                !SelectionManager.HasSelection)
+                SelectionManager.SetActiveParagraph(GetEditableParagraphs().FirstOrDefault());
             e.Window.StartTextInput();
         }
         else
@@ -255,7 +266,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
     private void OnKeyDown(KeyEvent e)
     {
-        if (SelectionManager.ActiveParagraph == null) return;
+        if (SelectionManager.ActiveParagraph == null && !SelectionManager.HasSelection) return;
 
         switch (e.KeyCode)
         {
@@ -409,8 +420,130 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         return true;
     }
 
-    private IEnumerable<MarkdownParagraphElement> GetEditableParagraphs() =>
+    internal bool DeleteCrossBlockSelection(MarkdownCrossBlockSelection selection)
+    {
+        var startParagraph = selection.StartParagraph;
+        var endParagraph = selection.EndParagraph;
+        MarkdownParagraphElement? activeParagraph;
+
+        if (startParagraph != null && endParagraph != null &&
+            !ReferenceEquals(startParagraph, endParagraph))
+        {
+            startParagraph.DeleteTextRange(selection.StartPosition, startParagraph.Text.Length);
+            endParagraph.DeleteTextRange(0, selection.EndPosition);
+            startParagraph.AppendParagraph(endParagraph);
+
+            for (var index = selection.EndBlockIndex; index > selection.StartBlockIndex; index--)
+                RemoveTopLevelBlockAt(index);
+            activeParagraph = startParagraph;
+        }
+        else if (startParagraph != null)
+        {
+            startParagraph.DeleteTextRange(selection.StartPosition, startParagraph.Text.Length);
+            RemoveSelectedBlocks(selection.SelectedBlocks);
+
+            var startIndex = _blocks.IndexOf(startParagraph);
+            if (startIndex + 1 < _blocks.Count &&
+                _blocks[startIndex + 1] is MarkdownParagraphElement nextParagraph)
+            {
+                startParagraph.AppendParagraph(nextParagraph);
+                RemoveTopLevelBlockAt(startIndex + 1);
+            }
+
+            activeParagraph = startParagraph;
+        }
+        else if (endParagraph != null)
+        {
+            endParagraph.DeleteTextRange(0, selection.EndPosition);
+            RemoveSelectedBlocks(selection.SelectedBlocks);
+
+            var endIndex = _blocks.IndexOf(endParagraph);
+            if (endIndex > 0 && _blocks[endIndex - 1] is MarkdownParagraphElement previousParagraph)
+            {
+                previousParagraph.AppendParagraph(endParagraph);
+                RemoveTopLevelBlockAt(endIndex);
+                activeParagraph = previousParagraph;
+            }
+            else
+            {
+                activeParagraph = endParagraph;
+            }
+        }
+        else
+        {
+            var insertIndex = Math.Clamp(selection.StartBlockIndex, 0, _blocks.Count);
+            RemoveSelectedBlocks(selection.SelectedBlocks);
+            insertIndex = Math.Min(insertIndex, _blocks.Count);
+
+            var previousParagraph = insertIndex > 0
+                ? _blocks[insertIndex - 1] as MarkdownParagraphElement
+                : null;
+            var nextParagraph = insertIndex < _blocks.Count
+                ? _blocks[insertIndex] as MarkdownParagraphElement
+                : null;
+            if (previousParagraph != null && nextParagraph != null)
+            {
+                previousParagraph.AppendParagraph(nextParagraph);
+                RemoveTopLevelBlockAt(insertIndex);
+                activeParagraph = previousParagraph;
+            }
+            else if (nextParagraph != null)
+            {
+                activeParagraph = nextParagraph;
+                nextParagraph.MoveCaretToParagraphEdge(false);
+            }
+            else if (previousParagraph != null)
+            {
+                activeParagraph = previousParagraph;
+                previousParagraph.MoveCaretToParagraphEdge(true);
+            }
+            else
+            {
+                activeParagraph = CreateEmptyParagraphElement();
+                _document.Insert(insertIndex, activeParagraph.Block);
+                _blocks.Insert(insertIndex, activeParagraph);
+            }
+        }
+
+        SelectionManager.CompleteCrossBlockDeletion(activeParagraph);
+        _insertAnchorBlock = activeParagraph.Block;
+        return true;
+    }
+
+    private void RemoveSelectedBlocks(IReadOnlyCollection<MarkdownBlockElement> blocks)
+    {
+        foreach (var block in blocks)
+        {
+            var index = _blocks.IndexOf(block);
+            if (index >= 0)
+                RemoveTopLevelBlockAt(index);
+        }
+    }
+
+    private void RemoveTopLevelBlockAt(int index)
+    {
+        var block = _blocks[index];
+        _document.Remove(block.Block);
+        _blocks.RemoveAt(index);
+        block.Dispose();
+    }
+
+    internal IEnumerable<MarkdownParagraphElement> GetAllEditableParagraphs() =>
         _blocks.SelectMany(block => block.GetEditableParagraphs());
+
+    internal IEnumerable<MarkdownParagraphElement> GetEditableParagraphs() =>
+        GetAllEditableParagraphs();
+
+    internal int IndexOfBlock(MarkdownBlockElement block) => _blocks.IndexOf(block);
+
+    internal void PaintBlockSelectionOverlay(ICanvas canvas, MarkdownBlockElement block)
+    {
+        canvas.Save();
+        canvas.Translate(0, block.Top);
+        canvas.DrawRect(Rect.FromLTWH(0, 0, block.Width, block.Height),
+            global::PixUI.Paint.Shared(new Color(167, 209, 255, 50)));
+        canvas.Restore();
+    }
 
     internal MarkdownParagraphElement? FindAdjacentEditableParagraph(
         MarkdownParagraphElement paragraph,

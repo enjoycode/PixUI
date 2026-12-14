@@ -6,6 +6,11 @@ public sealed class MarkdownSelectionManager
     private float? _preferredCaretX;
     private MarkdownTableBlockElement? _activeTableBoundary;
     private bool _isTableTailBoundary;
+    private SelectionPoint? _selectionAnchor;
+    private SelectionPoint? _selectionFocus;
+    private MarkdownCrossBlockSelection? _crossBlockSelection;
+    private readonly HashSet<MarkdownBlockElement> _selectedBlocks = [];
+    private bool _isSelecting;
 
     internal MarkdownSelectionManager(MarkdownEditor editor)
     {
@@ -18,7 +23,10 @@ public sealed class MarkdownSelectionManager
     public int? SelectionStart => ActiveParagraph?.SelectionStart;
     public int? SelectionEnd => ActiveParagraph?.SelectionEnd;
     public bool HasSelection =>
-        ActiveParagraph != null && ActiveParagraph.SelectionStart != ActiveParagraph.SelectionEnd;
+        _crossBlockSelection != null ||
+        (ActiveParagraph != null && ActiveParagraph.SelectionStart != ActiveParagraph.SelectionEnd);
+    internal bool HasCrossBlockSelection => _crossBlockSelection != null;
+    internal bool IsSelecting => _isSelecting;
     internal MarkdownTableBlockElement? ActiveTableBoundary => _activeTableBoundary;
     internal bool IsTableTailBoundary => _isTableTailBoundary;
 
@@ -27,6 +35,7 @@ public sealed class MarkdownSelectionManager
 
     private void SetActiveParagraph(MarkdownParagraphElement? paragraph, bool preservePreferredCaretX)
     {
+        ClearCrossBlockSelection();
         if (!preservePreferredCaretX)
             _preferredCaretX = null;
         var clearedBoundary = _activeTableBoundary != null;
@@ -48,23 +57,253 @@ public sealed class MarkdownSelectionManager
         _editor.RepaintSelectionOverlay();
     }
 
+    internal void EndSelection() => _isSelecting = false;
+
+    internal bool DeleteCrossBlockSelection(MarkdownCrossBlockSelection selection) =>
+        _editor.DeleteCrossBlockSelection(selection);
+
     internal void BeginSelection(MarkdownParagraphElement paragraph, float x, float y)
     {
+        _preferredCaretX = null;
+        ClearCrossBlockSelection();
         SetActiveParagraph(paragraph);
         paragraph.BeginSelection(x, y);
+        var topLevelBlock = _editor.FindTopLevelBlock(paragraph) ?? paragraph;
+        _selectionAnchor = _selectionFocus =
+            new SelectionPoint(topLevelBlock, paragraph, paragraph.CaretPosition, false);
+        _isSelecting = true;
         _editor.RepaintSelectionOverlay();
     }
 
-    internal void UpdateSelection(float x, float y)
+    internal void BeginBlockSelection(MarkdownBlockElement block, float y)
     {
-        if (ActiveParagraph == null) return;
-        ActiveParagraph.UpdateSelection(x, y);
+        _preferredCaretX = null;
+        SetActiveParagraph(null);
+        var after = y >= block.Top + block.Height / 2;
+        _selectionAnchor = _selectionFocus = new SelectionPoint(block, null, 0, after);
+        _isSelecting = true;
+    }
+
+    internal void UpdateSelectionOnParagraph(MarkdownParagraphElement paragraph, float x, float y)
+    {
+        if (!_isSelecting || _selectionAnchor is not { } anchor) return;
+        var block = _editor.FindTopLevelBlock(paragraph) ?? paragraph;
+        var focus = new SelectionPoint(block, paragraph, paragraph.GetCaretPositionAt(x, y), false);
+        _selectionFocus = focus;
+
+        if (ReferenceEquals(anchor.Block, block) && ReferenceEquals(anchor.Paragraph, paragraph))
+        {
+            ResetSelectionVisuals();
+            SetActiveParagraphForSelection(paragraph);
+            paragraph.SetSelectionRange(anchor.Position, focus.Position);
+            _crossBlockSelection = null;
+            _selectedBlocks.Clear();
+        }
+        else
+        {
+            ApplyCrossBlockSelection(anchor, focus);
+        }
+
         _editor.RepaintSelectionOverlay();
+    }
+
+    internal void UpdateSelectionOnBlock(MarkdownBlockElement block, float y)
+    {
+        if (!_isSelecting || _selectionAnchor is not { } anchor) return;
+        var blockIndex = _editor.IndexOfBlock(block);
+        var anchorIndex = _editor.IndexOfBlock(anchor.Block);
+        var after = blockIndex > anchorIndex ||
+                    (blockIndex == anchorIndex && y >= block.Top + block.Height / 2);
+        var focus = new SelectionPoint(block, null, 0, after);
+        _selectionFocus = focus;
+        ApplyCrossBlockSelection(anchor, focus);
+        _editor.RepaintSelectionOverlay();
+    }
+
+    private void ApplyCrossBlockSelection(SelectionPoint anchor, SelectionPoint focus)
+    {
+        ResetSelectionVisuals();
+        if (!TryCreateCrossBlockSelection(anchor, focus, out var selection))
+        {
+            _crossBlockSelection = null;
+            _selectedBlocks.Clear();
+            SetActiveParagraphForSelection(null);
+            return;
+        }
+
+        _crossBlockSelection = selection;
+        _selectedBlocks.Clear();
+        foreach (var block in selection.SelectedBlocks)
+        {
+            if (block is not MarkdownParagraphElement paragraph || paragraph.Text.Length == 0)
+                _selectedBlocks.Add(block);
+        }
+
+        foreach (var range in selection.ParagraphRanges)
+            range.Key.SetSelectionRange(range.Value.Start, range.Value.End);
+
+        SetActiveParagraphForSelection(focus.Block is MarkdownParagraphElement
+            ? focus.Paragraph
+            : null);
+    }
+
+    private bool TryCreateCrossBlockSelection(
+        SelectionPoint anchor,
+        SelectionPoint focus,
+        out MarkdownCrossBlockSelection selection)
+    {
+        var anchorIndex = _editor.IndexOfBlock(anchor.Block);
+        var focusIndex = _editor.IndexOfBlock(focus.Block);
+        if (anchorIndex < 0 || focusIndex < 0)
+        {
+            selection = default!;
+            return false;
+        }
+
+        SelectionPoint start;
+        SelectionPoint end;
+        if (anchorIndex == focusIndex)
+        {
+            if (ReferenceEquals(anchor.Paragraph, focus.Paragraph) && anchor.Paragraph != null)
+            {
+                selection = default!;
+                return false;
+            }
+
+            if (anchor.Paragraph != null && focus.Paragraph != null)
+            {
+                start = new SelectionPoint(anchor.Block, null, 0, false);
+                end = new SelectionPoint(anchor.Block, null, 0, true);
+            }
+            else if (anchor.Paragraph != null)
+            {
+                start = new SelectionPoint(anchor.Block, null, 0, false);
+                end = new SelectionPoint(anchor.Block, null, 0, true);
+            }
+            else if (focus.Paragraph != null)
+            {
+                start = new SelectionPoint(anchor.Block, null, 0, false);
+                end = new SelectionPoint(anchor.Block, null, 0, true);
+            }
+            else if (anchor.AfterBlock != focus.AfterBlock)
+            {
+                start = anchor.AfterBlock ? focus : anchor;
+                end = anchor.AfterBlock ? anchor : focus;
+            }
+            else
+            {
+                selection = default!;
+                return false;
+            }
+        }
+        else
+        {
+            var normalizedAnchor = NormalizeAtomicEndpoint(anchor, focusIndex);
+            var normalizedFocus = NormalizeAtomicEndpoint(focus, anchorIndex);
+            if (anchorIndex < focusIndex)
+            {
+                start = normalizedAnchor;
+                end = normalizedFocus;
+            }
+            else
+            {
+                start = normalizedFocus;
+                end = normalizedAnchor;
+            }
+        }
+
+        var startIndex = _editor.IndexOfBlock(start.Block);
+        var endIndex = _editor.IndexOfBlock(end.Block);
+        var selectedBlocks = new HashSet<MarkdownBlockElement>();
+        if (startIndex == endIndex)
+        {
+            if (start.Paragraph == null && !start.AfterBlock &&
+                end.Paragraph == null && end.AfterBlock)
+                selectedBlocks.Add(start.Block);
+        }
+        else
+        {
+            for (var index = startIndex + 1; index < endIndex; index++)
+                selectedBlocks.Add(_editor.Blocks[index]);
+            if (start.Paragraph == null && !start.AfterBlock)
+                selectedBlocks.Add(start.Block);
+            if (end.Paragraph == null && end.AfterBlock)
+                selectedBlocks.Add(end.Block);
+        }
+
+        var paragraphRanges = new Dictionary<MarkdownParagraphElement, (int Start, int End)>();
+        for (var index = startIndex; index <= endIndex; index++)
+        {
+            if (_editor.Blocks[index] is not MarkdownParagraphElement paragraph) continue;
+
+            var from = index == startIndex && ReferenceEquals(start.Paragraph, paragraph)
+                ? start.Position
+                : 0;
+            var to = index == endIndex && ReferenceEquals(end.Paragraph, paragraph)
+                ? end.Position
+                : paragraph.Text.Length;
+            if (to > from)
+                paragraphRanges[paragraph] = (from, to);
+            if (index > startIndex && index < endIndex)
+                selectedBlocks.Add(paragraph);
+        }
+
+        selection = new MarkdownCrossBlockSelection(
+            startIndex,
+            endIndex,
+            start.Paragraph,
+            start.Position,
+            end.Paragraph,
+            end.Position,
+            selectedBlocks.ToArray(),
+            paragraphRanges);
+        return startIndex != endIndex || selectedBlocks.Count > 0;
+    }
+
+    private SelectionPoint NormalizeAtomicEndpoint(SelectionPoint point, int otherBlockIndex)
+    {
+        if (point.Block is MarkdownParagraphElement paragraph &&
+            ReferenceEquals(point.Paragraph, paragraph))
+            return point;
+
+        var blockIndex = _editor.IndexOfBlock(point.Block);
+        return new SelectionPoint(point.Block, null, 0, blockIndex > otherBlockIndex);
+    }
+
+    private void SetActiveParagraphForSelection(MarkdownParagraphElement? paragraph)
+    {
+        _preferredCaretX = null;
+        _activeTableBoundary = null;
+        if (ReferenceEquals(ActiveParagraph, paragraph)) return;
+        ActiveParagraph?.ClearSelection();
+        ActiveParagraph = paragraph;
+    }
+
+    private void ResetSelectionVisuals()
+    {
+        foreach (var paragraph in _editor.GetAllEditableParagraphs())
+            paragraph.ClearSelection();
+    }
+
+    private void ClearCrossBlockSelection()
+    {
+        if (_crossBlockSelection != null)
+            ResetSelectionVisuals();
+        _crossBlockSelection = null;
+        _selectionAnchor = null;
+        _selectionFocus = null;
+        _selectedBlocks.Clear();
+        _isSelecting = false;
     }
 
     internal bool InsertText(string text)
     {
         _preferredCaretX = null;
+        if (_crossBlockSelection is { } selection)
+        {
+            if (!_editor.DeleteCrossBlockSelection(selection)) return false;
+        }
+
         var clearedBoundary = ClearTableBoundary();
         return (ActiveParagraph?.InsertText(text) ?? false) || clearedBoundary;
     }
@@ -72,6 +311,9 @@ public sealed class MarkdownSelectionManager
     internal bool DeleteBackward()
     {
         _preferredCaretX = null;
+        if (_crossBlockSelection is { } selection)
+            return _editor.DeleteCrossBlockSelection(selection);
+
         var clearedBoundary = ClearTableBoundary();
         var paragraph = ActiveParagraph;
         if (paragraph == null) return clearedBoundary;
@@ -82,6 +324,9 @@ public sealed class MarkdownSelectionManager
     internal bool DeleteForward()
     {
         _preferredCaretX = null;
+        if (_crossBlockSelection is { } selection)
+            return _editor.DeleteCrossBlockSelection(selection);
+
         var clearedBoundary = ClearTableBoundary();
         return (ActiveParagraph?.DeleteForward() ?? false) || clearedBoundary;
     }
@@ -89,6 +334,9 @@ public sealed class MarkdownSelectionManager
     internal bool MoveCaret(int delta)
     {
         _preferredCaretX = null;
+        if (_crossBlockSelection != null)
+            return CollapseCrossBlockSelection(toEnd: delta > 0);
+
         var paragraph = ActiveParagraph;
         if (paragraph == null) return false;
         if (_activeTableBoundary != null)
@@ -120,6 +368,9 @@ public sealed class MarkdownSelectionManager
 
     internal bool MoveCaretVertical(int delta)
     {
+        if (_crossBlockSelection != null)
+            return CollapseCrossBlockSelection(toEnd: delta > 0);
+
         var clearedBoundary = ClearTableBoundary();
         if (clearedBoundary) _preferredCaretX = null;
 
@@ -173,6 +424,14 @@ public sealed class MarkdownSelectionManager
 
     internal void PaintOverlay(ICanvas canvas)
     {
+        if (_crossBlockSelection != null)
+        {
+            _editor.PaintOverlay(canvas, null, false);
+            foreach (var block in _selectedBlocks)
+                _editor.PaintBlockSelectionOverlay(canvas, block);
+            return;
+        }
+
         if (_activeTableBoundary == null)
         {
             _editor.PaintOverlay(canvas, ActiveParagraph, HasFocus);
@@ -182,6 +441,39 @@ public sealed class MarkdownSelectionManager
         _editor.PaintOverlay(canvas, null, false);
         if (HasFocus)
             _editor.PaintTableBoundaryCaret(canvas, _activeTableBoundary, _isTableTailBoundary);
+    }
+
+    internal void CompleteCrossBlockDeletion(MarkdownParagraphElement? paragraph)
+    {
+        ClearCrossBlockSelection();
+        SetActiveParagraph(paragraph);
+        paragraph?.ClearSelection();
+    }
+
+    private bool CollapseCrossBlockSelection(bool toEnd)
+    {
+        var selection = _crossBlockSelection!;
+        var paragraph = toEnd
+            ? selection.EndParagraph ?? _editor.GetAllEditableParagraphs()
+                .FirstOrDefault(item => _editor.IndexOfBlock(_editor.FindTopLevelBlock(item)!) > selection.EndBlockIndex)
+            : selection.StartParagraph ?? _editor.GetAllEditableParagraphs()
+                .Where(item => _editor.IndexOfBlock(_editor.FindTopLevelBlock(item)!) < selection.StartBlockIndex)
+                .LastOrDefault();
+        paragraph ??= toEnd ? selection.StartParagraph : selection.EndParagraph;
+        ClearCrossBlockSelection();
+        SetActiveParagraph(paragraph);
+        if (paragraph == null) return false;
+
+        var position = toEnd
+            ? ReferenceEquals(paragraph, selection.EndParagraph)
+                ? selection.EndPosition
+                : 0
+            : ReferenceEquals(paragraph, selection.StartParagraph)
+                ? selection.StartPosition
+                : paragraph.Text.Length;
+        paragraph.SetSelectionRange(position, position);
+        _editor.RepaintSelectionOverlay();
+        return true;
     }
 
     private void SetTableBoundary(
@@ -223,3 +515,19 @@ public sealed class MarkdownSelectionManager
         return true;
     }
 }
+
+internal readonly record struct SelectionPoint(
+    MarkdownBlockElement Block,
+    MarkdownParagraphElement? Paragraph,
+    int Position,
+    bool AfterBlock);
+
+internal sealed record MarkdownCrossBlockSelection(
+    int StartBlockIndex,
+    int EndBlockIndex,
+    MarkdownParagraphElement? StartParagraph,
+    int StartPosition,
+    MarkdownParagraphElement? EndParagraph,
+    int EndPosition,
+    IReadOnlyList<MarkdownBlockElement> SelectedBlocks,
+    IReadOnlyDictionary<MarkdownParagraphElement, (int Start, int End)> ParagraphRanges);

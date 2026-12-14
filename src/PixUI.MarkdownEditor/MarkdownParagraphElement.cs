@@ -83,6 +83,18 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         _selectionEnd = Math.Max(_selectionAnchor, position);
     }
 
+    internal int GetCaretPositionAt(float x, float y) => GetPositionAt(x, y);
+
+    internal void SetSelectionRange(int anchor, int focus)
+    {
+        _typingFormatOverride = null;
+        var text = Text;
+        _selectionAnchor = ClampToTextElement(text, Math.Clamp(anchor, 0, text.Length));
+        _caretPosition = ClampToTextElement(text, Math.Clamp(focus, 0, text.Length));
+        _selectionStart = Math.Min(_selectionAnchor, _caretPosition);
+        _selectionEnd = Math.Max(_selectionAnchor, _caretPosition);
+    }
+
     internal bool MoveCaret(int delta)
     {
         var text = Text;
@@ -186,6 +198,9 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         ReplaceText(_caretPosition, end, string.Empty);
         return true;
     }
+
+    internal void DeleteTextRange(int start, int end) =>
+        ReplaceText(start, end, string.Empty);
 
     internal void CollapseSelectionToEnd()
     {

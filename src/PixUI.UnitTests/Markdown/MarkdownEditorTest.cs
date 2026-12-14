@@ -601,4 +601,80 @@ public sealed class MarkdownEditorTest
             app.Dispose();
         }
     }
+
+    [Test]
+    public void CrossParagraphSelectionDeletesAndMergesParagraphs()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor("first paragraph\n\nsecond paragraph"),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var first = (MarkdownParagraphElement)editor!.Blocks[0];
+            var second = (MarkdownParagraphElement)editor.Blocks[1];
+            app.Window.PointerDown(0, first.Top + 8);
+            app.Window.MovePointer(0, second.Top + 8, PointerButtons.Left);
+
+            Assert.That(editor.SelectionManager.HasSelection, Is.True);
+            app.Window.PointerUp(0, second.Top + 8);
+            app.Window.KeyDown(Keys.Back);
+            app.Pump();
+
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            Assert.That(editor.Blocks[0], Is.SameAs(first));
+            Assert.That(first.Text, Is.EqualTo("second paragraph"));
+            Assert.That(editor.Markdown, Is.EqualTo("second paragraph"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void CrossParagraphAndCodeBlockSelectionDeletesWholeBlockAndMerges()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(
+                """
+                before
+
+                ```text
+                code
+                ```
+
+                after
+                """),
+            width: 320,
+            height: 220);
+
+        try
+        {
+            app.Pump();
+            var first = (MarkdownParagraphElement)editor!.Blocks[0];
+            var codeBlock = editor.Blocks[1];
+            app.Window.PointerDown(0, first.Top + 8);
+            var codeY = codeBlock.Top + codeBlock.Height / 2;
+            app.Window.MovePointer(10, codeY, PointerButtons.Left);
+
+            Assert.That(editor.SelectionManager.HasSelection, Is.True);
+            app.Window.PointerUp(10, codeY);
+            app.Window.KeyDown(Keys.Delete);
+            app.Pump();
+
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            Assert.That(editor.Blocks[0], Is.SameAs(first));
+            Assert.That(first.Text, Is.EqualTo("after"));
+            Assert.That(editor.Markdown, Is.EqualTo("after"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
 }
