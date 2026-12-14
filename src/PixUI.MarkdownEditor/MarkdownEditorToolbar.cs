@@ -6,16 +6,27 @@ internal sealed class MarkdownEditorToolbar : IDisposable
     private const float VerticalPadding = 4;
     private const float ButtonHeight = 28;
     private const float ButtonSpacing = 4;
-    private readonly List<ToolbarItem> _items =
-    [
-        new(MarkdownToolbarAction.Bold, "Bold", FontWeight.Bold, FontSlant.Upright),
-        new(MarkdownToolbarAction.Italic, "Italic", FontWeight.Normal, FontSlant.Italic),
-        new(MarkdownToolbarAction.Strikethrough, "Strike"),
-        new(MarkdownToolbarAction.InsertTable, "Table"),
-        new(MarkdownToolbarAction.InsertCodeBlock, "Code"),
-        new(MarkdownToolbarAction.InsertTaskList, "Task list"),
-        new(MarkdownToolbarAction.InsertParagraph, "Paragraph")
-    ];
+    private const float IconSize = 16;
+    private const float IconStrokeWidth = 1.5f;
+    private const float SeparatorSpacing = 8;
+    private const float SeparatorWidth = 1;
+
+    private readonly List<ToolbarItem> _items;
+
+    public MarkdownEditorToolbar()
+    {
+        _items =
+        [
+            new(MarkdownToolbarAction.Bold, "B", FontWeight.Bold, FontSlant.Upright),
+            new(MarkdownToolbarAction.Italic, "I", FontWeight.Normal, FontSlant.Italic),
+            new(MarkdownToolbarAction.Strikethrough, "S", strikeThrough: true),
+            new ToolbarItem(),
+            new(MarkdownToolbarAction.InsertTable, ToolbarVectorIcon.Table),
+            new(MarkdownToolbarAction.InsertCodeBlock, ToolbarVectorIcon.Code),
+            new(MarkdownToolbarAction.InsertTaskList, ToolbarVectorIcon.Checklist),
+            new(MarkdownToolbarAction.InsertParagraph, "\u00B6", FontWeight.Normal, FontSlant.Upright)
+        ];
+    }
 
     private MarkdownToolbarAction? _hoveredAction;
 
@@ -51,17 +62,38 @@ internal sealed class MarkdownEditorToolbar : IDisposable
         foreach (var item in _items)
         {
             var rect = item.Bounds;
-            var color = item.Action == _hoveredAction
-                ? new Color(0xFFE1E1E1)
-                : new Color(0xFFFFFFFF);
-            canvas.DrawRRect(
-                RRect.FromRectAndRadius(rect, 4, 4),
-                global::PixUI.Paint.Shared(color));
-            canvas.DrawRRect(
-                RRect.FromRectAndRadius(rect, 4, 4),
-                global::PixUI.Paint.Shared(new Color(0xFFD0D0D0), PaintStyle.Stroke));
-            canvas.DrawParagraph(item.Label, rect.Left + (rect.Width - item.Label.MaxIntrinsicWidth) / 2,
-                rect.Top + (rect.Height - item.Label.Height) / 2);
+            if (item.IsSeparator)
+            {
+                var separatorX = rect.Left + rect.Width / 2;
+                canvas.DrawLine(separatorX, rect.Top + 6, separatorX, rect.Bottom - 6,
+                    global::PixUI.Paint.Shared(new Color(0xFFD0D0D0), PaintStyle.Stroke));
+                continue;
+            }
+
+            if (item.Action == _hoveredAction)
+                canvas.DrawRRect(
+                    RRect.FromRectAndRadius(rect, 4, 4),
+                    global::PixUI.Paint.Shared(new Color(0xFFE1E1E1)));
+
+            var label = item.Label;
+            if (label != null)
+            {
+                var labelX = rect.Left + (rect.Width - label.MaxIntrinsicWidth) / 2;
+                var labelY = rect.Top + (rect.Height - label.Height) / 2;
+                canvas.DrawParagraph(label, labelX, labelY);
+                if (item.StrikeThrough)
+                {
+                    var strikeY = labelY + label.Height / 2;
+                    canvas.DrawLine(labelX, strikeY, labelX + label.MaxIntrinsicWidth, strikeY,
+                        global::PixUI.Paint.Shared(Theme.TextColor, PaintStyle.Stroke, IconStrokeWidth));
+                }
+            }
+            else
+            {
+                item.PaintVectorIcon(canvas,
+                    rect.Left + (rect.Width - IconSize) / 2,
+                    rect.Top + (rect.Height - IconSize) / 2);
+            }
         }
     }
 
@@ -69,8 +101,8 @@ internal sealed class MarkdownEditorToolbar : IDisposable
     {
         foreach (var item in _items)
         {
-            if (item.Bounds.Contains(x, y))
-                return item.Action;
+            if (item.Action is { } action && item.Bounds.Contains(x, y))
+                return action;
         }
 
         return null;
@@ -89,32 +121,88 @@ internal sealed class MarkdownEditorToolbar : IDisposable
             item.Dispose();
     }
 
+    private enum ToolbarVectorIcon
+    {
+        Table,
+        Code,
+        Checklist
+    }
+
     private sealed class ToolbarItem : IDisposable
     {
-        public ToolbarItem(MarkdownToolbarAction action, string text,
-            FontWeight weight = FontWeight.Normal, FontSlant slant = FontSlant.Upright)
+        public ToolbarItem(MarkdownToolbarAction action, string glyph,
+            FontWeight weight = FontWeight.Normal, FontSlant slant = FontSlant.Upright,
+            bool strikeThrough = false)
         {
             Action = action;
-            Label = BuildLabel(text, weight, slant);
-            Width = Math.Max(ButtonHeight, Label.MaxIntrinsicWidth + 16);
+            StrikeThrough = strikeThrough;
+            Label = BuildLabel(glyph, weight, slant);
+            Width = ButtonHeight;
         }
 
-        public MarkdownToolbarAction Action { get; }
-        public IParagraph Label { get; }
+        public ToolbarItem(MarkdownToolbarAction action, ToolbarVectorIcon vectorIcon)
+        {
+            Action = action;
+            VectorIcon = vectorIcon;
+            Width = ButtonHeight;
+        }
+
+        internal ToolbarItem()
+        {
+            IsSeparator = true;
+            Width = SeparatorSpacing * 2 + SeparatorWidth;
+        }
+
+        public MarkdownToolbarAction? Action { get; }
+        public bool IsSeparator { get; }
+        public bool StrikeThrough { get; }
+        private ToolbarVectorIcon VectorIcon { get; }
+        public IParagraph? Label { get; }
         public float Width { get; }
         public Rect Bounds { get; private set; }
 
         public void SetLocation(float x, float y) =>
             Bounds = Rect.FromLTWH(x, y, Width, ButtonHeight);
 
-        public void Dispose() => Label.Dispose();
+        public void PaintVectorIcon(ICanvas canvas, float x, float y)
+        {
+            var paint = global::PixUI.Paint.Shared(Theme.TextColor, PaintStyle.Stroke, IconStrokeWidth);
+            switch (VectorIcon)
+            {
+                case ToolbarVectorIcon.Table:
+                    canvas.DrawRect(Rect.FromLTWH(x, y + 1, IconSize, IconSize - 2), paint);
+                    canvas.DrawLine(x + 6, y + 1, x + 6, y + IconSize - 1, paint);
+                    canvas.DrawLine(x, y + 5.5f, x + IconSize, y + 5.5f, paint);
+                    canvas.DrawLine(x, y + 10.5f, x + IconSize, y + 10.5f, paint);
+                    break;
+                case ToolbarVectorIcon.Code:
+                    canvas.DrawLine(x + 5, y + 4, x + 1, y + 8, paint);
+                    canvas.DrawLine(x + 1, y + 8, x + 5, y + 12, paint);
+                    canvas.DrawLine(x + 11, y + 4, x + 15, y + 8, paint);
+                    canvas.DrawLine(x + 15, y + 8, x + 11, y + 12, paint);
+                    canvas.DrawLine(x + 9, y + 3, x + 7, y + 13, paint);
+                    break;
+                case ToolbarVectorIcon.Checklist:
+                    canvas.DrawRect(Rect.FromLTWH(x, y + 1, 6, 6), paint);
+                    canvas.DrawLine(x + 1.4f, y + 4, x + 2.6f, y + 5.4f, paint);
+                    canvas.DrawLine(x + 2.6f, y + 5.4f, x + 4.7f, y + 2.5f, paint);
+                    canvas.DrawLine(x + 8, y + 4, x + IconSize, y + 4, paint);
+                    canvas.DrawRect(Rect.FromLTWH(x, y + 9, 6, 6), paint);
+                    canvas.DrawLine(x + 8, y + 12, x + IconSize, y + 12, paint);
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        public void Dispose() => Label?.Dispose();
 
         private static IParagraph BuildLabel(string text, FontWeight weight, FontSlant slant)
         {
             using var paragraphStyle = ParagraphStyle.Create();
             using var textStyle = TextStyle.Create();
             textStyle.Color = Theme.TextColor;
-            textStyle.FontSize = Theme.FontSize;
+            textStyle.FontSize = (float)Theme.FontSize + 2;
             textStyle.FontStyle = new FontStyle(weight, slant);
             paragraphStyle.TextStyle = textStyle;
             paragraphStyle.Height = 1;
