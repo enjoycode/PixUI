@@ -7,6 +7,7 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
 {
     private const float CellPadding = 6;
     private const float ParagraphSpacing = 2;
+    private const float BorderWidth = 1f;
     private readonly Table _table;
     private readonly List<TableRowLayout> _rows = [];
     private int _columnCount;
@@ -54,18 +55,18 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
 
     public override void Paint(ICanvas canvas)
     {
-        var y = 0f;
+        const float half = BorderWidth / 2f;
         var cellWidth = Width / _columnCount;
-        var borderPaint = global::PixUI.Paint.Shared(new Color(0xFFB8B8B8), PaintStyle.Stroke);
+        var borderPaint = global::PixUI.Paint.Shared(new Color(0xFFB8B8B8), PaintStyle.Stroke, BorderWidth);
 
+        var y = 0f;
         foreach (var row in _rows)
         {
             for (var column = 0; column < _columnCount; column++)
             {
-                var rect = Rect.FromLTWH(column * cellWidth, y, cellWidth, row.Height);
                 if (row.IsHeader)
-                    canvas.DrawRect(rect, global::PixUI.Paint.Shared(new Color(0xFFF1F1F1)));
-                canvas.DrawRect(rect, borderPaint);
+                    canvas.DrawRect(Rect.FromLTWH(column * cellWidth, y, cellWidth, row.Height),
+                        global::PixUI.Paint.Shared(new Color(0xFFF1F1F1)));
 
                 if (column >= row.Cells.Count) continue;
                 foreach (var paragraph in row.Cells[column].Paragraphs)
@@ -79,14 +80,33 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
 
             y += row.Height;
         }
+
+        if (Width <= 0 || Height <= 0) return;
+
+        // 内部网格线各绘制一次：以分界坐标为中心线，向两侧各溢出半个线宽落入相邻单元格
+        for (var column = 1; column < _columnCount; column++)
+        {
+            var x = column * cellWidth;
+            canvas.DrawLine(x, 0, x, Height, borderPaint);
+        }
+
+        var rowTop = 0f;
+        for (var i = 0; i < _rows.Count - 1; i++)
+        {
+            rowTop += _rows[i].Height;
+            canvas.DrawLine(0, rowTop, Width, rowTop, borderPaint);
+        }
+
+        // 外边框向内收缩半个线宽，使描边完全位于元素边界之内
+        canvas.DrawRect(Rect.FromLTWH(half, half, Width - BorderWidth, Height - BorderWidth), borderPaint);
     }
 
     public override IEnumerable<MarkdownParagraphElement> GetEditableParagraphs()
     {
         foreach (var row in _rows)
-            foreach (var cell in row.Cells)
-                foreach (var paragraph in cell.Paragraphs)
-                    yield return paragraph;
+        foreach (var cell in row.Cells)
+        foreach (var paragraph in cell.Paragraphs)
+            yield return paragraph;
     }
 
     public override void PaintOverlay(ICanvas canvas, MarkdownParagraphElement? activeParagraph, bool hasFocus)
