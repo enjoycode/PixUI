@@ -248,6 +248,13 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
             return;
         }
 
+        if (hitResult.Target is MarkdownTaskCheckboxTarget checkbox)
+        {
+            checkbox.Paragraph.ToggleTaskChecked();
+            Repaint();
+            return;
+        }
+
         var paragraph = hitResult.Block as MarkdownParagraphElement ??
                         hitResult.Target as MarkdownParagraphElement;
         if (paragraph != null)

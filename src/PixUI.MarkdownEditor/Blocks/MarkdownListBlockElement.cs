@@ -32,7 +32,7 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
         if (x < 0 || x > Width || y < 0 || y > Height)
             return null;
 
-        return HitTestList(_rootLayout, x, y) ?? new MarkdownHitTestResult(this, x, y);
+        return HitTestList(_rootLayout, x, y, 0) ?? new MarkdownHitTestResult(this, x, y);
     }
 
     public override IEnumerable<MarkdownParagraphElement> GetEditableParagraphs()
@@ -251,10 +251,9 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
     private void PaintMarker(ICanvas canvas, ListLayout layout, ListItemLayout item, float indent)
     {
         var firstParagraph = item.Paragraphs.FirstOrDefault();
-        var markerY = item.Top + Math.Max(4, ((firstParagraph?.Height ?? Theme.FontSize + 6) - 10) / 2);
         if (firstParagraph?.IsTaskItem == true)
         {
-            var rect = Rect.FromLTWH(indent + 3, markerY, 10, 10);
+            var rect = GetTaskCheckboxRect(item, indent);
             canvas.DrawRect(rect, global::PixUI.Paint.Shared(new Color(0xFF777777), PaintStyle.Stroke));
             if (firstParagraph.TaskChecked)
             {
@@ -266,6 +265,7 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
             return;
         }
 
+        var markerY = item.Top + Math.Max(4, ((firstParagraph?.Height ?? Theme.FontSize + 6) - 10) / 2);
         if (layout.Block.IsOrdered)
         {
             var label = $"{GetOrderedNumber(layout, item)}{GetOrderedDelimiter(layout)}";
@@ -276,6 +276,13 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
         }
 
         canvas.DrawCircle(indent + 8, markerY + 5, 2, global::PixUI.Paint.Shared(new Color(0xFF777777)));
+    }
+
+    private static Rect GetTaskCheckboxRect(ListItemLayout item, float indent)
+    {
+        var firstParagraph = item.Paragraphs.FirstOrDefault();
+        var markerY = item.Top + Math.Max(4, ((firstParagraph?.Height ?? Theme.FontSize + 6) - 10) / 2);
+        return Rect.FromLTWH(indent + 3, markerY, 10, 10);
     }
 
     private static char GetOrderedDelimiter(ListLayout layout)
@@ -319,11 +326,19 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
         }
     }
 
-    private MarkdownHitTestResult? HitTestList(ListLayout layout, float x, float y)
+    private MarkdownHitTestResult? HitTestList(ListLayout layout, float x, float y, int depth)
     {
+        var indent = depth * MarkerWidth;
         foreach (var item in layout.Items)
         {
             if (y < item.Top || y > item.Top + item.Height) continue;
+
+            if (item.Paragraphs.FirstOrDefault() is { IsTaskItem: true } taskParagraph)
+            {
+                var hitRect = Rect.FromLTWH(indent, item.Top, MarkerWidth, taskParagraph.Height);
+                if (x >= hitRect.Left && x <= hitRect.Right && y >= hitRect.Top && y <= hitRect.Bottom)
+                    return new MarkdownHitTestResult(this, x, y, new MarkdownTaskCheckboxTarget(taskParagraph));
+            }
 
             foreach (var paragraph in item.Paragraphs)
             {
@@ -334,7 +349,7 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
 
             if (item.NestedList is { } nested)
             {
-                var nestedHit = HitTestList(nested, x, y);
+                var nestedHit = HitTestList(nested, x, y, depth + 1);
                 if (nestedHit != null)
                     return nestedHit;
             }

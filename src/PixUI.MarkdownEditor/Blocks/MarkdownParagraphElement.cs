@@ -228,6 +228,13 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
 
     internal void SetTaskListPrefix(TaskList? taskList) => _taskList = taskList;
 
+    internal void ToggleTaskChecked()
+    {
+        if (_taskList == null) return;
+        _taskList.Checked = !_taskList.Checked;
+        RebuildInlineTree();
+    }
+
     public override void Dispose()
     {
         _paragraph?.Dispose();
@@ -619,8 +626,10 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         var root = new ContainerInline();
         if (_taskList != null)
         {
-            root.AppendChild(new TaskList { Checked = _taskList.Checked });
+            var taskList = new TaskList { Checked = _taskList.Checked };
+            root.AppendChild(taskList);
             root.AppendChild(new LiteralInline(" "));
+            _taskList = taskList;
         }
 
         foreach (var run in _runs)

@@ -58,6 +58,16 @@ public readonly struct MarkdownHitTestResult
     public object? Target { get; }
 }
 
+internal sealed class MarkdownTaskCheckboxTarget
+{
+    public MarkdownTaskCheckboxTarget(MarkdownParagraphElement paragraph)
+    {
+        Paragraph = paragraph;
+    }
+
+    public MarkdownParagraphElement Paragraph { get; }
+}
+
 public static class MarkdownBlockElementFactory
 {
     public static MarkdownBlockElement Create(Block block)

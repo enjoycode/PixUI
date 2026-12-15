@@ -1143,4 +1143,121 @@ public sealed class MarkdownEditorTest
             app.Dispose();
         }
     }
+
+    [Test]
+    public void TaskCheckboxClickTogglesCheckedState()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - [ ] task item
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var paragraph = list.GetEditableParagraphs().Single();
+
+            var checkbox = editor.LocalToWindow(8, paragraph.Top + 8);
+            app.Window.PointerDown(checkbox.X, checkbox.Y);
+            app.Window.PointerUp(checkbox.X, checkbox.Y);
+            app.Pump();
+
+            Assert.That(editor.SelectionManager.HasSelection, Is.False);
+            Assert.That(editor.Markdown, Does.Match(@"\[[xX]\] task item"));
+
+            app.Window.PointerDown(checkbox.X, checkbox.Y);
+            app.Window.PointerUp(checkbox.X, checkbox.Y);
+            app.Pump();
+
+            Assert.That(editor.Markdown, Does.Contain("[ ] task item"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void TaskCheckboxToggleAfterEditStaysInSync()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - [ ] task item
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var paragraph = list.GetEditableParagraphs().Single();
+
+            var caret = editor.LocalToWindow(25, paragraph.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.KeyDown(Keys.Control | Keys.Home);
+            app.Window.InputText("X");
+            app.Pump();
+
+            Assert.That(editor.Markdown, Does.Contain("Xtask item"));
+
+            var checkbox = editor.LocalToWindow(8, paragraph.Top + 8);
+            app.Window.PointerDown(checkbox.X, checkbox.Y);
+            app.Window.PointerUp(checkbox.X, checkbox.Y);
+            app.Pump();
+
+            Assert.That(editor.Markdown, Does.Match(@"\[[xX]\] Xtask item"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void TaskCheckboxToggleSurvivesSplit()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - [x] task item
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var paragraph = list.GetEditableParagraphs().Single();
+
+            var checkbox = editor.LocalToWindow(8, paragraph.Top + 8);
+            app.Window.PointerDown(checkbox.X, checkbox.Y);
+            app.Window.PointerUp(checkbox.X, checkbox.Y);
+            app.Pump();
+
+            Assert.That(editor.Markdown, Does.Contain("[ ] task item"));
+
+            var caret = editor.LocalToWindow(25, paragraph.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+
+            Assert.That(list.GetEditableParagraphs().Count(), Is.EqualTo(2));
+            Assert.That(editor.Markdown.Split("[ ]").Length - 1, Is.EqualTo(2));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
 }
