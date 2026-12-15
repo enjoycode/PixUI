@@ -23,7 +23,7 @@ public sealed class MarkdownEditorTest
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor("Hello **world**"),
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), "Hello **world**"),
             width: 320,
             height: 200);
 
@@ -31,7 +31,6 @@ public sealed class MarkdownEditorTest
         {
             app.Pump();
             Assert.That(app.Window.Overlay.FindEntry(w => w is FlowDecorator<MarkdownEditor>), Is.Not.Null);
-            Assert.That(editor!.HasToolbar, Is.False);
             Assert.That(editor!.Blocks, Has.Count.EqualTo(1));
             Assert.That(((MarkdownParagraphElement)editor.Blocks[0]).Text, Is.EqualTo("Hello world"));
             Assert.That(editor.HitTestBlock(20, 8)?.Block, Is.SameAs(editor.Blocks[0]));
@@ -67,7 +66,7 @@ public sealed class MarkdownEditorTest
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor("Hello **world** again"),
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), "Hello **world** again"),
             width: 320,
             height: 160);
 
@@ -107,7 +106,8 @@ public sealed class MarkdownEditorTest
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor("Select this text across several wrapped lines"),
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                "Select this text across several wrapped lines"),
             width: 90,
             height: 200);
 
@@ -140,21 +140,27 @@ public sealed class MarkdownEditorTest
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor("format me", showToolbar: true),
+            () =>
+            {
+                var controller = new MarkdownEditorController();
+                editor = new MarkdownEditor(controller, "format me");
+                var toolbar = new MarkdownEditorToolbar(controller);
+                return new Column { Children = [toolbar, editor] };
+            },
             width: 400,
             height: 320);
 
         try
         {
             app.Pump();
-            Assert.That(editor!.HasToolbar, Is.True);
 
             var paragraph = (MarkdownParagraphElement)editor.Blocks[0];
-            var paragraphY = paragraph.Top + 8;
-            Assert.That(editor.HitTestBlock(0, paragraphY)?.Block, Is.SameAs(paragraph));
-            app.Window.PointerDown(0, paragraphY);
-            app.Window.MovePointer(100, paragraphY, PointerButtons.Left);
-            app.Window.PointerUp(100, paragraphY);
+            var caret = editor.LocalToWindow(0, paragraph.Top + 8);
+            Assert.That(editor.HitTestBlock(0, paragraph.Top + 8)?.Block, Is.SameAs(paragraph));
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.MovePointer(caret.X + 100, caret.Y, PointerButtons.Left);
+            app.Window.PointerUp(caret.X + 100, caret.Y);
+            app.Window.MovePointer(12, 12);
             app.Window.PointerDown(12, 12);
             app.Pump();
 
@@ -192,7 +198,13 @@ public sealed class MarkdownEditorTest
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor("plain", showToolbar: true),
+            () =>
+            {
+                var controller = new MarkdownEditorController();
+                editor = new MarkdownEditor(controller, "plain");
+                var toolbar = new MarkdownEditorToolbar(controller);
+                return new Column { Children = [toolbar, editor] };
+            },
             width: 320,
             height: 160);
 
@@ -200,8 +212,10 @@ public sealed class MarkdownEditorTest
         {
             app.Pump();
             var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
-            app.Window.PointerDown(0, paragraph.Top + 8);
-            app.Window.PointerUp(0, paragraph.Top + 8);
+            var caret = editor!.LocalToWindow(0, paragraph.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.PointerUp(caret.X, caret.Y);
+            app.Window.MovePointer(12, 12);
             app.Window.PointerDown(12, 12);
             app.Window.InputText("Bold");
             app.Pump();
@@ -220,7 +234,7 @@ public sealed class MarkdownEditorTest
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
                 """
                 | Name | Value |
                 | --- | --- |
@@ -308,7 +322,7 @@ public sealed class MarkdownEditorTest
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor("first\n\nsecond"),
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), "first\n\nsecond"),
             width: 320,
             height: 160);
 
@@ -340,7 +354,7 @@ public sealed class MarkdownEditorTest
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
                 """
                 | Name | Value |
                 | --- | --- |
@@ -382,7 +396,7 @@ public sealed class MarkdownEditorTest
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor("First paragraph\n\nSecond paragraph"),
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), "First paragraph\n\nSecond paragraph"),
             width: 320,
             height: 160);
 
@@ -418,7 +432,7 @@ public sealed class MarkdownEditorTest
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
                 """
                 Above the table
 
@@ -465,7 +479,7 @@ public sealed class MarkdownEditorTest
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
                 """
                 Before table
 
@@ -526,7 +540,7 @@ public sealed class MarkdownEditorTest
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
                 """
                 | A | B |
                 | --- | --- |
@@ -569,7 +583,7 @@ public sealed class MarkdownEditorTest
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
                 """
                 | A | B |
                 | --- | --- |
@@ -608,7 +622,7 @@ public sealed class MarkdownEditorTest
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor("first paragraph\n\nsecond paragraph"),
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), "first paragraph\n\nsecond paragraph"),
             width: 320,
             height: 160);
 
@@ -641,7 +655,7 @@ public sealed class MarkdownEditorTest
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
                 """
                 before
 
@@ -684,7 +698,7 @@ public sealed class MarkdownEditorTest
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
                 """
                 ```csharp
                 public class Example {}
@@ -716,7 +730,7 @@ public sealed class MarkdownEditorTest
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
                 """
                 ```javascript
                 console.log("copy me");
@@ -745,7 +759,7 @@ public sealed class MarkdownEditorTest
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
                 """
                 ```mermaid
                 flowchart TD

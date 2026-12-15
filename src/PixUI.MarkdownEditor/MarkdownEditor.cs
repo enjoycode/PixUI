@@ -8,30 +8,30 @@ namespace PixUI.Markdown;
 public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 {
     private const float ParagraphSpacing = 8;
+
     private readonly MarkdownPipeline _pipeline = new MarkdownPipelineBuilder()
         .UseEmphasisExtras()
         .UsePipeTables()
         .UseTaskLists()
         .Build();
+
     private readonly List<MarkdownBlockElement> _blocks = [];
     private readonly IReadOnlyList<MarkdownBlockElement> _readOnlyBlocks;
     private readonly MarkdownEditorDecorator _decoration;
-    private readonly MarkdownEditorToolbar? _toolbar;
     private readonly IMarkdownCodePreviewRenderer? _codePreviewRenderer;
     private MarkdownDocument _document = new();
     private Block? _insertAnchorBlock;
 
     public MarkdownEditor(
+        MarkdownEditorController controller,
         string markdown = "",
-        bool showToolbar = false,
         IMarkdownCodePreviewRenderer? codePreviewRenderer = null)
     {
+        Controller = controller;
+        Controller.AttachWidget(this);
         _readOnlyBlocks = _blocks.AsReadOnly();
-        _toolbar = showToolbar ? new MarkdownEditorToolbar() : null;
         _codePreviewRenderer = codePreviewRenderer;
-        MouseRegion = new MouseRegion(() =>
-            _toolbar?.HitTest(_lastPointerX, _lastPointerY) != null ? Cursors.Hand : Cursors.IBeam,
-            opaque: false);
+        MouseRegion = new MouseRegion(() => Cursors.IBeam, opaque: false);
         MouseRegion.PointerDown += OnPointerDown;
         MouseRegion.PointerMove += OnPointerMove;
         MouseRegion.PointerUp += OnPointerUp;
@@ -46,11 +46,12 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         SetMarkdown(markdown);
     }
 
+    public MarkdownEditorController Controller { get; }
+
     public MouseRegion MouseRegion { get; }
     public FocusNode FocusNode { get; }
     public MarkdownSelectionManager SelectionManager { get; }
     public IReadOnlyList<MarkdownBlockElement> Blocks => _readOnlyBlocks;
-    public bool HasToolbar => _toolbar != null;
 
     public override void VisitChildren<TVisitor>(ref TVisitor visitor)
     {
@@ -61,11 +62,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         }
     }
 
-    public string Markdown
-    {
-        get => SerializeDocument();
-        set => SetMarkdown(value);
-    }
+    public string Markdown { get => SerializeDocument(); set => SetMarkdown(value); }
 
     public MarkdownHitTestResult? HitTestBlock(float x, float y)
     {
@@ -82,8 +79,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
     protected override void OnLayout(Size maxSize)
     {
-        _toolbar?.Layout(maxSize.Width);
-        var y = _toolbar?.Height ?? 0;
+        var y = 0f;
         for (var i = 0; i < _blocks.Count; i++)
         {
             var block = _blocks[i];
@@ -101,7 +97,6 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     {
         if (W <= 0 || H <= 0 || canvas.IsClipEmpty) return;
 
-        _toolbar?.Paint(canvas, W);
         foreach (var block in _blocks)
         {
             if (block.Top >= H || block.Top + block.Height <= 0) continue;
@@ -132,7 +127,6 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
     protected override void DisposeInternal()
     {
-        _toolbar?.Dispose();
         SelectionManager.SetActiveParagraph(null);
         SelectionManager.SetFocused(false);
         foreach (var block in _blocks)
@@ -190,6 +184,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
                 host.Parent = null;
             block.Dispose();
         }
+
         _blocks.Clear();
         _blocks.AddRange(blocks);
         foreach (var block in _blocks)
@@ -197,6 +192,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
             if (block is MarkdownCodeBlockElement { Host: { } host })
                 host.Parent = this;
         }
+
         _document = document;
         SelectionManager.SetActiveParagraph(GetEditableParagraphs().FirstOrDefault());
         _insertAnchorBlock = SelectionManager.ActiveParagraph == null
@@ -222,15 +218,6 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     private void OnPointerDown(PointerEvent e)
     {
         if (e.Buttons != PointerButtons.Left) return;
-
-        _lastPointerX = e.X;
-        _lastPointerY = e.Y;
-        var toolbarAction = _toolbar?.HitTest(e.X, e.Y);
-        if (toolbarAction.HasValue)
-        {
-            PerformToolbarAction(toolbarAction.Value);
-            return;
-        }
 
         var hit = HitTestBlock(e.X, e.Y);
         if (hit is not { } hitResult)
@@ -275,11 +262,6 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
     private void OnPointerMove(PointerEvent e)
     {
-        _lastPointerX = e.X;
-        _lastPointerY = e.Y;
-        if (_toolbar is { } toolbar && toolbar.SetHovered(toolbar.HitTest(e.X, e.Y)))
-            Repaint();
-
         if (e.Buttons != PointerButtons.Left) return;
         var hit = HitTestBlock(e.X, e.Y);
         if (hit is not { } hitResult) return;
@@ -716,36 +698,6 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         element.CollapseSelectionToEnd();
     }
 
-    private void PerformToolbarAction(MarkdownToolbarAction action)
-    {
-        switch (action)
-        {
-            case MarkdownToolbarAction.Bold:
-                ToggleBold();
-                break;
-            case MarkdownToolbarAction.Italic:
-                ToggleItalic();
-                break;
-            case MarkdownToolbarAction.Strikethrough:
-                ToggleStrikethrough();
-                break;
-            case MarkdownToolbarAction.InsertTable:
-                InsertTable();
-                break;
-            case MarkdownToolbarAction.InsertCodeBlock:
-                InsertCodeBlock();
-                break;
-            case MarkdownToolbarAction.InsertTaskList:
-                InsertTaskList();
-                break;
-            case MarkdownToolbarAction.InsertParagraph:
-                InsertParagraph();
-                break;
-            default:
-                throw new ArgumentOutOfRangeException(nameof(action), action, null);
-        }
-    }
-
     private void ToggleInlineFormat(Func<MarkdownParagraphElement, bool> toggle)
     {
         var paragraph = SelectionManager.ActiveParagraph;
@@ -817,7 +769,4 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
             throw new InvalidOperationException("The insertion anchor is not part of the Markdown document.");
         return index + 1;
     }
-
-    private float _lastPointerX;
-    private float _lastPointerY;
 }
