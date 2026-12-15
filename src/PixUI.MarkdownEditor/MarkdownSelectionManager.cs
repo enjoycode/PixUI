@@ -144,9 +144,7 @@ public sealed class MarkdownSelectionManager
         foreach (var range in selection.ParagraphRanges)
             range.Key.SetSelectionRange(range.Value.Start, range.Value.End);
 
-        SetActiveParagraphForSelection(focus.Block is MarkdownParagraphElement
-            ? focus.Paragraph
-            : null);
+        SetActiveParagraphForSelection(focus.Paragraph);
     }
 
     private bool TryCreateCrossBlockSelection(
@@ -162,6 +160,7 @@ public sealed class MarkdownSelectionManager
             return false;
         }
 
+        Dictionary<MarkdownParagraphElement, (int Start, int End)>? sameBlockRanges = null;
         SelectionPoint start;
         SelectionPoint end;
         if (anchorIndex == focusIndex)
@@ -174,8 +173,11 @@ public sealed class MarkdownSelectionManager
 
             if (anchor.Paragraph != null && focus.Paragraph != null)
             {
-                start = new SelectionPoint(anchor.Block, null, 0, false);
-                end = new SelectionPoint(anchor.Block, null, 0, true);
+                if (!TryCreateSameBlockParagraphSelection(anchor, focus, out start, out end, out sameBlockRanges))
+                {
+                    selection = default!;
+                    return false;
+                }
             }
             else if (anchor.Paragraph != null)
             {
@@ -250,6 +252,12 @@ public sealed class MarkdownSelectionManager
                 selectedBlocks.Add(paragraph);
         }
 
+        if (sameBlockRanges != null)
+        {
+            foreach (var range in sameBlockRanges)
+                paragraphRanges[range.Key] = range.Value;
+        }
+
         selection = new MarkdownCrossBlockSelection(
             startIndex,
             endIndex,
@@ -259,7 +267,43 @@ public sealed class MarkdownSelectionManager
             end.Position,
             selectedBlocks.ToArray(),
             paragraphRanges);
-        return startIndex != endIndex || selectedBlocks.Count > 0;
+        return startIndex != endIndex || selectedBlocks.Count > 0 || paragraphRanges.Count > 0;
+    }
+
+    private static bool TryCreateSameBlockParagraphSelection(
+        SelectionPoint anchor, SelectionPoint focus,
+        out SelectionPoint start, out SelectionPoint end,
+        out Dictionary<MarkdownParagraphElement, (int Start, int End)> ranges)
+    {
+        ranges = new Dictionary<MarkdownParagraphElement, (int Start, int End)>();
+        start = default;
+        end = default;
+        var block = anchor.Block;
+        var paragraphs = block.GetEditableParagraphs().ToArray();
+        var anchorIndex = Array.FindIndex(paragraphs, p => ReferenceEquals(p, anchor.Paragraph));
+        var focusIndex = Array.FindIndex(paragraphs, p => ReferenceEquals(p, focus.Paragraph));
+        if (anchorIndex < 0 || focusIndex < 0) return false;
+
+        var forward = anchorIndex < focusIndex ||
+                      (anchorIndex == focusIndex && anchor.Position <= focus.Position);
+        if (!forward)
+        {
+            (anchor, focus) = (focus, anchor);
+            (anchorIndex, focusIndex) = (focusIndex, anchorIndex);
+        }
+
+        for (var index = anchorIndex; index <= focusIndex; index++)
+        {
+            var paragraph = paragraphs[index];
+            var from = ReferenceEquals(paragraph, anchor.Paragraph) ? anchor.Position : 0;
+            var to = ReferenceEquals(paragraph, focus.Paragraph) ? focus.Position : paragraph.Text.Length;
+            if (to > from)
+                ranges[paragraph] = (from, to);
+        }
+
+        start = new SelectionPoint(block, anchor.Paragraph, anchor.Position, false);
+        end = new SelectionPoint(block, focus.Paragraph, focus.Position, false);
+        return true;
     }
 
     private SelectionPoint NormalizeAtomicEndpoint(SelectionPoint point, int otherBlockIndex)
@@ -277,7 +321,8 @@ public sealed class MarkdownSelectionManager
         _preferredCaretX = null;
         _activeTableBoundary = null;
         if (ReferenceEquals(ActiveParagraph, paragraph)) return;
-        ActiveParagraph?.ClearSelection();
+        if (_crossBlockSelection == null)
+            ActiveParagraph?.ClearSelection();
         ActiveParagraph = paragraph;
     }
 
@@ -320,7 +365,12 @@ public sealed class MarkdownSelectionManager
         var paragraph = ActiveParagraph;
         if (paragraph == null) return clearedBoundary;
         if (paragraph.DeleteBackward()) return true;
-        return (paragraph.IsCaretAtStart && _editor.MergeParagraphIntoPrevious(paragraph)) || clearedBoundary;
+        if (paragraph.IsCaretAtStart)
+        {
+            if (_editor.MergeParagraphIntoPrevious(paragraph)) return true;
+            if (_editor.DeleteEmptyParagraphIntoPrevious(paragraph)) return true;
+        }
+        return clearedBoundary;
     }
 
     internal bool DeleteForward()

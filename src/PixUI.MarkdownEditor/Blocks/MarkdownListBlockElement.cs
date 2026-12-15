@@ -32,7 +32,7 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
         if (x < 0 || x > Width || y < 0 || y > Height)
             return null;
 
-        return HitTestList(_rootLayout, x, y, 0) ?? new MarkdownHitTestResult(this, x, y);
+        return HitTestList(_rootLayout, x, y, 0);
     }
 
     public override IEnumerable<MarkdownParagraphElement> GetEditableParagraphs()
@@ -353,8 +353,6 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
                 if (nestedHit != null)
                     return nestedHit;
             }
-
-            return new MarkdownHitTestResult(this, x, y);
         }
 
         return null;

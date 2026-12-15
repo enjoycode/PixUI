@@ -1260,4 +1260,375 @@ public sealed class MarkdownEditorTest
             app.Dispose();
         }
     }
+
+    [Test]
+    public void DragSelectionWithinListItemSpansParagraphs()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - Task Item 2
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var first = list.GetEditableParagraphs().Single();
+
+            var caret = editor.LocalToWindow(20, first.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Window.KeyDown(Keys.Return | Keys.Shift);
+            app.Pump();
+            app.Window.InputText("note");
+            app.Pump();
+
+            var paragraphs = list.GetEditableParagraphs().ToArray();
+            Assert.That(paragraphs, Has.Length.EqualTo(2));
+            var second = paragraphs[1];
+
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.MovePointer(caret.X + 40, second.Top + 8, PointerButtons.Left);
+            app.Pump();
+
+            Assert.That(first.SelectionStart, Is.EqualTo(0));
+            Assert.That(first.SelectionEnd, Is.EqualTo(first.Text.Length));
+            Assert.That(second.SelectionStart, Is.EqualTo(0));
+            Assert.That(second.SelectionEnd, Is.GreaterThan(0));
+
+            app.Window.KeyDown(Keys.Back);
+            app.Pump();
+
+            var remaining = list.GetEditableParagraphs().ToArray();
+            Assert.That(remaining, Has.Length.EqualTo(1));
+            Assert.That(remaining[0].Text, Is.Empty);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(remaining[0]));
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            Assert.That(editor.Blocks[0], Is.SameAs(list));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void DragSelectionAcrossListItemsSelectsText()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - alpha
+                - beta
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var paragraphs = list.GetEditableParagraphs().ToArray();
+            Assert.That(paragraphs, Has.Length.EqualTo(2));
+            var first = paragraphs[0];
+            var second = paragraphs[1];
+
+            var caret = editor.LocalToWindow(20, first.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.MovePointer(caret.X + 40, second.Top + 8, PointerButtons.Left);
+            app.Pump();
+
+            Assert.That(first.SelectionStart, Is.EqualTo(0));
+            Assert.That(first.SelectionEnd, Is.EqualTo(first.Text.Length));
+            Assert.That(second.SelectionStart, Is.EqualTo(0));
+            Assert.That(second.SelectionEnd, Is.GreaterThan(0));
+
+            app.Window.KeyDown(Keys.Back);
+            app.Pump();
+
+            var remaining = list.GetEditableParagraphs().ToArray();
+            Assert.That(remaining, Has.Length.EqualTo(1));
+            Assert.That(remaining[0].Text, Is.Empty);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(remaining[0]));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void DragSelectionThroughListItemGapsKeepsSelection()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - Task Item
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var first = list.GetEditableParagraphs().Single();
+
+            var caret = editor.LocalToWindow(20, first.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Window.KeyDown(Keys.Return | Keys.Shift);
+            app.Pump();
+            app.Window.InputText("note");
+            app.Pump();
+
+            var paragraphs = list.GetEditableParagraphs().ToArray();
+            var second = paragraphs[1];
+
+            app.Window.PointerDown(caret.X, caret.Y);
+            var gap = editor.LocalToWindow(60, first.Top + first.Height + 1);
+            app.Window.MovePointer(gap.X, gap.Y, PointerButtons.Left);
+            app.Pump();
+            app.Window.MovePointer(caret.X + 40, second.Top + 8, PointerButtons.Left);
+            app.Pump();
+
+            Assert.That(first.SelectionEnd, Is.EqualTo(first.Text.Length));
+            Assert.That(second.SelectionStart, Is.EqualTo(0));
+            Assert.That(second.SelectionEnd, Is.GreaterThan(0));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void DragSelectionOverTaskCheckboxKeepsSelection()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - [ ] Task Item
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var first = list.GetEditableParagraphs().Single();
+
+            var caret = editor.LocalToWindow(60, first.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            var checkbox = editor.LocalToWindow(8, first.Top + 4);
+            app.Window.MovePointer(checkbox.X, checkbox.Y, PointerButtons.Left);
+            app.Pump();
+
+            Assert.That(first.SelectionStart, Is.EqualTo(first.SelectionEnd));
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(first));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void DragSelectionThroughTableCellBlankKeepsTextSelection()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | A | B |
+                | --- | --- |
+                | first | second |
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var table = editor!.Blocks[0];
+            var first = table.GetEditableParagraphs().Single(p => p.Text == "first");
+
+            app.Window.PointerDown(10, first.Top + 8);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Window.KeyDown(Keys.Return | Keys.Shift);
+            app.Pump();
+            app.Window.InputText("note");
+            app.Pump();
+
+            var second = table.GetEditableParagraphs().Single(p => p.Text == "note");
+
+            app.Window.PointerDown(10, first.Top + 8);
+            var anchor = first.CaretPosition;
+
+            var gap = editor.LocalToWindow(10, first.Top + first.Height + 1);
+            app.Window.MovePointer(gap.X, gap.Y, PointerButtons.Left);
+            app.Pump();
+
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(first));
+            Assert.That(editor.SelectionManager.HasSelection, Is.False);
+
+            var target = editor.LocalToWindow(100, second.Top + 8);
+            app.Window.MovePointer(target.X, target.Y, PointerButtons.Left);
+            app.Pump();
+
+            Assert.That(first.SelectionStart, Is.EqualTo(anchor));
+            Assert.That(first.SelectionEnd, Is.EqualTo(first.Text.Length));
+            Assert.That(second.SelectionStart, Is.EqualTo(0));
+            Assert.That(second.SelectionEnd, Is.GreaterThan(0));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void DragSelectionUpwardWithinTableCellParagraphs()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | A | B |
+                | --- | --- |
+                | first | second |
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var table = editor!.Blocks[0];
+            var first = table.GetEditableParagraphs().Single(p => p.Text == "first");
+
+            app.Window.PointerDown(10, first.Top + 8);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Window.KeyDown(Keys.Return | Keys.Shift);
+            app.Pump();
+            app.Window.InputText("note");
+            app.Pump();
+
+            var note = table.GetEditableParagraphs().Single(p => p.Text == "note");
+
+            app.Window.PointerDown(100, note.Top + 8);
+            var gap = editor.LocalToWindow(10, first.Top + first.Height + 1);
+            app.Window.MovePointer(gap.X, gap.Y, PointerButtons.Left);
+            app.Pump();
+            var target = editor.LocalToWindow(6, first.Top + 8);
+            app.Window.MovePointer(target.X, target.Y, PointerButtons.Left);
+            app.Pump();
+
+            Assert.That(first.SelectionStart, Is.EqualTo(0));
+            Assert.That(first.SelectionEnd, Is.EqualTo(first.Text.Length));
+            Assert.That(note.SelectionStart, Is.EqualTo(0));
+            Assert.That(note.SelectionEnd, Is.EqualTo(note.Text.Length));
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(first));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void DragSelectionUpwardWithinTaskItemParagraphs()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - [ ] Task item
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var taskItem = list.GetEditableParagraphs().Single();
+
+            app.Window.PointerDown(25, taskItem.Top + 8);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Window.KeyDown(Keys.Return | Keys.Shift);
+            app.Pump();
+            app.Window.InputText("aaa");
+            app.Pump();
+
+            var second = list.GetEditableParagraphs().Single(p => p.Text == "aaa");
+
+            app.Window.PointerDown(100, second.Top + 8);
+            var target = editor.LocalToWindow(21, taskItem.Top + 8);
+            app.Window.MovePointer(target.X, target.Y, PointerButtons.Left);
+            app.Pump();
+
+            Assert.That(taskItem.SelectionStart, Is.EqualTo(0));
+            Assert.That(taskItem.SelectionEnd, Is.EqualTo(taskItem.Text.Length));
+            Assert.That(second.SelectionStart, Is.EqualTo(0));
+            Assert.That(second.SelectionEnd, Is.EqualTo(second.Text.Length));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void BackspaceOnEmptyParagraphAfterTableDeletesIt()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | A | B |
+                | --- | --- |
+                | first | second |
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var table = editor!.Blocks[0];
+            var lastCell = table.GetEditableParagraphs().Last();
+
+            var caret = editor.LocalToWindow(200, lastCell.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Window.KeyDown(Keys.Right);
+            app.Pump();
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+
+            Assert.That(editor.Blocks, Has.Count.EqualTo(2));
+            var empty = (MarkdownParagraphElement)editor.Blocks[1];
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(empty));
+
+            app.Window.KeyDown(Keys.Back);
+            app.Pump();
+
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(lastCell));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(lastCell.Text.Length));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
 }

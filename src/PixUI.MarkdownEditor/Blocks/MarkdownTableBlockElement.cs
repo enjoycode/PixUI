@@ -211,13 +211,13 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
                         return new MarkdownHitTestResult(this, hit.Value.X, hit.Value.Y, paragraph);
                 }
 
-                return new MarkdownHitTestResult(this, x, y);
+                return null;
             }
 
             rowTop += row.Height;
         }
 
-        return new MarkdownHitTestResult(this, x, y);
+        return null;
     }
 
     private void BuildRows()

@@ -272,6 +272,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         if (e.Buttons != PointerButtons.Left) return;
         var hit = HitTestBlock(e.X, e.Y);
         if (hit is not { } hitResult) return;
+        if (hitResult.Target is MarkdownTaskCheckboxTarget) return;
 
         if (hitResult.Block is MarkdownCodeBlockElement codeBlock &&
             codeBlock.IsEditorArea(hitResult.Y) &&
@@ -509,6 +510,29 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         return true;
     }
 
+    internal bool DeleteEmptyParagraphIntoPrevious(MarkdownParagraphElement paragraph)
+    {
+        var topLevelBlock = FindTopLevelBlock(paragraph);
+        if (!ReferenceEquals(topLevelBlock, paragraph)) return false;
+        if (paragraph.Text.Length != 0) return false;
+
+        var index = _blocks.IndexOf(paragraph);
+        if (index <= 0) return false;
+        var previous = _blocks[index - 1];
+        if (previous is MarkdownParagraphElement) return false;
+
+        var landing = previous.GetEditableParagraphs().LastOrDefault();
+        if (landing == null) return false;
+
+        _document.Remove(paragraph.Block);
+        _blocks.RemoveAt(index);
+        _insertAnchorBlock = previous.Block;
+        SelectionManager.SetActiveParagraph(landing);
+        landing.MoveCaretToParagraphEdge(true);
+        paragraph.Dispose();
+        return true;
+    }
+
     internal bool DeleteCrossBlockSelection(MarkdownCrossBlockSelection selection)
     {
         var startParagraph = selection.StartParagraph;
@@ -519,8 +543,25 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
             !ReferenceEquals(startParagraph, endParagraph))
         {
             startParagraph.DeleteTextRange(selection.StartPosition, startParagraph.Text.Length);
-            endParagraph.DeleteTextRange(0, selection.EndPosition);
-            startParagraph.AppendParagraph(endParagraph);
+
+            if (selection.StartBlockIndex == selection.EndBlockIndex)
+            {
+                endParagraph.DeleteTextRange(0, selection.EndPosition);
+                var topLevelBlock = FindTopLevelBlock(startParagraph);
+                var paragraphs = topLevelBlock?.GetEditableParagraphs().ToArray() ?? [];
+                var startIdx = Array.FindIndex(paragraphs, p => ReferenceEquals(p, startParagraph));
+                var endIdx = Array.FindIndex(paragraphs, p => ReferenceEquals(p, endParagraph));
+                for (var index = startIdx + 1; index <= endIdx; index++)
+                {
+                    if (topLevelBlock!.MergeParagraphIntoPrevious(paragraphs[index]) == null)
+                        return false;
+                }
+            }
+            else
+            {
+                endParagraph.DeleteTextRange(0, selection.EndPosition);
+                startParagraph.AppendParagraph(endParagraph);
+            }
 
             for (var index = selection.EndBlockIndex; index > selection.StartBlockIndex; index--)
                 RemoveTopLevelBlockAt(index);
@@ -532,7 +573,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
             RemoveSelectedBlocks(selection.SelectedBlocks);
 
             var startIndex = _blocks.IndexOf(startParagraph);
-            if (startIndex + 1 < _blocks.Count &&
+            if (startIndex >= 0 && startIndex + 1 < _blocks.Count &&
                 _blocks[startIndex + 1] is MarkdownParagraphElement nextParagraph)
             {
                 startParagraph.AppendParagraph(nextParagraph);
