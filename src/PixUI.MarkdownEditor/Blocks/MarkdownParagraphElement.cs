@@ -1,4 +1,5 @@
 using System.Globalization;
+using Markdig.Extensions.TaskLists;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 
@@ -8,6 +9,7 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
 {
     private readonly ParagraphBlock _paragraphBlock;
     private readonly List<TextRun> _runs = [];
+    private TaskList? _taskList;
     private IParagraph? _paragraph;
     private float _availableWidth;
     private int _caretPosition;
@@ -20,6 +22,8 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     {
         _paragraphBlock = block;
         ReadInline(block.Inline, InlineFormat.None, null);
+        if (_taskList != null)
+            StripLeadingWhitespace();
         EnsureRun();
     }
 
@@ -217,6 +221,12 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         SetCaret(toEnd ? Text.Length : 0);
 
     internal bool IsCaretAtStart => _caretPosition == 0 && _selectionStart == _selectionEnd;
+
+    internal bool IsTaskItem => _taskList != null;
+
+    internal bool TaskChecked => _taskList?.Checked ?? false;
+
+    internal void SetTaskListPrefix(TaskList? taskList) => _taskList = taskList;
 
     public override void Dispose()
     {
@@ -579,6 +589,10 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
                 case ContainerInline nested:
                     ReadInline(nested, format, link);
                     break;
+                case TaskList taskList:
+                    if (_taskList == null && _runs.TrueForAll(run => run.Text.Trim().Length == 0))
+                        _taskList = taskList;
+                    break;
                 default:
                     throw new NotSupportedException($"Markdown inline type '{inline.GetType().Name}' is not supported.");
             }
@@ -603,6 +617,12 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     private void RebuildInlineTree()
     {
         var root = new ContainerInline();
+        if (_taskList != null)
+        {
+            root.AppendChild(new TaskList { Checked = _taskList.Checked });
+            root.AppendChild(new LiteralInline(" "));
+        }
+
         foreach (var run in _runs)
         {
             if (run.Text.Length == 0) continue;
@@ -641,6 +661,21 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     {
         if (_runs.Count == 0)
             _runs.Add(new TextRun(string.Empty, InlineFormat.None, null, null));
+    }
+
+    private void StripLeadingWhitespace()
+    {
+        foreach (var run in _runs)
+        {
+            var trimmed = run.Text.TrimStart();
+            if (trimmed.Length > 0)
+            {
+                run.Text = trimmed;
+                return;
+            }
+
+            run.Text = string.Empty;
+        }
     }
 
     private static void AppendRun(List<TextRun> runs, string text, InlineFormat format, string? linkUrl,

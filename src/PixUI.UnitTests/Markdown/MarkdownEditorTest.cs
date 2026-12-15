@@ -795,4 +795,352 @@ public sealed class MarkdownEditorTest
             app.Dispose();
         }
     }
+
+    [Test]
+    public void ListItemTextEditSyncsToMarkdown()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - alpha
+                - beta
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var paragraphs = list.GetEditableParagraphs().ToArray();
+            Assert.That(paragraphs, Has.Length.EqualTo(2));
+
+            var hit = editor.HitTestBlock(25, paragraphs[0].Top + 8);
+            Assert.That(hit?.Block, Is.SameAs(list));
+            Assert.That(hit?.Target, Is.SameAs(paragraphs[0]));
+
+            var caret = editor.LocalToWindow(25, paragraphs[0].Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.KeyDown(Keys.Control | Keys.Home);
+            app.Window.InputText("X");
+            app.Pump();
+
+            Assert.That(paragraphs[0].Text, Is.EqualTo("Xalpha"));
+            Assert.That(editor.Markdown, Does.Contain("Xalpha"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void TaskListItemEditPreservesCheckbox()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - [ ] task item
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var paragraph = list.GetEditableParagraphs().Single();
+
+            var caret = editor.LocalToWindow(25, paragraph.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.KeyDown(Keys.Control | Keys.Home);
+            app.Window.InputText("X");
+            app.Pump();
+
+            Assert.That(paragraph.Text, Is.EqualTo("Xtask item"));
+            Assert.That(editor.Markdown, Does.Contain("[ ] Xtask item"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ReturnSplitsListItemIntoNewItem()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - [ ] alpha
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var paragraph = list.GetEditableParagraphs().Single();
+
+            var caret = editor.LocalToWindow(25, paragraph.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+
+            var paragraphs = list.GetEditableParagraphs().ToArray();
+            Assert.That(paragraphs, Has.Length.EqualTo(2));
+            Assert.That(paragraphs[0].Text, Is.EqualTo("alpha"));
+            Assert.That(paragraphs[1].Text, Is.Empty);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraphs[1]));
+            Assert.That(editor.Markdown.Split("[ ]").Length - 1, Is.EqualTo(2));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ShiftReturnAddsParagraphWithinListItem()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - alpha
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var paragraph = list.GetEditableParagraphs().Single();
+
+            var caret = editor.LocalToWindow(25, paragraph.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Window.KeyDown(Keys.Return | Keys.Shift);
+            app.Pump();
+
+            var active = editor.SelectionManager.ActiveParagraph!;
+            Assert.That(active, Is.Not.SameAs(paragraph));
+            Assert.That(active.Text, Is.Empty);
+            Assert.That(list.GetParagraphsInContainer(active)!.Count, Is.EqualTo(2));
+
+            app.Window.InputText("beta");
+            app.Pump();
+
+            Assert.That(active.Text, Is.EqualTo("beta"));
+            Assert.That(list.GetEditableParagraphs().Count(), Is.EqualTo(2));
+            Assert.That(editor.Markdown, Does.Contain("beta"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void BackspaceOnEmptySplitItemRemovesIt()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - alpha
+                - beta
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var paragraphs = list.GetEditableParagraphs().ToArray();
+
+            var caret = editor.LocalToWindow(25, paragraphs[1].Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.KeyDown(Keys.Control | Keys.Home);
+            app.Window.KeyDown(Keys.Back);
+            app.Pump();
+
+            var remaining = list.GetEditableParagraphs().ToArray();
+            Assert.That(remaining, Has.Length.EqualTo(1));
+            Assert.That(remaining[0].Text, Is.EqualTo("alphabeta"));
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(remaining[0]));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(5));
+            Assert.That(editor.Markdown, Does.Contain("- alphabeta"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void NestedListItemEditing()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - parent
+                  - child one
+                  - child two
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var paragraphs = list.GetEditableParagraphs().ToArray();
+            Assert.That(paragraphs, Has.Length.EqualTo(3));
+
+            var caret = editor.LocalToWindow(25, paragraphs[0].Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraphs[0]));
+
+            app.Window.KeyDown(Keys.Down);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraphs[1]));
+
+            app.Window.InputText("X");
+            app.Pump();
+
+            Assert.That(paragraphs[1].Text, Is.EqualTo("Xchild one"));
+            Assert.That(editor.Markdown, Does.Contain("Xchild one"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void BackspaceOnFirstNestedItemMergesIntoParent()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - parent
+                  - child one
+                  - child two
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var paragraphs = list.GetEditableParagraphs().ToArray();
+            Assert.That(paragraphs, Has.Length.EqualTo(3));
+
+            var caret = editor.LocalToWindow(45, paragraphs[1].Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraphs[1]));
+
+            app.Window.KeyDown(Keys.Control | Keys.Home);
+            app.Window.KeyDown(Keys.Back);
+            app.Pump();
+
+            var remaining = list.GetEditableParagraphs().ToArray();
+            Assert.That(remaining, Has.Length.EqualTo(2));
+            Assert.That(remaining[0].Text, Is.EqualTo("parentchild one"));
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(remaining[0]));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo("parent".Length));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void OrderedListItemEditSyncsToMarkdown()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                1. first
+                2. second
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var paragraphs = list.GetEditableParagraphs().ToArray();
+            Assert.That(paragraphs, Has.Length.EqualTo(2));
+
+            var caret = editor.LocalToWindow(25, paragraphs[0].Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.KeyDown(Keys.Control | Keys.Home);
+            app.Window.InputText("X");
+            app.Pump();
+
+            Assert.That(paragraphs[0].Text, Is.EqualTo("Xfirst"));
+            Assert.That(editor.Markdown, Does.Contain("Xfirst"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ReturnWithinTaskItemExtraParagraphCreatesTaskItem()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - [ ] Task item2
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var paragraph = list.GetEditableParagraphs().Single();
+
+            var caret = editor.LocalToWindow(25, paragraph.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Window.KeyDown(Keys.Return | Keys.Shift);
+            app.Pump();
+
+            app.Window.InputText("aaa");
+            app.Pump();
+
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+
+            var paragraphs = list.GetEditableParagraphs().ToArray();
+            Assert.That(paragraphs, Has.Length.EqualTo(3));
+            Assert.That(paragraphs[1].Text, Is.EqualTo("aaa"));
+            Assert.That(paragraphs[2].Text, Is.Empty);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraphs[2]));
+            Assert.That(editor.Markdown.Split("[ ]").Length - 1, Is.EqualTo(2));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
 }

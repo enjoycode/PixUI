@@ -364,7 +364,10 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
                 RepaintSelectionOverlay();
                 break;
             case Keys.Return:
-                if (!InsertParagraphAfterCaret()) return;
+                if (!(e.KeyData.HasFlag(Keys.Shift)
+                        ? InsertParagraphInContainerAtCaret() || InsertParagraphAfterCaret()
+                        : InsertParagraphAfterCaret()))
+                    return;
                 InvalidateTextAndOverlay();
                 break;
             default:
@@ -418,6 +421,28 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         _blocks.Insert(elementIndex + 1, insertedParagraph);
         activeParagraph.SplitAtCaretInto(insertedParagraph);
         _insertAnchorBlock = insertedParagraph.Block;
+        SelectionManager.SetActiveParagraph(insertedParagraph);
+        return true;
+    }
+
+    private bool InsertParagraphInContainerAtCaret()
+    {
+        var activeParagraph = SelectionManager.ActiveParagraph;
+        if (activeParagraph == null) return false;
+
+        var topLevelBlock = FindTopLevelBlock(activeParagraph);
+        if (topLevelBlock == null || ReferenceEquals(topLevelBlock, activeParagraph))
+            return false;
+
+        var insertedParagraph = CreateEmptyParagraphElement();
+        if (!topLevelBlock.InsertParagraphInContainer(activeParagraph, insertedParagraph))
+        {
+            insertedParagraph.Dispose();
+            return false;
+        }
+
+        activeParagraph.SplitAtCaretInto(insertedParagraph);
+        _insertAnchorBlock = topLevelBlock.Block;
         SelectionManager.SetActiveParagraph(insertedParagraph);
         return true;
     }

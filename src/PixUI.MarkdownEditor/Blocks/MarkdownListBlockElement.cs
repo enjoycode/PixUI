@@ -1,101 +1,469 @@
+using System.Globalization;
 using Markdig.Extensions.TaskLists;
 using Markdig.Syntax;
-using Markdig.Syntax.Inlines;
 
 namespace PixUI.Markdown;
 
 internal sealed class MarkdownListBlockElement : MarkdownBlockElement
 {
     private const float MarkerWidth = 20;
-    private readonly ListBlock _listBlock;
-    private readonly List<ListItemLayout> _items = [];
+    private const float ParagraphSpacing = 2;
+    private readonly ListLayout _rootLayout;
+    private IFont? _markerFont;
 
     public MarkdownListBlockElement(ListBlock block) : base(block)
     {
-        _listBlock = block;
+        _rootLayout = BuildListLayout(block);
     }
 
     public override void Layout(float availableWidth)
     {
-        DisposeItems();
         Width = availableWidth;
-
-        foreach (var item in _listBlock)
-        {
-            if (item is not ListItemBlock listItem) continue;
-
-            var paragraphBlock = listItem.Descendants<ParagraphBlock>().FirstOrDefault();
-            var text = MarkdownBlockText.FromInline(paragraphBlock?.Inline);
-            var task = paragraphBlock?.Inline?.Descendants<TaskList>().FirstOrDefault();
-            var paragraph = BuildParagraph(text, Math.Max(1, availableWidth - MarkerWidth - 8));
-            _items.Add(new ListItemLayout(paragraph, task != null, task?.Checked ?? false));
-        }
-
-        Height = _items.Sum(item => item.Height);
+        Height = LayoutList(_rootLayout, availableWidth, 0, 0);
     }
 
     public override void Paint(ICanvas canvas)
     {
-        var y = 0f;
-        foreach (var item in _items)
+        PaintList(_rootLayout, canvas, 0);
+    }
+
+    public override MarkdownHitTestResult? HitTest(float x, float y)
+    {
+        if (x < 0 || x > Width || y < 0 || y > Height)
+            return null;
+
+        return HitTestList(_rootLayout, x, y) ?? new MarkdownHitTestResult(this, x, y);
+    }
+
+    public override IEnumerable<MarkdownParagraphElement> GetEditableParagraphs()
+    {
+        foreach (var paragraph in EnumerateParagraphs(_rootLayout))
+            yield return paragraph;
+    }
+
+    public override void PaintOverlay(
+        ICanvas canvas, MarkdownParagraphElement? activeParagraph, bool hasFocus)
+    {
+        PaintOverlayList(_rootLayout, canvas, activeParagraph, hasFocus);
+    }
+
+    public override bool InsertParagraphAfter(
+        MarkdownParagraphElement paragraph,
+        MarkdownParagraphElement insertedParagraph)
+    {
+        var (item, list) = FindItemAndList(_rootLayout, paragraph);
+        if (item == null || list == null) return false;
+
+        var itemIndex = list.Items.IndexOf(item);
+        var blockIndex = item.Block.IndexOf(paragraph.Block);
+        if (blockIndex < 0) return false;
+
+        var newItemBlock = new ListItemBlock(item.Block.Parser!);
+        list.Block.Insert(itemIndex + 1, newItemBlock);
+        newItemBlock.Add(insertedParagraph.Block);
+
+        var taskParagraph = item.Paragraphs.FirstOrDefault(p => p.IsTaskItem);
+        if (taskParagraph != null)
+            insertedParagraph.SetTaskListPrefix(new TaskList { Checked = taskParagraph.TaskChecked });
+
+        var newItem = new ListItemLayout(newItemBlock);
+        newItem.Paragraphs.Add(insertedParagraph);
+
+        var movedBlocks = new List<Block>();
+        for (var i = blockIndex + 1; i < item.Block.Count; i++)
+            movedBlocks.Add(item.Block[i]);
+
+        foreach (var movedBlock in movedBlocks)
         {
-            var markerY = y + Math.Max(4, (item.Height - 10) / 2);
-            if (item.IsTask)
+            item.Block.Remove(movedBlock);
+            newItemBlock.Add(movedBlock);
+        }
+
+        foreach (var movedBlock in movedBlocks)
+        {
+            switch (movedBlock)
             {
-                var rect = Rect.FromLTWH(3, markerY, 10, 10);
-                canvas.DrawRect(rect, global::PixUI.Paint.Shared(new Color(0xFF777777), PaintStyle.Stroke));
-                if (item.IsChecked)
-                {
-                    var paint = global::PixUI.Paint.Shared(new Color(0xFF333333), PaintStyle.Stroke, 1.5f);
-                    canvas.DrawLine(rect.Left + 2, rect.Top + 5, rect.Left + 4, rect.Bottom - 2, paint);
-                    canvas.DrawLine(rect.Left + 4, rect.Bottom - 2, rect.Right - 1, rect.Top + 2, paint);
-                }
+                case ParagraphBlock movedParagraphBlock:
+                    var movedParagraph = item.Paragraphs.First(p => ReferenceEquals(p.Block, movedParagraphBlock));
+                    item.Paragraphs.Remove(movedParagraph);
+                    newItem.Paragraphs.Add(movedParagraph);
+                    break;
+                case ListBlock:
+                    newItem.NestedList = item.NestedList;
+                    item.NestedList = null;
+                    if (newItem.NestedList != null)
+                        newItem.NestedList.ParentItem = newItem;
+                    break;
             }
-            else
+        }
+
+        list.Items.Insert(itemIndex + 1, newItem);
+        return true;
+    }
+
+    public override bool InsertParagraphInContainer(
+        MarkdownParagraphElement paragraph,
+        MarkdownParagraphElement insertedParagraph)
+    {
+        var (item, _) = FindItemAndList(_rootLayout, paragraph);
+        if (item == null) return false;
+
+        var paragraphIndex = item.Paragraphs.IndexOf(paragraph);
+        var blockIndex = item.Block.IndexOf(paragraph.Block);
+        if (paragraphIndex < 0 || blockIndex < 0) return false;
+
+        item.Block.Insert(blockIndex + 1, insertedParagraph.Block);
+        item.Paragraphs.Insert(paragraphIndex + 1, insertedParagraph);
+        return true;
+    }
+
+    public override MarkdownParagraphElement? MergeParagraphIntoPrevious(MarkdownParagraphElement paragraph)
+    {
+        var (item, list) = FindItemAndList(_rootLayout, paragraph);
+        if (item == null || list == null) return null;
+
+        var paragraphIndex = item.Paragraphs.IndexOf(paragraph);
+        if (paragraphIndex > 0)
+        {
+            var previous = item.Paragraphs[paragraphIndex - 1];
+            previous.AppendParagraph(paragraph);
+            item.Block.Remove(paragraph.Block);
+            item.Paragraphs.RemoveAt(paragraphIndex);
+            return previous;
+        }
+
+        if (paragraphIndex < 0) return null;
+
+        var itemIndex = list.Items.IndexOf(item);
+        if (itemIndex > 0)
+            return MergeItemInto(list, item, list.Items[itemIndex - 1]);
+
+        return list.ParentItem != null ? MergeItemInto(list, item, list.ParentItem) : null;
+    }
+
+    public override IReadOnlyList<MarkdownParagraphElement>? GetParagraphsInContainer(
+        MarkdownParagraphElement paragraph)
+    {
+        foreach (var item in EnumerateItems(_rootLayout))
+        {
+            if (item.Paragraphs.Contains(paragraph))
+                return item.Paragraphs;
+        }
+
+        return null;
+    }
+
+    public override void Dispose()
+    {
+        DisposeList(_rootLayout);
+    }
+
+    private MarkdownParagraphElement? MergeItemInto(
+        ListLayout sourceList, ListItemLayout sourceItem, ListItemLayout targetItem)
+    {
+        if (targetItem.Paragraphs.Count == 0) return null;
+        if (sourceItem.NestedList != null && targetItem.NestedList != null) return null;
+
+        var mergeTarget = targetItem.Paragraphs[^1];
+        var junction = mergeTarget.Text.Length;
+
+        foreach (var sourceParagraph in sourceItem.Paragraphs)
+            mergeTarget.AppendParagraph(sourceParagraph);
+
+        if (sourceItem.NestedList is { } sourceNested)
+        {
+            sourceItem.Block.Remove(sourceNested.Block);
+            targetItem.Block.Add(sourceNested.Block);
+            targetItem.NestedList = sourceNested;
+            sourceNested.ParentItem = targetItem;
+            sourceItem.NestedList = null;
+        }
+
+        sourceList.Block.Remove(sourceItem.Block);
+        sourceList.Items.Remove(sourceItem);
+
+        if (sourceList.Items.Count == 0 && sourceList.ParentItem != null)
+        {
+            sourceList.ParentItem.Block.Remove(sourceList.Block);
+            sourceList.ParentItem.NestedList = null;
+        }
+
+        foreach (var sourceParagraph in sourceItem.Paragraphs)
+            sourceParagraph.Dispose();
+        sourceItem.Paragraphs.Clear();
+
+        mergeTarget.SetSelectionRange(junction, junction);
+        return mergeTarget;
+    }
+
+    private float LayoutList(ListLayout layout, float availableWidth, int depth, float relativeTop)
+    {
+        var indent = depth * MarkerWidth;
+        var y = relativeTop;
+        foreach (var item in layout.Items)
+        {
+            var itemTop = y;
+            var contentWidth = Math.Max(1, availableWidth - indent - MarkerWidth - 8);
+            var paragraphY = itemTop;
+            foreach (var paragraph in item.Paragraphs)
             {
-                canvas.DrawCircle(8, markerY + 5, 2, global::PixUI.Paint.Shared(new Color(0xFF777777)));
+                paragraph.Layout(contentWidth);
+                paragraph.Left = indent + MarkerWidth;
+                paragraph.Top = Top + paragraphY;
+                paragraphY += paragraph.Height + ParagraphSpacing;
             }
 
-            canvas.DrawParagraph(item.Paragraph, MarkerWidth, y + 2);
-            y += item.Height;
+            if (item.Paragraphs.Count > 0)
+                paragraphY -= ParagraphSpacing;
+
+            var height = paragraphY - itemTop;
+            if (item.NestedList is { } nested)
+                height += LayoutList(nested, availableWidth, depth + 1, paragraphY);
+
+            item.Top = itemTop;
+            item.Height = height;
+            y = itemTop + height;
+        }
+
+        return y - relativeTop;
+    }
+
+    private void PaintList(ListLayout layout, ICanvas canvas, int depth)
+    {
+        var indent = depth * MarkerWidth;
+        foreach (var item in layout.Items)
+        {
+            PaintMarker(canvas, layout, item, indent);
+
+            foreach (var paragraph in item.Paragraphs)
+            {
+                canvas.Save();
+                canvas.Translate(paragraph.Left, paragraph.Top - Top);
+                paragraph.Paint(canvas);
+                canvas.Restore();
+            }
+
+            if (item.NestedList is { } nested)
+                PaintList(nested, canvas, depth + 1);
         }
     }
 
-    public override MarkdownHitTestResult? HitTest(float x, float y) =>
-        x >= 0 && x <= Width && y >= 0 && y <= Height
-            ? new MarkdownHitTestResult(this, x, y)
-            : null;
-
-    public override void Dispose() => DisposeItems();
-
-    private static IParagraph BuildParagraph(string text, float width)
+    private void PaintMarker(ICanvas canvas, ListLayout layout, ListItemLayout item, float indent)
     {
-        using var paragraphStyle = ParagraphStyle.Create();
-        using var textStyle = TextStyle.Create();
-        textStyle.Color = Theme.TextColor;
-        textStyle.FontSize = Theme.FontSize;
-        paragraphStyle.TextStyle = textStyle;
-        paragraphStyle.Height = 1;
+        var firstParagraph = item.Paragraphs.FirstOrDefault();
+        var markerY = item.Top + Math.Max(4, ((firstParagraph?.Height ?? Theme.FontSize + 6) - 10) / 2);
+        if (firstParagraph?.IsTaskItem == true)
+        {
+            var rect = Rect.FromLTWH(indent + 3, markerY, 10, 10);
+            canvas.DrawRect(rect, global::PixUI.Paint.Shared(new Color(0xFF777777), PaintStyle.Stroke));
+            if (firstParagraph.TaskChecked)
+            {
+                var paint = global::PixUI.Paint.Shared(new Color(0xFF333333), PaintStyle.Stroke, 1.5f);
+                canvas.DrawLine(rect.Left + 2, rect.Top + 5, rect.Left + 4, rect.Bottom - 2, paint);
+                canvas.DrawLine(rect.Left + 4, rect.Bottom - 2, rect.Right - 1, rect.Top + 2, paint);
+            }
 
-        using var builder = ParagraphBuilder.Create(paragraphStyle);
-        builder.AddText(text);
-        var paragraph = builder.Build();
-        paragraph.Layout(width);
-        return paragraph;
+            return;
+        }
+
+        if (layout.Block.IsOrdered)
+        {
+            var label = $"{GetOrderedNumber(layout, item)}{GetOrderedDelimiter(layout)}";
+            var font = _markerFont ??= CreateMarkerFont();
+            var x = indent + MarkerWidth - 2 - font.MeasureString(label).Width;
+            canvas.DrawString(label, x, markerY + 8, font, Theme.TextColor);
+            return;
+        }
+
+        canvas.DrawCircle(indent + 8, markerY + 5, 2, global::PixUI.Paint.Shared(new Color(0xFF777777)));
     }
 
-    private void DisposeItems()
+    private static char GetOrderedDelimiter(ListLayout layout)
     {
-        foreach (var item in _items)
-            item.Paragraph.Dispose();
-        _items.Clear();
+        var delimiter = layout.Block.OrderedDelimiter;
+        return delimiter == 0 ? '.' : delimiter;
     }
 
-    private sealed class ListItemLayout(IParagraph paragraph, bool isTask, bool isChecked)
+    private static int GetOrderedNumber(ListLayout layout, ListItemLayout item)
     {
-        public IParagraph Paragraph { get; } = paragraph;
-        public bool IsTask { get; } = isTask;
-        public bool IsChecked { get; } = isChecked;
-        public float Height => Math.Max(Theme.FontSize + 6, Paragraph.Height + 4);
+        var start = 0;
+        if (layout.Block.OrderedStart != null)
+            int.TryParse(layout.Block.OrderedStart, NumberStyles.Integer, CultureInfo.InvariantCulture, out start);
+
+        return (start == 0 ? 1 : start) + layout.Items.IndexOf(item);
+    }
+
+    private static IFont CreateMarkerFont()
+    {
+        var typeface = OperatingSystem.IsBrowser()
+            ? FontCollection.FindTypeface(FontCollection.DefaultFamilyName, false, false)
+            : FontCollection.DefaultFallback('X', null, false, false);
+        return typeface!.MakeFont(Theme.FontSize);
+    }
+
+    private void PaintOverlayList(
+        ListLayout layout, ICanvas canvas, MarkdownParagraphElement? activeParagraph, bool hasFocus)
+    {
+        foreach (var item in layout.Items)
+        {
+            foreach (var paragraph in item.Paragraphs)
+            {
+                canvas.Save();
+                canvas.Translate(paragraph.Left, paragraph.Top - Top);
+                paragraph.PaintOverlay(canvas, activeParagraph, hasFocus);
+                canvas.Restore();
+            }
+
+            if (item.NestedList is { } nested)
+                PaintOverlayList(nested, canvas, activeParagraph, hasFocus);
+        }
+    }
+
+    private MarkdownHitTestResult? HitTestList(ListLayout layout, float x, float y)
+    {
+        foreach (var item in layout.Items)
+        {
+            if (y < item.Top || y > item.Top + item.Height) continue;
+
+            foreach (var paragraph in item.Paragraphs)
+            {
+                var hit = paragraph.HitTest(x - paragraph.Left, y - (paragraph.Top - Top));
+                if (hit.HasValue)
+                    return new MarkdownHitTestResult(this, hit.Value.X, hit.Value.Y, paragraph);
+            }
+
+            if (item.NestedList is { } nested)
+            {
+                var nestedHit = HitTestList(nested, x, y);
+                if (nestedHit != null)
+                    return nestedHit;
+            }
+
+            return new MarkdownHitTestResult(this, x, y);
+        }
+
+        return null;
+    }
+
+    private static IEnumerable<MarkdownParagraphElement> EnumerateParagraphs(ListLayout layout)
+    {
+        foreach (var item in layout.Items)
+        {
+            foreach (var paragraph in item.Paragraphs)
+                yield return paragraph;
+
+            if (item.NestedList is { } nested)
+                foreach (var paragraph in EnumerateParagraphs(nested))
+                    yield return paragraph;
+        }
+    }
+
+    private static IEnumerable<ListItemLayout> EnumerateItems(ListLayout layout)
+    {
+        foreach (var item in layout.Items)
+        {
+            yield return item;
+
+            if (item.NestedList is { } nested)
+                foreach (var child in EnumerateItems(nested))
+                    yield return child;
+        }
+    }
+
+    private static (ListItemLayout? Item, ListLayout? List) FindItemAndList(
+        ListLayout layout, MarkdownParagraphElement paragraph)
+    {
+        foreach (var (item, owner) in EnumerateItemsWithOwner(layout))
+        {
+            if (item.Paragraphs.Contains(paragraph))
+                return (item, owner);
+        }
+
+        return (null, null);
+    }
+
+    private static IEnumerable<(ListItemLayout Item, ListLayout Owner)> EnumerateItemsWithOwner(ListLayout layout)
+    {
+        foreach (var item in layout.Items)
+        {
+            yield return (item, layout);
+
+            if (item.NestedList is { } nested)
+                foreach (var pair in EnumerateItemsWithOwner(nested))
+                    yield return pair;
+        }
+    }
+
+    private static ListLayout BuildListLayout(ListBlock listBlock)
+    {
+        var layout = new ListLayout(listBlock);
+        foreach (var child in listBlock)
+        {
+            if (child is not ListItemBlock itemBlock)
+                throw new NotSupportedException(
+                    $"Markdown list child type '{child.GetType().Name}' is not supported.");
+
+            var item = new ListItemLayout(itemBlock);
+            BuildItemContent(itemBlock, item);
+            layout.Items.Add(item);
+        }
+
+        return layout;
+    }
+
+    private static void BuildItemContent(ListItemBlock itemBlock, ListItemLayout item)
+    {
+        foreach (var child in itemBlock)
+        {
+            switch (child)
+            {
+                case ParagraphBlock paragraphBlock:
+                    item.Paragraphs.Add(new MarkdownParagraphElement(paragraphBlock));
+                    break;
+                case ListBlock nestedListBlock:
+                    var nested = BuildListLayout(nestedListBlock);
+                    nested.ParentItem = item;
+                    item.NestedList = nested;
+                    break;
+                default:
+                    throw new NotSupportedException(
+                        $"Markdown list item block type '{child.GetType().Name}' is not supported.");
+            }
+        }
+
+        if (itemBlock.Count == 0)
+        {
+            var empty = new ParagraphBlock { Inline = new Markdig.Syntax.Inlines.ContainerInline() };
+            itemBlock.Add(empty);
+            item.Paragraphs.Add(new MarkdownParagraphElement(empty));
+        }
+    }
+
+    private static void DisposeList(ListLayout layout)
+    {
+        foreach (var item in layout.Items)
+        {
+            foreach (var paragraph in item.Paragraphs)
+                paragraph.Dispose();
+
+            if (item.NestedList is { } nested)
+                DisposeList(nested);
+        }
+    }
+
+    private sealed class ListLayout(ListBlock block)
+    {
+        public ListBlock Block { get; } = block;
+        public List<ListItemLayout> Items { get; } = [];
+        public ListItemLayout? ParentItem { get; set; }
+    }
+
+    private sealed class ListItemLayout(ListItemBlock block)
+    {
+        public ListItemBlock Block { get; } = block;
+        public List<MarkdownParagraphElement> Paragraphs { get; } = [];
+        public ListLayout? NestedList { get; set; }
+        public float Top { get; set; }
+        public float Height { get; set; }
     }
 }

@@ -31,6 +31,11 @@ public abstract class MarkdownBlockElement : IDisposable
         MarkdownParagraphElement paragraph,
         MarkdownParagraphElement insertedParagraph) => false;
 
+    public virtual bool InsertParagraphInContainer(
+        MarkdownParagraphElement paragraph,
+        MarkdownParagraphElement insertedParagraph)
+        => InsertParagraphAfter(paragraph, insertedParagraph);
+
     public virtual MarkdownParagraphElement? MergeParagraphIntoPrevious(MarkdownParagraphElement paragraph) => null;
 
     public virtual IReadOnlyList<MarkdownParagraphElement>? GetParagraphsInContainer(
