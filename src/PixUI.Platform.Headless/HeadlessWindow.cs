@@ -31,6 +31,14 @@ public sealed class HeadlessWindow : UIWindow
     public override float Height => _height;
     public override float ScaleFactor => _scaleFactor;
 
+    public Rect? LastTextInputRect { get; private set; }
+
+    public override void SetTextInputRect(Rect rect)
+    {
+        LastTextInputRect = rect;
+        base.SetTextInputRect(rect);
+    }
+
     private ISurface CreateSurface()
     {
         var imageInfo = new ImageInfo

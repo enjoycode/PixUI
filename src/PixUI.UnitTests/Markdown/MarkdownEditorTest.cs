@@ -2219,11 +2219,11 @@ public sealed class MarkdownEditorTest
             app.Pump();
 
             Assert.That(editor.SelectionManager.HasFocus, Is.True);
-            Assert.That(editor.SelectionManager.TryGetTextInputRect(out var rect), Is.True);
+            Assert.That(app.Window.LastTextInputRect, Is.Not.Null);
 
             var paragraphTop = editor.LocalToWindow(0, paragraph.Top).Y;
             var paragraphBottom = editor.LocalToWindow(0, paragraph.Top + paragraph.Height).Y;
-            Assert.That(rect.Top, Is.InRange(paragraphTop, paragraphBottom));
+            Assert.That(app.Window.LastTextInputRect!.Value.Top, Is.InRange(paragraphTop, paragraphBottom));
         }
         finally
         {
@@ -2315,6 +2315,47 @@ public sealed class MarkdownEditorTest
             Assert.That(landing.Text, Is.EqualTo("intro paragraph"));
             Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(landing));
             Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(landing.Text.Length));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void TextInputRectFollowsCaretAfterSplittingCellParagraph()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | A | B |
+                | --- | --- |
+                | Edit this cell | x |
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var table = (MarkdownTableBlockElement)editor!.Blocks[^1];
+            var paragraph = table.GetEditableParagraphs().Single(p => p.Text == "Edit this cell");
+
+            app.Window.PointerDown(paragraph.Left + 1, paragraph.Top + paragraph.Height / 2);
+            app.Pump();
+            app.Window.KeyDown(Keys.End);
+            app.Pump();
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+
+            var splitParagraph = editor.SelectionManager.ActiveParagraph;
+            Assert.That(splitParagraph, Is.Not.Null);
+            Assert.That(app.Window.LastTextInputRect, Is.Not.Null);
+
+            var paragraphTop = editor.LocalToWindow(0, splitParagraph!.Top).Y;
+            var paragraphBottom = editor.LocalToWindow(0, splitParagraph.Top + splitParagraph.Height).Y;
+            Assert.That(app.Window.LastTextInputRect!.Value.Top, Is.InRange(paragraphTop, paragraphBottom));
         }
         finally
         {

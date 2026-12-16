@@ -96,6 +96,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         }
 
         SetLayoutSize(maxSize.Width, Math.Min(maxSize.Height, y));
+        UpdateTextInputRect();
     }
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
