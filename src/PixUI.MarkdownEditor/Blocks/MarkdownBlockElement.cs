@@ -38,6 +38,11 @@ public abstract class MarkdownBlockElement : IDisposable
 
     public virtual MarkdownParagraphElement? MergeParagraphIntoPrevious(MarkdownParagraphElement paragraph) => null;
 
+    public virtual bool IsTrailingEmptyItem(MarkdownParagraphElement paragraph) => false;
+
+    public virtual (MarkdownParagraphElement? LandingParagraph, bool ListEmptied) RemoveTrailingEmptyItem(
+        MarkdownParagraphElement paragraph) => (null, false);
+
     public virtual IReadOnlyList<MarkdownParagraphElement>? GetParagraphsInContainer(
         MarkdownParagraphElement paragraph) => null;
 }

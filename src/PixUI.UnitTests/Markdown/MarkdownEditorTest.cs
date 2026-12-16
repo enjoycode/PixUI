@@ -1631,4 +1631,121 @@ public sealed class MarkdownEditorTest
             app.Dispose();
         }
     }
+
+    [Test]
+    public void ReturnOnTrailingEmptyTopLevelListItemReplacesListWithParagraph()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - [ ] Task item 1
+                - [ ] Task item 2
+                - [ ]
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var emptyItem = list.GetEditableParagraphs().Single(p => p.Text.Length == 0);
+
+            var caret = editor.LocalToWindow(25, emptyItem.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+
+            Assert.That(editor.Blocks, Has.Count.EqualTo(2));
+            Assert.That(editor.Blocks[0], Is.SameAs(list));
+            Assert.That(list.GetEditableParagraphs().ToArray(), Has.Length.EqualTo(2));
+            var paragraph = (MarkdownParagraphElement)editor.Blocks[1];
+            Assert.That(paragraph.Text, Is.Empty);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraph));
+            Assert.That(editor.Markdown.Split("[ ]").Length - 1, Is.EqualTo(2));
+
+            app.Window.InputText("done");
+            app.Pump();
+            Assert.That(paragraph.Text, Is.EqualTo("done"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ReturnOnOnlyEmptyListItemRemovesListAndCreatesParagraph()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), "- [ ]"),
+            width: 320,
+            height: 120);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var emptyItem = list.GetEditableParagraphs().Single();
+
+            var caret = editor.LocalToWindow(25, emptyItem.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            var paragraph = (MarkdownParagraphElement)editor.Blocks[0];
+            Assert.That(paragraph.Text, Is.Empty);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraph));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ReturnOnTrailingEmptyNestedItemPromotesToParentListItem()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - parent
+                  - child one
+                  - child two
+                  -
+                """),
+            width: 320,
+            height: 240);
+
+        try
+        {
+            app.Pump();
+            var list = editor!.Blocks[0];
+            var emptyItem = list.GetEditableParagraphs().Single(p => p.Text.Length == 0);
+
+            var caret = editor.LocalToWindow(45, emptyItem.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            var paragraphs = list.GetEditableParagraphs().ToArray();
+            Assert.That(paragraphs, Has.Length.EqualTo(4));
+            var promoted = paragraphs.Single(p => p.Text.Length == 0);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(promoted));
+
+            app.Window.InputText("new item");
+            app.Pump();
+            Assert.That(promoted.Text, Is.EqualTo("new item"));
+            Assert.That(editor.Markdown, Does.Contain("new item"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
 }

@@ -117,6 +117,55 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
         return true;
     }
 
+    public override bool IsTrailingEmptyItem(MarkdownParagraphElement paragraph)
+    {
+        var (item, list) = FindItemAndList(_rootLayout, paragraph);
+        return item != null && list != null && IsTrailingEmptyItem(list, item, paragraph);
+    }
+
+    public override (MarkdownParagraphElement? LandingParagraph, bool ListEmptied) RemoveTrailingEmptyItem(
+        MarkdownParagraphElement paragraph)
+    {
+        var (item, list) = FindItemAndList(_rootLayout, paragraph);
+        if (item == null || list == null || !IsTrailingEmptyItem(list, item, paragraph))
+            return (null, false);
+
+        if (list.ParentItem == null)
+        {
+            RemoveItem(list, item);
+            return (null, list.Items.Count == 0);
+        }
+
+        var parentItem = list.ParentItem;
+        var inheritsTaskList = paragraph.IsTaskItem;
+        var taskChecked = paragraph.TaskChecked;
+        RemoveItem(list, item);
+        if (list.Items.Count == 0)
+        {
+            parentItem.Block.Remove(list.Block);
+            parentItem.NestedList = null;
+        }
+
+        var (_, parentList) = EnumerateItemsWithOwner(_rootLayout)
+            .FirstOrDefault(pair => ReferenceEquals(pair.Item, parentItem));
+        if (parentList == null) return (null, false);
+
+        var parentIndex = parentList.Items.IndexOf(parentItem);
+        var newItemBlock = new ListItemBlock(list.Block.Parser!);
+        parentList.Block.Insert(parentIndex + 1, newItemBlock);
+
+        var newParagraphBlock = new ParagraphBlock { Inline = new Markdig.Syntax.Inlines.ContainerInline() };
+        newItemBlock.Add(newParagraphBlock);
+        var newParagraph = new MarkdownParagraphElement(newParagraphBlock);
+        if (inheritsTaskList)
+            newParagraph.SetTaskListPrefix(new TaskList { Checked = taskChecked });
+
+        var newItem = new ListItemLayout(newItemBlock);
+        newItem.Paragraphs.Add(newParagraph);
+        parentList.Items.Insert(parentIndex + 1, newItem);
+        return (newParagraph, false);
+    }
+
     public override MarkdownParagraphElement? MergeParagraphIntoPrevious(MarkdownParagraphElement paragraph)
     {
         var (item, list) = FindItemAndList(_rootLayout, paragraph);
@@ -405,6 +454,20 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
                 foreach (var pair in EnumerateItemsWithOwner(nested))
                     yield return pair;
         }
+    }
+
+    private static bool IsTrailingEmptyItem(
+        ListLayout list, ListItemLayout item, MarkdownParagraphElement paragraph) =>
+        ReferenceEquals(list.Items[^1], item) &&
+        item.NestedList == null &&
+        item.Paragraphs.Count == 1 &&
+        ReferenceEquals(item.Paragraphs[0], paragraph) &&
+        paragraph.Text.Length == 0;
+
+    private static void RemoveItem(ListLayout list, ListItemLayout item)
+    {
+        list.Block.Remove(item.Block);
+        list.Items.Remove(item);
     }
 
     private static ListLayout BuildListLayout(ListBlock listBlock)

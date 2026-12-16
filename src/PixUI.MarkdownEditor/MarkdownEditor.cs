@@ -396,6 +396,10 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         var topLevelBlock = FindTopLevelBlock(activeParagraph);
         if (topLevelBlock == null) return false;
 
+        if (topLevelBlock != activeParagraph &&
+            topLevelBlock.IsTrailingEmptyItem(activeParagraph))
+            return ExitTrailingEmptyListItem(topLevelBlock, activeParagraph);
+
         var insertedParagraph = CreateEmptyParagraphElement();
         if (topLevelBlock != activeParagraph)
         {
@@ -430,6 +434,48 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         activeParagraph.SplitAtCaretInto(insertedParagraph);
         _insertAnchorBlock = insertedParagraph.Block;
         SelectionManager.SetActiveParagraph(insertedParagraph);
+        return true;
+    }
+
+    private bool ExitTrailingEmptyListItem(
+        MarkdownBlockElement listBlock,
+        MarkdownParagraphElement activeParagraph)
+    {
+        var (landingParagraph, listEmptied) = listBlock.RemoveTrailingEmptyItem(activeParagraph);
+        if (landingParagraph != null)
+        {
+            _insertAnchorBlock = listBlock.Block;
+            SelectionManager.SetActiveParagraph(landingParagraph);
+            activeParagraph.Dispose();
+            return true;
+        }
+
+        var documentIndex = _document.IndexOf(listBlock.Block);
+        if (documentIndex < 0)
+            throw new InvalidOperationException("The list block is not part of the Markdown document.");
+
+        var elementIndex = _blocks.IndexOf(listBlock);
+        if (elementIndex < 0)
+            throw new InvalidOperationException("The list block is not part of the Markdown editor.");
+
+        var insertedParagraph = CreateEmptyParagraphElement();
+        if (listEmptied)
+        {
+            _document.Remove(listBlock.Block);
+            _blocks.RemoveAt(elementIndex);
+            _blocks.Insert(elementIndex, insertedParagraph);
+            _document.Insert(documentIndex, insertedParagraph.Block);
+            listBlock.Dispose();
+        }
+        else
+        {
+            _blocks.Insert(elementIndex + 1, insertedParagraph);
+            _document.Insert(documentIndex + 1, insertedParagraph.Block);
+        }
+
+        _insertAnchorBlock = insertedParagraph.Block;
+        SelectionManager.SetActiveParagraph(insertedParagraph);
+        activeParagraph.Dispose();
         return true;
     }
 
