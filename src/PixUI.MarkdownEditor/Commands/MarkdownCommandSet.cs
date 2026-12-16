@@ -12,6 +12,7 @@ internal sealed class MarkdownCommandSet
         InsertCodeBlock = new InsertCodeBlockCommand(editor);
         InsertTaskList = new InsertTaskListCommand(editor);
         InsertParagraph = new InsertParagraphCommand(editor);
+        SetHeading = new SetHeadingCommand(editor);
         All =
         [
             ToggleBold,
@@ -20,7 +21,8 @@ internal sealed class MarkdownCommandSet
             InsertTable,
             InsertCodeBlock,
             InsertTaskList,
-            InsertParagraph
+            InsertParagraph,
+            SetHeading
         ];
     }
 
@@ -32,6 +34,7 @@ internal sealed class MarkdownCommandSet
     public InsertCodeBlockCommand InsertCodeBlock { get; }
     public InsertTaskListCommand InsertTaskList { get; }
     public InsertParagraphCommand InsertParagraph { get; }
+    public SetHeadingCommand SetHeading { get; }
     public IReadOnlyList<MarkdownCommand> All { get; }
 
     public MarkdownCommand? Find(MarkdownCommandId id)

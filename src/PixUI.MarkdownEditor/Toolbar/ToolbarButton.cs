@@ -127,7 +127,7 @@ internal sealed class ToolbarButton : ToolbarItemWidget, IMouseRegion
         }
     }
 
-    private static IParagraph BuildLabel(string text, FontWeight weight, FontSlant slant)
+    internal static IParagraph BuildLabel(string text, FontWeight weight, FontSlant slant)
     {
         using var paragraphStyle = ParagraphStyle.Create();
         using var textStyle = TextStyle.Create();

@@ -81,6 +81,7 @@ public static class MarkdownBlockElementFactory
         return block switch
         {
             ParagraphBlock paragraph => new MarkdownParagraphElement(paragraph),
+            HeadingBlock heading => new MarkdownParagraphElement(heading, heading.Level),
             FencedCodeBlock codeBlock => new MarkdownCodeBlockElement(codeBlock),
             Table table => new MarkdownTableBlockElement(table),
             ListBlock listBlock => new MarkdownListBlockElement(listBlock),

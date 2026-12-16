@@ -7,7 +7,10 @@ namespace PixUI.Markdown;
 
 public sealed class MarkdownParagraphElement : MarkdownBlockElement
 {
-    private readonly ParagraphBlock _paragraphBlock;
+    private static readonly float[] HeadingFontScale = [1f, 2.0f, 1.6f, 1.35f, 1.2f, 1.1f, 1.0f];
+
+    private readonly LeafBlock _leafBlock;
+    private readonly int _headingLevel;
     private readonly List<TextRun> _runs = [];
     private TaskList? _taskList;
     private IParagraph? _paragraph;
@@ -18,9 +21,10 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     private int _selectionEnd;
     private InlineFormat? _typingFormatOverride;
 
-    public MarkdownParagraphElement(ParagraphBlock block) : base(block)
+    public MarkdownParagraphElement(LeafBlock block, int headingLevel = 0) : base(block)
     {
-        _paragraphBlock = block;
+        _leafBlock = block;
+        _headingLevel = headingLevel;
         ReadInline(block.Inline, InlineFormat.None, null);
         if (_taskList != null)
             StripLeadingWhitespace();
@@ -326,7 +330,7 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     private IParagraph BuildParagraph(float width)
     {
         using var paragraphStyle = ParagraphStyle.Create();
-        using var defaultStyle = CreateTextStyle(InlineFormat.None, null);
+        using var defaultStyle = CreateTextStyle(InlineFormat.None, null, _headingLevel);
         paragraphStyle.TextStyle = defaultStyle;
         paragraphStyle.Height = 1;
 
@@ -335,7 +339,7 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         {
             if (run.Text.Length == 0) continue;
 
-            using var style = CreateTextStyle(run.Format, run.LinkUrl);
+            using var style = CreateTextStyle(run.Format, run.LinkUrl, _headingLevel);
             builder.PushStyle(style);
             builder.AddText(run.Text.AsSpan());
             builder.Pop();
@@ -346,13 +350,16 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         return paragraph;
     }
 
-    private static ITextStyle CreateTextStyle(InlineFormat format, string? linkUrl)
+    private static ITextStyle CreateTextStyle(InlineFormat format, string? linkUrl, int headingLevel)
     {
         var style = TextStyle.Create();
-        style.FontSize = Theme.FontSize;
+        style.FontSize = headingLevel > 0
+            ? (float)Theme.FontSize * HeadingFontScale[headingLevel]
+            : Theme.FontSize;
         style.Color = linkUrl != null ? Colors.Blue : (format & InlineFormat.Code) != 0 ? Colors.DarkGray : Theme.TextColor;
+        var bold = (format & InlineFormat.Bold) != 0 || headingLevel > 0;
         style.FontStyle = new FontStyle(
-            (format & InlineFormat.Bold) != 0 ? FontWeight.Bold : FontWeight.Normal,
+            bold ? FontWeight.Bold : FontWeight.Normal,
             (format & InlineFormat.Italic) != 0 ? FontSlant.Italic : FontSlant.Upright);
         return style;
     }
@@ -652,6 +659,14 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
 
     private void RebuildInlineTree()
     {
+        _leafBlock.Inline = BuildInlineTree();
+    }
+
+    /// <summary>
+    /// 由当前 runs 构建 ContainerInline，供块类型转换时写入新块
+    /// </summary>
+    internal ContainerInline BuildInlineTree()
+    {
         var root = new ContainerInline();
         if (_taskList != null)
         {
@@ -685,7 +700,7 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
             root.AppendChild(inline);
         }
 
-        _paragraphBlock.Inline = root;
+        return root;
     }
 
     private static Inline WrapInline(Inline child, char delimiter, int count)

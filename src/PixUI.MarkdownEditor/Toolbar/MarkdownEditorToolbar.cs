@@ -16,6 +16,8 @@ public sealed class MarkdownEditorToolbar : MultiChildWidget<ToolbarItemWidget>,
     {
         _controller = controller;
         var commands = controller.Commands;
+        Children.Add(new ToolbarHeadingDropDown(controller));
+        Children.Add(new ToolbarSeparator(controller));
         Children.Add(new ToolbarButton(controller, commands.ToggleBold, "B", FontWeight.Bold, FontSlant.Upright));
         Children.Add(new ToolbarButton(controller, commands.ToggleItalic, "I", FontWeight.Normal, FontSlant.Italic));
         Children.Add(new ToolbarButton(controller, commands.ToggleStrikethrough, "S", strikeThrough: true));

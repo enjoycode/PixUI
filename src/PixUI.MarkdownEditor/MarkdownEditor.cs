@@ -859,6 +859,71 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         });
     }
 
+    /// <summary>
+    /// 将当前顶层段落块转换为指定级别的标题块；level 为 null 表示转回普通段落，
+    /// 与当前级别相同时不做任何修改；表格单元格与列表项内的块不可转换
+    /// </summary>
+    public void SetHeading(int? level) => RunTrackedEdit(() => ConvertActiveBlockToHeading(level));
+
+    internal bool CanSetHeadingForActiveParagraph()
+    {
+        var paragraph = SelectionManager.ActiveParagraph;
+        if (paragraph == null) return false;
+        var topLevel = FindTopLevelBlock(paragraph);
+        return topLevel != null && ReferenceEquals(topLevel.Block, paragraph.Block);
+    }
+
+    private bool ConvertActiveBlockToHeading(int? level)
+    {
+        var paragraph = SelectionManager.ActiveParagraph;
+        if (paragraph == null) return false;
+        var topLevel = FindTopLevelBlock(paragraph);
+        if (topLevel == null || !ReferenceEquals(topLevel.Block, paragraph.Block)) return false;
+
+        var oldBlock = paragraph.Block;
+        var currentLevel = oldBlock is HeadingBlock heading ? heading.Level : 0;
+        var targetLevel = level ?? 0;
+        if (targetLevel == currentLevel) return false;
+
+        var caret = paragraph.CaretPosition;
+        var selectionStart = paragraph.SelectionStart;
+        var selectionEnd = paragraph.SelectionEnd;
+
+        var index = _blocks.IndexOf(topLevel);
+        var inline = paragraph.BuildInlineTree();
+        Block newBlock = targetLevel > 0
+            ? new HeadingBlock(null!) { Level = targetLevel, Inline = inline }
+            : new ParagraphBlock { Inline = inline };
+
+        _document.Insert(index, newBlock);
+        _document.Remove(oldBlock);
+        SyncBlockElements();
+
+        if (_blocks.FirstOrDefault(element => ReferenceEquals(element.Block, newBlock))
+            is MarkdownParagraphElement newParagraph)
+        {
+            var textLength = newParagraph.Text.Length;
+            caret = Math.Min(caret, textLength);
+            selectionStart = Math.Min(selectionStart, textLength);
+            selectionEnd = Math.Min(selectionEnd, textLength);
+            SelectionManager.SetActiveParagraph(newParagraph);
+            newParagraph.SetSelectionRange(selectionStart == selectionEnd ? caret : selectionStart, selectionEnd);
+        }
+        else
+        {
+            SelectionManager.SetActiveParagraph(null);
+        }
+
+        _insertAnchorBlock = newBlock;
+        if (IsMounted)
+        {
+            Relayout();
+            Repaint();
+            RepaintSelectionOverlay();
+        }
+        return true;
+    }
+
     private void ToggleInlineFormat(Func<MarkdownParagraphElement, bool> toggle)
     {
         var paragraph = SelectionManager.ActiveParagraph;

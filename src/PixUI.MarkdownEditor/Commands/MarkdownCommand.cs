@@ -8,7 +8,8 @@ internal enum MarkdownCommandId
     InsertTable,
     InsertCodeBlock,
     InsertTaskList,
-    InsertParagraph
+    InsertParagraph,
+    SetHeading
 }
 
 internal abstract class MarkdownCommand

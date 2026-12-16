@@ -32,6 +32,11 @@ public sealed class MarkdownSelectionManager
     internal MarkdownTableBlockElement? ActiveTableBoundary => _activeTableBoundary;
     internal bool IsTableTailBoundary => _isTableTailBoundary;
 
+    /// <summary>
+    /// 活动段落变化时触发（含置空），供工具栏等控件同步显示状态
+    /// </summary>
+    internal event Action? ActiveParagraphChanged;
+
     internal void SetActiveParagraph(MarkdownParagraphElement? paragraph)
         => SetActiveParagraph(paragraph, preservePreferredCaretX: false);
 
@@ -49,6 +54,7 @@ public sealed class MarkdownSelectionManager
         }
         ActiveParagraph?.ClearSelection();
         ActiveParagraph = paragraph;
+        ActiveParagraphChanged?.Invoke();
         _editor.RepaintSelectionOverlay();
     }
 

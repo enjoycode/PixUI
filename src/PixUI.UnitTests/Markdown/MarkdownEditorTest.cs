@@ -139,12 +139,13 @@ public sealed class MarkdownEditorTest
     public void OptionalToolbarFormatsSelectionAndInsertsMarkdownBlocks()
     {
         MarkdownEditor? editor = null;
+        MarkdownEditorToolbar? toolbar = null;
         var app = HeadlessApplication.Run(
             () =>
             {
                 var controller = new MarkdownEditorController();
                 editor = new MarkdownEditor(controller, "format me");
-                var toolbar = new MarkdownEditorToolbar(controller);
+                toolbar = new MarkdownEditorToolbar(controller);
                 return new Column { Children = [toolbar, editor] };
             },
             width: 400,
@@ -160,8 +161,11 @@ public sealed class MarkdownEditorTest
             app.Window.PointerDown(caret.X, caret.Y);
             app.Window.MovePointer(caret.X + 100, caret.Y, PointerButtons.Left);
             app.Window.PointerUp(caret.X + 100, caret.Y);
-            app.Window.MovePointer(12, 12);
-            app.Window.PointerDown(12, 12);
+            var boldButton = toolbar!.Children.OfType<ToolbarButton>().First();
+            var boldPoint = toolbar.LocalToWindow(
+                boldButton.X + ToolbarButton.ButtonSize / 2f, boldButton.Y + ToolbarButton.ButtonSize / 2f);
+            app.Window.MovePointer(boldPoint.X, boldPoint.Y);
+            app.Window.PointerDown(boldPoint.X, boldPoint.Y);
             app.Pump();
 
             Assert.That(editor.Markdown, Does.Contain("**format me**"));
@@ -197,12 +201,13 @@ public sealed class MarkdownEditorTest
     public void ToolbarFormatAtCaretAppliesToSubsequentInput()
     {
         MarkdownEditor? editor = null;
+        MarkdownEditorToolbar? toolbar = null;
         var app = HeadlessApplication.Run(
             () =>
             {
                 var controller = new MarkdownEditorController();
                 editor = new MarkdownEditor(controller, "plain");
-                var toolbar = new MarkdownEditorToolbar(controller);
+                toolbar = new MarkdownEditorToolbar(controller);
                 return new Column { Children = [toolbar, editor] };
             },
             width: 320,
@@ -215,8 +220,11 @@ public sealed class MarkdownEditorTest
             var caret = editor!.LocalToWindow(0, paragraph.Top + 8);
             app.Window.PointerDown(caret.X, caret.Y);
             app.Window.PointerUp(caret.X, caret.Y);
-            app.Window.MovePointer(12, 12);
-            app.Window.PointerDown(12, 12);
+            var boldButton = toolbar!.Children.OfType<ToolbarButton>().First();
+            var boldPoint = toolbar.LocalToWindow(
+                boldButton.X + ToolbarButton.ButtonSize / 2f, boldButton.Y + ToolbarButton.ButtonSize / 2f);
+            app.Window.MovePointer(boldPoint.X, boldPoint.Y);
+            app.Window.PointerDown(boldPoint.X, boldPoint.Y);
             app.Window.InputText("Bold");
             app.Pump();
 
@@ -1999,6 +2007,187 @@ public sealed class MarkdownEditorTest
             app.Pump();
             Assert.That(editor.Blocks[0].GetEditableParagraphs().Select(p => p.Text),
                 Is.EqualTo(new[] { "ab", "n1" }));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void HeadingDocumentParsesToHeadingBlockElements()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), "# Title\n\nbody text"),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            Assert.That(editor!.Blocks, Has.Count.EqualTo(2));
+            var heading = (MarkdownParagraphElement)editor.Blocks[0];
+            Assert.That(heading.Block, Is.TypeOf<HeadingBlock>());
+            Assert.That(((HeadingBlock)heading.Block).Level, Is.EqualTo(1));
+            Assert.That(heading.Text, Is.EqualTo("Title"));
+            Assert.That(((MarkdownParagraphElement)editor.Blocks[1]).Text, Is.EqualTo("body text"));
+            Assert.That(editor.Markdown, Does.StartWith("# Title"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void SetHeadingConvertsActiveBlockAndSupportsUndoRedo()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), "format me"),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
+            var caret = editor.LocalToWindow(0, paragraph.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.PointerUp(caret.X, caret.Y);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Pump();
+
+            editor.SetHeading(2);
+            app.Pump();
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            Assert.That(editor.Blocks[0].Block, Is.TypeOf<HeadingBlock>());
+            Assert.That(((HeadingBlock)editor.Blocks[0].Block).Level, Is.EqualTo(2));
+            Assert.That(editor.Markdown, Does.StartWith("## format me"));
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.Not.SameAs(paragraph));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(9));
+
+            editor.SetHeading(2);
+            app.Pump();
+            Assert.That(editor.Markdown, Does.StartWith("## format me"));
+
+            editor.SetHeading(null);
+            app.Pump();
+            Assert.That(editor.Blocks[0].Block, Is.TypeOf<ParagraphBlock>());
+            Assert.That(editor.Markdown, Does.StartWith("format me"));
+
+            app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Pump();
+            Assert.That(editor.Blocks[0].Block, Is.TypeOf<HeadingBlock>());
+            Assert.That(((HeadingBlock)editor.Blocks[0].Block).Level, Is.EqualTo(2));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(9));
+
+            app.Window.KeyDown(Keys.Control | Keys.Y);
+            app.Pump();
+            Assert.That(editor.Blocks[0].Block, Is.TypeOf<ParagraphBlock>());
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void SetHeadingRejectedForTableCellAndListItemParagraphs()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | Name | Value |
+                | --- | --- |
+                | cell text | other |
+                """),
+            width: 360,
+            height: 240);
+
+        try
+        {
+            app.Pump();
+            var table = editor!.Blocks[0];
+            var cellParagraph = table.GetEditableParagraphs().ElementAt(2);
+            app.Window.PointerDown(150, cellParagraph.Top + 8);
+            app.Window.PointerUp(150, cellParagraph.Top + 8);
+            app.Pump();
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(cellParagraph));
+
+            editor.SetHeading(1);
+            app.Pump();
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            Assert.That(editor.Blocks[0], Is.SameAs(table));
+            Assert.That(editor.Markdown, Does.Contain("| cell text | other |"));
+
+            editor.Markdown = "- item";
+            app.Pump();
+            Assert.That(editor.Blocks[0].Block, Is.TypeOf<ListBlock>());
+
+            editor.SetHeading(1);
+            app.Pump();
+            Assert.That(editor.Blocks[0].Block, Is.TypeOf<ListBlock>());
+            Assert.That(editor.Markdown, Does.StartWith("- item"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ToolbarHeadingDropDownConvertsBlockViaMenu()
+    {
+        MarkdownEditor? editor = null;
+        MarkdownEditorToolbar? toolbar = null;
+        var app = HeadlessApplication.Run(
+            () =>
+            {
+                var controller = new MarkdownEditorController();
+                editor = new MarkdownEditor(controller, "format me");
+                toolbar = new MarkdownEditorToolbar(controller);
+                return new Column { Children = [toolbar, editor] };
+            },
+            width: 400,
+            height: 320);
+
+        try
+        {
+            app.Pump();
+            var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
+            var caret = editor.LocalToWindow(0, paragraph.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.PointerUp(caret.X, caret.Y);
+            app.Pump();
+
+            var dropDown = (ToolbarHeadingDropDown)toolbar!.Children[0];
+            var buttonPoint = toolbar.LocalToWindow(
+                dropDown.X + dropDown.W / 2f, dropDown.Y + dropDown.H / 2f);
+            app.Window.MovePointer(buttonPoint.X, buttonPoint.Y);
+            app.Window.PointerDown(buttonPoint.X, buttonPoint.Y);
+            app.Pump();
+            Assert.That(dropDown.IsMenuOpen, Is.True);
+
+            var buttonOrigin = dropDown.LocalToWindow(0, 0);
+            var itemX = buttonOrigin.X + 10;
+            var itemY = buttonOrigin.Y + dropDown.H + ToolbarHeadingMenu.PaddingVertical +
+                        2 * ToolbarHeadingMenu.ItemHeight + ToolbarHeadingMenu.ItemHeight / 2f;
+            app.Window.MovePointer(itemX, itemY);
+            app.Window.PointerDown(itemX, itemY);
+            app.Window.PointerUp(itemX, itemY);
+            app.Pump();
+
+            Assert.That(dropDown.IsMenuOpen, Is.False);
+            Assert.That(editor.Blocks[0].Block, Is.TypeOf<HeadingBlock>());
+            Assert.That(((HeadingBlock)editor.Blocks[0].Block).Level, Is.EqualTo(2));
+            Assert.That(editor.Markdown, Does.StartWith("## format me"));
+            Assert.That(dropDown.CurrentLevel, Is.EqualTo(2));
+
+            using var picture = app.Window.CapturePicture();
+            Assert.That(picture.CullRect.Width, Is.EqualTo(400));
         }
         finally
         {
