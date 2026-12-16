@@ -21,6 +21,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     private readonly IMarkdownCodePreviewRenderer? _codePreviewRenderer;
     private MarkdownDocument _document = new();
     private Block? _insertAnchorBlock;
+    private Cursor? _hoverCursor;
     private readonly MarkdownUndoStack _undoStack = new();
 
     public MarkdownEditor(
@@ -32,10 +33,11 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         Controller.AttachWidget(this);
         _readOnlyBlocks = _blocks.AsReadOnly();
         _codePreviewRenderer = codePreviewRenderer;
-        MouseRegion = new MouseRegion(() => Cursors.IBeam, opaque: false);
+        MouseRegion = new MouseRegion(GetHoverCursor, opaque: false);
         MouseRegion.PointerDown += OnPointerDown;
         MouseRegion.PointerMove += OnPointerMove;
         MouseRegion.PointerUp += OnPointerUp;
+        MouseRegion.HoverChanged += OnHoverChanged;
 
         FocusNode = new FocusNode(true);
         FocusNode.FocusChanged += OnFocusChanged;
@@ -224,6 +226,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         if (e.Buttons != PointerButtons.Left) return;
 
         var hit = HitTestBlock(e.X, e.Y);
+        UpdateHoverCursor(hit);
         if (hit is not { } hitResult)
         {
             _insertAnchorBlock = _blocks.LastOrDefault()?.Block;
@@ -277,6 +280,12 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
     private void OnPointerMove(PointerEvent e)
     {
+        if (e.Buttons == PointerButtons.None)
+        {
+            UpdateHoverCursor(HitTestBlock(e.X, e.Y));
+            return;
+        }
+
         if (e.Buttons != PointerButtons.Left) return;
         var hit = HitTestBlock(e.X, e.Y);
         if (hit is not { } hitResult) return;
@@ -296,6 +305,21 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     }
 
     private void OnPointerUp(PointerEvent e) => SelectionManager.EndSelection();
+
+    private Cursor GetHoverCursor() => _hoverCursor ?? Cursors.IBeam;
+
+    private void UpdateHoverCursor(MarkdownHitTestResult? hit)
+    {
+        var cursor = hit?.HoverCursor ?? Cursors.IBeam;
+        if (ReferenceEquals(_hoverCursor, cursor)) return;
+        _hoverCursor = cursor;
+        Cursor.Current = cursor;
+    }
+
+    private void OnHoverChanged(bool hover)
+    {
+        if (!hover) _hoverCursor = null;
+    }
 
     private void OnFocusChanged(FocusChangedEvent e)
     {
@@ -936,6 +960,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
             Repaint();
             RepaintSelectionOverlay();
         }
+
         return true;
     }
 
