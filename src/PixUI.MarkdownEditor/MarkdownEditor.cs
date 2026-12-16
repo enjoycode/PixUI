@@ -815,7 +815,22 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     internal MarkdownBlockElement? FindTopLevelBlock(MarkdownParagraphElement paragraph) =>
         _blocks.FirstOrDefault(block => block.GetEditableParagraphs().Contains(paragraph));
 
-    internal void RepaintSelectionOverlay() => _decoration.Repaint();
+    internal void RepaintSelectionOverlay()
+    {
+        _decoration.Repaint();
+        UpdateTextInputRect();
+    }
+
+    private void UpdateTextInputRect()
+    {
+        if (!SelectionManager.HasFocus) return;
+
+        var window = Root?.Window;
+        if (window == null) return;
+
+        if (SelectionManager.TryGetTextInputRect(out var rect))
+            window.SetTextInputRect(rect);
+    }
 
     private void InvalidateTextAndOverlay()
     {

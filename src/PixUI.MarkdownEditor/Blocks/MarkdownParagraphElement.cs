@@ -397,30 +397,36 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
             canvas.DrawRect(rect, paint);
     }
 
-    private void PaintCaret(ICanvas canvas)
+    internal Rect GetCaretRect()
     {
+        if (_paragraph == null)
+            Layout(Math.Max(1, Width));
+
         var text = Text;
-        Rect caret;
         if (text.Length == 0)
         {
             var lineHeight = _paragraph!.Lines == 0
                 ? Height
                 : (float)_paragraph.GetLineMetricsAt(0).Height;
-            caret = Rect.FromLTWH(0, 0, 1.5f, Math.Max(1, lineHeight));
+            return Rect.FromLTWH(0, 0, 1.5f, Math.Max(1, lineHeight));
         }
-        else if (_caretPosition < text.Length)
+
+        if (_caretPosition < text.Length)
         {
             var box = _paragraph!.GetRectForPosition(_caretPosition, BoxHeightStyle.Max, BoxWidthStyle.Tight).Rect;
-            caret = Rect.FromLTWH(box.Left, box.Top, 1.5f, Math.Max(1, box.Height));
+            return Rect.FromLTWH(box.Left, box.Top, 1.5f, Math.Max(1, box.Height));
         }
         else
         {
             var index = text.Length - 1;
             var box = _paragraph!.GetRectForPosition(index, BoxHeightStyle.Max, BoxWidthStyle.Tight).Rect;
-            caret = Rect.FromLTWH(box.Right, box.Top, 1.5f, Math.Max(1, box.Height));
+            return Rect.FromLTWH(box.Right, box.Top, 1.5f, Math.Max(1, box.Height));
         }
+    }
 
-        canvas.DrawRect(caret, global::PixUI.Paint.Shared(Colors.Black));
+    private void PaintCaret(ICanvas canvas)
+    {
+        canvas.DrawRect(GetCaretRect(), global::PixUI.Paint.Shared(Colors.Black));
     }
 
     private void PaintStrikethrough(ICanvas canvas)

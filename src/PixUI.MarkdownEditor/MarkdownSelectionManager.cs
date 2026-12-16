@@ -480,6 +480,40 @@ public sealed class MarkdownSelectionManager
         return target.MoveCaretToParagraphEdge(toEnd) || changedParagraph || clearedBoundary;
     }
 
+    internal bool TryGetTextInputRect(out Rect rect)
+    {
+        rect = default;
+        if (!HasFocus) return false;
+
+        if (_activeTableBoundary is { } table)
+        {
+            const float caretWidth = 1.5f;
+            var left = IsTableTailBoundary ? Math.Max(0, table.Width - caretWidth) : 0;
+            return TryBuildWindowRect(left, table.Top, caretWidth, table.Height, out rect);
+        }
+
+        if (ActiveParagraph is not { } paragraph) return false;
+
+        var caret = paragraph.GetCaretRect();
+        return TryBuildWindowRect(
+            paragraph.Left + caret.Left,
+            paragraph.Top + caret.Top,
+            caret.Width,
+            caret.Height,
+            out rect);
+    }
+
+    private bool TryBuildWindowRect(float left, float top, float width, float height, out Rect rect)
+    {
+        rect = default;
+        var topLeft = _editor.LocalToWindow(left, top);
+        var bottomRight = _editor.LocalToWindow(left + width, top + height);
+        if (bottomRight.X <= topLeft.X || bottomRight.Y <= topLeft.Y) return false;
+
+        rect = Rect.FromLTWH(topLeft.X, topLeft.Y, bottomRight.X - topLeft.X, bottomRight.Y - topLeft.Y);
+        return true;
+    }
+
     internal void PaintOverlay(ICanvas canvas)
     {
         if (_crossBlockSelection != null)

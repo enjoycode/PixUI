@@ -2194,4 +2194,40 @@ public sealed class MarkdownEditorTest
             app.Dispose();
         }
     }
+
+    [Test]
+    public void TextInputRectFollowsCaretInTableCellParagraph()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | A | B |
+                | --- | --- |
+                | cc | dd |
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var table = (MarkdownTableBlockElement)editor!.Blocks[^1];
+            var paragraph = table.GetEditableParagraphs().Single(p => p.Text == "cc");
+
+            app.Window.PointerDown(paragraph.Left + 1, paragraph.Top + paragraph.Height / 2);
+            app.Pump();
+
+            Assert.That(editor.SelectionManager.HasFocus, Is.True);
+            Assert.That(editor.SelectionManager.TryGetTextInputRect(out var rect), Is.True);
+
+            var paragraphTop = editor.LocalToWindow(0, paragraph.Top).Y;
+            var paragraphBottom = editor.LocalToWindow(0, paragraph.Top + paragraph.Height).Y;
+            Assert.That(rect.Top, Is.InRange(paragraphTop, paragraphBottom));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
 }
