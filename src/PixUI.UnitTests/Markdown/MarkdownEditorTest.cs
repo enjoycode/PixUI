@@ -2230,4 +2230,95 @@ public sealed class MarkdownEditorTest
             app.Dispose();
         }
     }
+
+    [Test]
+    public void BackspaceOnSoleEmptyTaskItemRemovesWholeList()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | Name | Value |
+                | --- | --- |
+                | First cell | Edit this cell |
+
+                - [ ]
+                """),
+            width: 320,
+            height: 240);
+
+        try
+        {
+            app.Pump();
+            Assert.That(editor!.Blocks, Has.Count.EqualTo(2));
+            var list = editor.Blocks[1];
+            var paragraph = list.GetEditableParagraphs().Single();
+            Assert.That(paragraph.Text, Is.Empty);
+
+            var caret = editor.LocalToWindow(25, paragraph.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraph));
+
+            app.Window.KeyDown(Keys.Back);
+            app.Pump();
+
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            Assert.That(editor.Markdown, Does.Not.Contain("[ ]"));
+            var table = editor.Blocks[0];
+            var landing = table.GetEditableParagraphs().Last();
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(landing));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(landing.Text.Length));
+
+            app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Pump();
+
+            Assert.That(editor.Blocks, Has.Count.EqualTo(2));
+            Assert.That(editor.Markdown, Does.Contain("[ ]"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void BackspaceOnSoleEmptyOrderedItemRemovesWholeList()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                intro paragraph
+
+                1.
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            Assert.That(editor!.Blocks, Has.Count.EqualTo(2));
+            var list = editor.Blocks[1];
+            var paragraph = list.GetEditableParagraphs().Single();
+            Assert.That(paragraph.Text, Is.Empty);
+
+            var caret = editor.LocalToWindow(25, paragraph.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraph));
+
+            app.Window.KeyDown(Keys.Back);
+            app.Pump();
+
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            var landing = (MarkdownParagraphElement)editor.Blocks[0];
+            Assert.That(landing.Text, Is.EqualTo("intro paragraph"));
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(landing));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(landing.Text.Length));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
 }

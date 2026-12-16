@@ -166,6 +166,15 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
         return (newParagraph, false);
     }
 
+    internal bool IsSoleEmptyTopLevelItem(MarkdownParagraphElement paragraph)
+    {
+        var (item, list) = FindItemAndList(_rootLayout, paragraph);
+        return item != null && list != null &&
+               list.ParentItem == null &&
+               list.Items.Count == 1 &&
+               IsTrailingEmptyItem(list, item, paragraph);
+    }
+
     public override MarkdownParagraphElement? MergeParagraphIntoPrevious(MarkdownParagraphElement paragraph)
     {
         var (item, list) = FindItemAndList(_rootLayout, paragraph);

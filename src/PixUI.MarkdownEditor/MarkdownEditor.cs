@@ -609,6 +609,20 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
             return true;
         }
 
+        if (topLevelBlock is MarkdownListBlockElement list &&
+            list.IsSoleEmptyTopLevelItem(paragraph))
+        {
+            var index = _blocks.IndexOf(topLevelBlock);
+            RemoveTopLevelBlockAt(index);
+
+            var previous = index > 0 ? _blocks[index - 1] : null;
+            var landing = previous?.GetEditableParagraphs().LastOrDefault();
+            _insertAnchorBlock = previous?.Block;
+            SelectionManager.SetActiveParagraph(landing);
+            landing?.MoveCaretToParagraphEdge(true);
+            return true;
+        }
+
         var mergedParagraph = topLevelBlock.MergeParagraphIntoPrevious(paragraph);
         if (mergedParagraph == null) return false;
 
