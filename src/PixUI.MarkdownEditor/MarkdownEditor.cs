@@ -21,6 +21,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     private readonly IMarkdownCodePreviewRenderer? _codePreviewRenderer;
     private MarkdownDocument _document = new();
     private Block? _insertAnchorBlock;
+    private readonly MarkdownUndoStack _undoStack = new();
 
     public MarkdownEditor(
         MarkdownEditorController controller,
@@ -52,6 +53,8 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     public FocusNode FocusNode { get; }
     public MarkdownSelectionManager SelectionManager { get; }
     public IReadOnlyList<MarkdownBlockElement> Blocks => _readOnlyBlocks;
+
+    internal MarkdownUndoStack UndoStack => _undoStack;
 
     public override void VisitChildren<TVisitor>(ref TVisitor visitor)
     {
@@ -151,6 +154,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     private void SetMarkdown(string markdown)
     {
         ArgumentNullException.ThrowIfNull(markdown);
+        _undoStack.ClearAll();
         SelectionManager.SetActiveParagraph(null);
 
         var document = Markdig.Markdown.Parse(markdown, _pipeline);
@@ -250,7 +254,11 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
         if (hitResult.Target is MarkdownTaskCheckboxTarget checkbox)
         {
-            checkbox.Paragraph.ToggleTaskChecked();
+            RunTrackedEdit(() =>
+            {
+                checkbox.Paragraph.ToggleTaskChecked();
+                return true;
+            });
             Repaint();
             return;
         }
@@ -309,7 +317,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
     private void OnTextInput(string text)
     {
-        if (!SelectionManager.InsertText(text)) return;
+        if (!RunTrackedEdit(() => SelectionManager.InsertText(text))) return;
         InvalidateTextAndOverlay();
     }
 
@@ -331,16 +339,22 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
     private void OnKeyDown(KeyEvent e)
     {
+        if (TryHandleUndoRedo(e))
+        {
+            e.StopPropagate();
+            return;
+        }
+
         if (SelectionManager.ActiveParagraph == null && !SelectionManager.HasSelection) return;
 
         switch (e.KeyCode)
         {
             case Keys.Back:
-                if (!SelectionManager.DeleteBackward()) return;
+                if (!RunTrackedEdit(() => SelectionManager.DeleteBackward())) return;
                 InvalidateTextAndOverlay();
                 break;
             case Keys.Delete:
-                if (!SelectionManager.DeleteForward()) return;
+                if (!RunTrackedEdit(() => SelectionManager.DeleteForward())) return;
                 InvalidateTextAndOverlay();
                 break;
             case Keys.Left:
@@ -373,8 +387,8 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
                 break;
             case Keys.Return:
                 if (!(e.KeyData.HasFlag(Keys.Shift)
-                        ? InsertParagraphInContainerAtCaret() || InsertParagraphAfterCaret()
-                        : InsertParagraphAfterCaret()))
+                        ? RunTrackedEdit(() => InsertParagraphInContainerAtCaret() || InsertParagraphAfterCaret())
+                        : RunTrackedEdit(() => InsertParagraphAfterCaret())))
                     return;
                 InvalidateTextAndOverlay();
                 break;
@@ -383,6 +397,30 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         }
 
         e.StopPropagate();
+    }
+
+    private bool TryHandleUndoRedo(KeyEvent e)
+    {
+        var modifyKey = UIApplication.Current.IsMacOS() ? Keys.Meta : Keys.Control;
+        if ((e.KeyData & modifyKey) == 0) return false;
+
+        switch (e.KeyCode)
+        {
+            case Keys.Z when e.Shift:
+                if (!_undoStack.CanRedo) return false;
+                _undoStack.Redo();
+                return true;
+            case Keys.Z:
+                if (!_undoStack.CanUndo) return false;
+                _undoStack.Undo();
+                return true;
+            case Keys.Y:
+                if (!_undoStack.CanRedo) return false;
+                _undoStack.Redo();
+                return true;
+            default:
+                return false;
+        }
     }
 
     private bool InsertParagraphAfterCaret()
@@ -810,17 +848,22 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
     public void InsertParagraph()
     {
-        var paragraph = new ParagraphBlock { Inline = new Markdig.Syntax.Inlines.ContainerInline() };
-        var element = (MarkdownParagraphElement)MarkdownBlockElementFactory.Create(paragraph);
-        InsertBlock(paragraph, element);
-        SelectionManager.SetActiveParagraph(element);
-        element.CollapseSelectionToEnd();
+        RunTrackedEdit(() =>
+        {
+            var paragraph = new ParagraphBlock { Inline = new Markdig.Syntax.Inlines.ContainerInline() };
+            var element = (MarkdownParagraphElement)MarkdownBlockElementFactory.Create(paragraph);
+            InsertBlock(paragraph, element);
+            SelectionManager.SetActiveParagraph(element);
+            element.CollapseSelectionToEnd();
+            return true;
+        });
     }
 
     private void ToggleInlineFormat(Func<MarkdownParagraphElement, bool> toggle)
     {
         var paragraph = SelectionManager.ActiveParagraph;
-        if (paragraph == null || !toggle(paragraph)) return;
+        if (paragraph == null) return;
+        if (!RunTrackedEdit(() => toggle(paragraph))) return;
         if (SelectionManager.HasSelection)
             InvalidateTextAndOverlay();
         else
@@ -828,6 +871,15 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     }
 
     private void InsertMarkdownBlock(string markdown)
+    {
+        RunTrackedEdit(() =>
+        {
+            InsertMarkdownBlockCore(markdown);
+            return true;
+        });
+    }
+
+    private void InsertMarkdownBlockCore(string markdown)
     {
         var parsedDocument = Markdig.Markdown.Parse(markdown, _pipeline);
         if (parsedDocument.Count == 0)
@@ -888,4 +940,244 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
             throw new InvalidOperationException("The insertion anchor is not part of the Markdown document.");
         return index + 1;
     }
+
+    #region ====Undo/Redo====
+
+    internal bool RunTrackedEdit(Func<bool> edit)
+    {
+        var recorder = MarkdownEditRecorder.Capture(this);
+        var result = edit();
+        if (result)
+            recorder.Commit();
+        return result;
+    }
+
+    internal void ApplyMarkdownEdit(MarkdownEditOperation operation, bool toBefore)
+    {
+        _undoStack.AcceptChanges = false;
+        try
+        {
+            var reconciledChanges = new List<MarkdownContainerChange>();
+            var recreatedOwnerBlocks = new List<Block>();
+            foreach (var change in operation.ContainerChanges)
+            {
+                var target = toBefore ? change.BeforeChildren : change.AfterChildren;
+                if (target == null) continue;
+                reconciledChanges.Add(change);
+                if (FindTopLevelElementBySubtree(change.Container) is { } owner &&
+                    !recreatedOwnerBlocks.Contains(owner.Block))
+                    recreatedOwnerBlocks.Add(owner.Block);
+            }
+
+            foreach (var change in operation.ContainerChanges)
+            {
+                foreach (var child in change.Container.ToArray())
+                    change.Container.Remove(child);
+            }
+
+            foreach (var change in reconciledChanges)
+            {
+                var target = toBefore ? change.BeforeChildren : change.AfterChildren;
+                foreach (var child in target!)
+                    change.Container.Add(child);
+            }
+
+            var topLevel = toBefore ? operation.TopLevelBefore : operation.TopLevelAfter;
+            if (topLevel != null)
+            {
+                ReplaceTopLevelBlocks(topLevel);
+                SyncBlockElements();
+            }
+
+            foreach (var block in recreatedOwnerBlocks)
+            {
+                var index = _blocks.FindIndex(element => ReferenceEquals(element.Block, block));
+                if (index >= 0)
+                    RecreateBlockElementAt(index);
+            }
+
+            foreach (var change in operation.RunsChanges)
+            {
+                var paragraph = FindParagraphByBlock(change.ParagraphBlock);
+                paragraph?.RestoreRuns(toBefore ? change.OldRuns : change.NewRuns);
+            }
+
+            foreach (var change in operation.TaskChanges)
+            {
+                var paragraph = FindParagraphByBlock(change.ParagraphBlock);
+                paragraph?.RestoreTaskChecked(toBefore ? change.OldChecked : change.NewChecked);
+            }
+
+            RestoreCaretSnapshot(toBefore ? operation.CaretBefore : operation.CaretAfter);
+
+            UpdateInsertAnchorBlock();
+            if (IsMounted)
+            {
+                Relayout();
+                Repaint();
+                RepaintSelectionOverlay();
+            }
+        }
+        finally
+        {
+            _undoStack.AcceptChanges = true;
+        }
+    }
+
+    private void ReplaceTopLevelBlocks(IReadOnlyList<Block> target)
+    {
+        var current = new List<Block>(_document);
+        foreach (var block in current)
+            _document.Remove(block);
+        foreach (var block in target)
+            _document.Add(block);
+    }
+
+    private void SyncBlockElements()
+    {
+        var documentBlocks = new HashSet<Block>(_document);
+        for (var i = _blocks.Count - 1; i >= 0; i--)
+        {
+            var element = _blocks[i];
+            if (documentBlocks.Contains(element.Block)) continue;
+            if (element is MarkdownCodeBlockElement { Host: { } host })
+                host.Parent = null;
+            element.Dispose();
+            _blocks.RemoveAt(i);
+        }
+
+        var index = 0;
+        foreach (var block in _document)
+        {
+            if (!_blocks.Exists(element => ReferenceEquals(element.Block, block)))
+            {
+                var element = MarkdownBlockElementFactory.Create(block);
+                InitializeCodeBlock(element);
+                _blocks.Insert(index, element);
+            }
+
+            index++;
+        }
+    }
+
+    private void RecreateBlockElementAt(int index)
+    {
+        var oldElement = _blocks[index];
+        var block = oldElement.Block;
+        if (oldElement is MarkdownCodeBlockElement { Host: { } host })
+            host.Parent = null;
+        oldElement.Dispose();
+        var element = MarkdownBlockElementFactory.Create(block);
+        InitializeCodeBlock(element);
+        _blocks[index] = element;
+    }
+
+    private MarkdownBlockElement? FindTopLevelElementBySubtree(Block block)
+    {
+        foreach (var element in _blocks)
+        {
+            if (SubtreeContains(element.Block, block))
+                return element;
+        }
+
+        return null;
+    }
+
+    private static bool SubtreeContains(Block root, Block target)
+    {
+        if (ReferenceEquals(root, target)) return true;
+        if (root is not ContainerBlock container) return false;
+        foreach (var child in container)
+        {
+            if (SubtreeContains(child, target)) return true;
+        }
+
+        return false;
+    }
+
+    private MarkdownParagraphElement? FindParagraphByBlock(Block paragraphBlock)
+    {
+        foreach (var element in _blocks)
+        {
+            foreach (var paragraph in element.GetEditableParagraphs())
+            {
+                if (ReferenceEquals(paragraph.Block, paragraphBlock))
+                    return paragraph;
+            }
+        }
+
+        return null;
+    }
+
+    internal MarkdownCaretSnapshot? CaptureCaretSnapshot()
+    {
+        var paragraph = SelectionManager.ActiveParagraph;
+        if (paragraph == null) return null;
+        var topLevel = FindTopLevelBlock(paragraph);
+        if (topLevel == null) return null;
+
+        var ordinal = -1;
+        var index = 0;
+        foreach (var candidate in topLevel.GetEditableParagraphs())
+        {
+            if (ReferenceEquals(candidate, paragraph))
+            {
+                ordinal = index;
+                break;
+            }
+
+            index++;
+        }
+
+        return ordinal < 0
+            ? null
+            : new MarkdownCaretSnapshot(
+                topLevel.Block, ordinal, paragraph.CaretPosition,
+                paragraph.SelectionStart, paragraph.SelectionEnd);
+    }
+
+    private void RestoreCaretSnapshot(MarkdownCaretSnapshot? snapshot)
+    {
+        if (snapshot is not { } s)
+        {
+            SelectionManager.SetActiveParagraph(null);
+            return;
+        }
+
+        var paragraph = ResolveCaretParagraph(s);
+        if (paragraph == null)
+        {
+            SelectionManager.SetActiveParagraph(null);
+            return;
+        }
+
+        SelectionManager.SetActiveParagraph(paragraph);
+        if (s.SelectionStart == s.SelectionEnd)
+            paragraph.SetSelectionRange(s.CaretPosition, s.CaretPosition);
+        else
+            paragraph.SetSelectionRange(s.SelectionStart, s.SelectionEnd);
+    }
+
+    private MarkdownParagraphElement? ResolveCaretParagraph(MarkdownCaretSnapshot snapshot)
+    {
+        var element = _blocks.FirstOrDefault(element => ReferenceEquals(element.Block, snapshot.TopLevelBlock));
+        if (element == null) return null;
+        return element.GetEditableParagraphs().ElementAtOrDefault(snapshot.ParagraphOrdinal);
+    }
+
+    private void UpdateInsertAnchorBlock()
+    {
+        if (_insertAnchorBlock != null)
+        {
+            foreach (var block in _document)
+            {
+                if (ReferenceEquals(block, _insertAnchorBlock))
+                    return;
+            }
+        }
+
+        _insertAnchorBlock = _document.Count > 0 ? _document.Last() : null;
+    }
+
+    #endregion
 }

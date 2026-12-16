@@ -235,6 +235,35 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         RebuildInlineTree();
     }
 
+    internal List<TextRun> CaptureRuns()
+    {
+        var runs = new List<TextRun>(_runs.Count);
+        foreach (var run in _runs)
+            runs.Add(new TextRun(run.Text, run.Format, run.LinkUrl, run.LinkTitle));
+        return runs;
+    }
+
+    internal void RestoreRuns(List<TextRun> runs)
+    {
+        _runs.Clear();
+        foreach (var run in runs)
+            _runs.Add(new TextRun(run.Text, run.Format, run.LinkUrl, run.LinkTitle));
+        EnsureRun();
+        _typingFormatOverride = null;
+        RebuildInlineTree();
+        _paragraph?.Dispose();
+        RebuildParagraphLayout();
+    }
+
+    internal bool? CaptureTaskChecked() => _taskList?.Checked;
+
+    internal void RestoreTaskChecked(bool isChecked)
+    {
+        if (_taskList == null || _taskList.Checked == isChecked) return;
+        _taskList.Checked = isChecked;
+        RebuildInlineTree();
+    }
+
     public override void Dispose()
     {
         _paragraph?.Dispose();
@@ -771,7 +800,7 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         return result;
     }
 
-    private sealed class TextRun(string text, InlineFormat format, string? linkUrl, string? linkTitle)
+    internal sealed class TextRun(string text, InlineFormat format, string? linkUrl, string? linkTitle)
     {
         public string Text = text;
         public InlineFormat Format = format;
@@ -780,7 +809,7 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     }
 
     [Flags]
-    private enum InlineFormat
+    internal enum InlineFormat
     {
         None = 0,
         Bold = 1,
