@@ -6,7 +6,7 @@ using Markdig.Syntax.Inlines;
 
 namespace PixUI.Markdown;
 
-public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
+public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollable
 {
     private const float ParagraphSpacing = 8;
 
@@ -24,6 +24,10 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     private Block? _insertAnchorBlock;
     private Cursor? _hoverCursor;
     private readonly MarkdownUndoStack _undoStack = new();
+    private MarkdownCodeBlockElement? _activeCodeBlock;
+    private bool _codeSelectionDragging;
+    private float _lastPointerX = float.NaN;
+    private float _lastPointerY = float.NaN;
 
     public MarkdownEditor(
         MarkdownEditorController controller,
@@ -61,11 +65,6 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
     public override void VisitChildren<TVisitor>(ref TVisitor visitor)
     {
-        foreach (var block in _blocks)
-        {
-            if (block is MarkdownCodeBlockElement { Host: { } host } && visitor.Visit(host))
-                return;
-        }
     }
 
     public string Markdown { get => SerializeDocument(); set => SetMarkdown(value); }
@@ -81,6 +80,70 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         }
 
         return null;
+    }
+
+    #region ====IScrollable====
+
+    public ScrollDirection ScrollDirection => ScrollDirection.Both;
+
+    public ScrollBarVisibility ShowScrollBar => ScrollBarVisibility.Never;
+
+    public float ScrollOffsetX => 0;
+
+    public float ScrollOffsetY => 0;
+
+    public Offset OnScroll(float dx, float dy)
+    {
+        var consumed = Offset.Empty;
+        if (dx != 0 || dy != 0)
+        {
+            if (!float.IsNaN(_lastPointerX) &&
+                HitTestBlock(_lastPointerX, _lastPointerY) is { Block: MarkdownCodeBlockElement codeBlock } &&
+                codeBlock.IsEditorArea(_lastPointerY - codeBlock.Top))
+            {
+                consumed = codeBlock.ScrollCode(dx, dy);
+                dx -= consumed.Dx;
+                dy -= consumed.Dy;
+            }
+
+            if (dx != 0 || dy != 0)
+            {
+                var outer = FindOuterScrollable();
+                if (outer != null)
+                {
+                    var outerConsumed = outer.OnScroll(dx, dy);
+                    consumed = new Offset(consumed.Dx + outerConsumed.Dx, consumed.Dy + outerConsumed.Dy);
+                }
+            }
+        }
+
+        if (!consumed.IsEmpty)
+            Repaint();
+
+        return consumed;
+    }
+
+    private IScrollable? FindOuterScrollable()
+    {
+        var widget = Parent;
+        while (widget != null)
+        {
+            if (widget is IScrollable scrollable)
+                return scrollable;
+            widget = widget.Parent;
+        }
+
+        return null;
+    }
+
+    #endregion
+
+    private void DeactivateActiveCodeBlock()
+    {
+        if (_activeCodeBlock == null) return;
+        _activeCodeBlock.DeactivateCodeSession();
+        _activeCodeBlock = null;
+        _codeSelectionDragging = false;
     }
 
     protected override void OnLayout(Size maxSize)
@@ -114,11 +177,6 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
             canvas.Restore();
         }
 
-        foreach (var block in _blocks)
-        {
-            if (block is MarkdownCodeBlockElement { Host: { IsVisible: true } host })
-                PaintChild(host, canvas, area);
-        }
     }
 
     internal void PaintOverlay(ICanvas canvas, MarkdownParagraphElement? activeParagraph, bool hasFocus)
@@ -130,12 +188,21 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
             block.PaintOverlay(canvas, activeParagraph, hasFocus);
             canvas.Restore();
         }
+
+        if (hasFocus && _activeCodeBlock is { } codeBlock)
+        {
+            canvas.Save();
+            canvas.Translate(0, codeBlock.Top);
+            codeBlock.PaintCodeOverlay(canvas);
+            canvas.Restore();
+        }
     }
 
     protected override void DisposeInternal()
     {
         SelectionManager.SetActiveParagraph(null);
         SelectionManager.SetFocused(false);
+        _activeCodeBlock = null;
         foreach (var block in _blocks)
             block.Dispose();
         _blocks.Clear();
@@ -188,18 +255,12 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
         foreach (var block in _blocks)
         {
-            if (block is MarkdownCodeBlockElement { Host: { } host })
-                host.Parent = null;
             block.Dispose();
         }
 
         _blocks.Clear();
         _blocks.AddRange(blocks);
-        foreach (var block in _blocks)
-        {
-            if (block is MarkdownCodeBlockElement { Host: { } host })
-                host.Parent = this;
-        }
+        _activeCodeBlock = null;
 
         _document = document;
         SelectionManager.SetActiveParagraph(GetEditableParagraphs().FirstOrDefault());
@@ -246,12 +307,15 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     private void OnPointerDown(PointerEvent e)
     {
         if (e.Buttons != PointerButtons.Left) return;
+        _lastPointerX = e.X;
+        _lastPointerY = e.Y;
 
         var hit = HitTestBlock(e.X, e.Y);
         UpdateHoverCursor(hit);
         if (hit is not { } hitResult)
         {
             _insertAnchorBlock = _blocks.LastOrDefault()?.Block;
+            DeactivateActiveCodeBlock();
             SelectionManager.SetActiveParagraph(null);
             return;
         }
@@ -267,6 +331,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
                     break;
                 case MarkdownCodeBlockAction.TogglePreview:
                     codeBlock.TogglePreview();
+                    DeactivateActiveCodeBlock();
                     Relayout();
                     Repaint();
                     break;
@@ -288,6 +353,23 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
             return;
         }
 
+        if (hitResult.Block is MarkdownCodeBlockElement targetCodeBlock &&
+            targetCodeBlock.IsEditorArea(hitResult.Y) &&
+            targetCodeBlock.TryBeginEdit(hitResult.X, hitResult.Y))
+        {
+            if (!ReferenceEquals(_activeCodeBlock, targetCodeBlock))
+            {
+                DeactivateActiveCodeBlock();
+                _activeCodeBlock = targetCodeBlock;
+                SelectionManager.SetActiveParagraph(null);
+            }
+
+            _codeSelectionDragging = true;
+            RepaintSelectionOverlay();
+            return;
+        }
+
+        DeactivateActiveCodeBlock();
         var paragraph = hitResult.Block as MarkdownParagraphElement ??
                         hitResult.Target as MarkdownParagraphElement;
         if (paragraph != null)
@@ -302,6 +384,9 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
     private void OnPointerMove(PointerEvent e)
     {
+        _lastPointerX = e.X;
+        _lastPointerY = e.Y;
+
         if (e.Buttons == PointerButtons.None)
         {
             UpdateHoverCursor(HitTestBlock(e.X, e.Y));
@@ -310,6 +395,12 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
         if (e.Buttons != PointerButtons.Left) return;
         var hit = HitTestBlock(e.X, e.Y);
+        if (_codeSelectionDragging && _activeCodeBlock is { } draggingBlock &&
+            draggingBlock.TryUpdateEditSelection(e.X, e.Y - draggingBlock.Top))
+        {
+            RepaintSelectionOverlay();
+            return;
+        }
         if (hit is not { } hitResult) return;
         if (hitResult.Target is MarkdownTaskCheckboxTarget) return;
 
@@ -326,7 +417,11 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
             SelectionManager.UpdateSelectionOnBlock(hitResult.Block, e.Y);
     }
 
-    private void OnPointerUp(PointerEvent e) => SelectionManager.EndSelection();
+    private void OnPointerUp(PointerEvent e)
+    {
+        _codeSelectionDragging = false;
+        SelectionManager.EndSelection();
+    }
 
     private Cursor GetHoverCursor() => _hoverCursor ?? Cursors.IBeam;
 
@@ -347,7 +442,8 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     {
         if (e.IsFocused)
         {
-            if (SelectionManager.ActiveParagraph == null &&
+            if (_activeCodeBlock == null &&
+                SelectionManager.ActiveParagraph == null &&
                 !SelectionManager.IsSelecting &&
                 !SelectionManager.HasSelection)
                 SelectionManager.SetActiveParagraph(GetEditableParagraphs().FirstOrDefault());
@@ -363,6 +459,9 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
     private void OnTextInput(string text)
     {
+        if (_activeCodeBlock is { } codeBlock && codeBlock.HandleEditTextInput(text))
+            return;
+
         if (!RunTrackedEdit(() => SelectionManager.InsertText(text))) return;
         InvalidateTextAndOverlay();
     }
@@ -385,6 +484,26 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
     private void OnKeyDown(KeyEvent e)
     {
+        if (_activeCodeBlock is { } codeBlock)
+        {
+            if (e.KeyCode == Keys.Escape)
+            {
+                DeactivateActiveCodeBlock();
+                RepaintSelectionOverlay();
+                e.StopPropagate();
+                return;
+            }
+
+            var result = codeBlock.HandleEditKeyDown(e);
+            if (result != MarkdownCodeKeyResult.NotHandled)
+            {
+                if (result == MarkdownCodeKeyResult.Caret)
+                    RepaintSelectionOverlay();
+                e.StopPropagate();
+                return;
+            }
+        }
+
         if (TryHandleClipboardKeys(e))
         {
             e.StopPropagate();
@@ -803,6 +922,8 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     private void RemoveTopLevelBlockAt(int index)
     {
         var block = _blocks[index];
+        if (ReferenceEquals(block, _activeCodeBlock))
+            _activeCodeBlock = null;
         _document.Remove(block.Block);
         _blocks.RemoveAt(index);
         block.Dispose();
@@ -893,6 +1014,17 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
         var window = Root?.Window;
         if (window == null) return;
+
+        if (_activeCodeBlock is { } codeBlock &&
+            codeBlock.TryGetTextInputRect(out var codeRect))
+        {
+            var topLeft = LocalToWindow(codeRect.Left, codeRect.Top);
+            var bottomRight = LocalToWindow(codeRect.Right, codeRect.Bottom);
+            if (bottomRight.X > topLeft.X && bottomRight.Y > topLeft.Y)
+                window.SetTextInputRect(
+                    Rect.FromLTWH(topLeft.X, topLeft.Y, bottomRight.X - topLeft.X, bottomRight.Y - topLeft.Y));
+            return;
+        }
 
         if (SelectionManager.TryGetTextInputRect(out var rect))
             window.SetTextInputRect(rect);
@@ -1065,8 +1197,6 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         InitializeCodeBlock(element);
         _document.Insert(index, block);
         _blocks.Insert(index, element);
-        if (element is MarkdownCodeBlockElement { Host: { } host })
-            host.Parent = this;
         _insertAnchorBlock = block;
 
         if (IsMounted)
@@ -1360,8 +1490,8 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         {
             var element = _blocks[i];
             if (documentBlocks.Contains(element.Block)) continue;
-            if (element is MarkdownCodeBlockElement { Host: { } host })
-                host.Parent = null;
+            if (ReferenceEquals(element, _activeCodeBlock))
+                _activeCodeBlock = null;
             element.Dispose();
             _blocks.RemoveAt(i);
         }
@@ -1384,8 +1514,8 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
     {
         var oldElement = _blocks[index];
         var block = oldElement.Block;
-        if (oldElement is MarkdownCodeBlockElement { Host: { } host })
-            host.Parent = null;
+        if (ReferenceEquals(oldElement, _activeCodeBlock))
+            _activeCodeBlock = null;
         oldElement.Dispose();
         var element = MarkdownBlockElementFactory.Create(block);
         InitializeCodeBlock(element);

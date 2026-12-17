@@ -13,13 +13,13 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
     internal const float HeaderHeight = 32;
 
     private const float Padding = 8;
-    private const float MinimumEditorHeight = 80;
+    private const int MinimumEditorLines = 10;
     private const float MaximumEditorHeight = 320;
 
     private readonly FencedCodeBlock _codeBlock;
     private IMarkdownCodePreviewRenderer? _previewRenderer;
-    private MarkdownCodeBlockEditorHost? _host;
-    private IParagraph? _fallbackParagraph;
+    private Action? _onCodeChanged;
+    private CodeEditSession? _session;
     private IParagraph? _languageParagraph;
     private IParagraph? _previewErrorParagraph;
     private IPicture? _previewPicture;
@@ -34,21 +34,16 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
         BuildLanguageParagraph();
     }
 
-    internal MarkdownCodeBlockEditorHost? Host => _host;
     internal bool IsEditorArea(float y) => y >= HeaderHeight;
     internal bool IsMermaid => string.Equals(Language, "mermaid", StringComparison.OrdinalIgnoreCase);
-    internal string CodeSource => MarkdownCodeBlockEditorHost.GetSource(_codeBlock);
-    private string? Language => MarkdownCodeBlockEditorHost.GetLanguage(_codeBlock.Info);
+    internal string CodeSource => GetSource(_codeBlock);
+    private string? Language => GetLanguage(_codeBlock.Info);
 
     internal void InitializeEditor(Action onCodeChanged, IMarkdownCodePreviewRenderer? previewRenderer)
     {
-        if (_host != null) return;
         _previewRenderer = previewRenderer;
-        _host = new MarkdownCodeBlockEditorHost(_codeBlock, Top + HeaderHeight, () =>
-        {
-            RefreshPreview();
-            onCodeChanged();
-        });
+        _onCodeChanged = onCodeChanged;
+        _session ??= CreateSession();
     }
 
     public override void Layout(float availableWidth)
@@ -61,23 +56,18 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
         }
         else
         {
+            _session ??= CreateSession();
             _editorHeight = CalculateEditorHeight();
-            _host?.SetBlockTop(Top + HeaderHeight);
-            _host?.PerformLayout(new Size(availableWidth, _editorHeight));
         }
 
-        Height = HeaderHeight + _editorHeight + Padding;
-        if (_host == null)
-        {
-            _fallbackParagraph?.Dispose();
-            _fallbackParagraph = BuildParagraph(Math.Max(1, availableWidth - Padding * 2));
-            Height = Math.Max(HeaderHeight + 32, HeaderHeight + _fallbackParagraph.Height + Padding * 2);
-        }
+        Height = HeaderHeight + _editorHeight;
     }
 
     public override void Paint(ICanvas canvas)
     {
         var bounds = Rect.FromLTWH(0, 0, Width, Height);
+        canvas.Save();
+        canvas.ClipRRect(RRect.FromRectAndRadius(bounds, 4, 4), antialias: true);
         canvas.DrawRRect(
             RRect.FromRectAndRadius(bounds, 4, 4),
             global::PixUI.Paint.Shared(new Color(0xFFF3F4F6)));
@@ -92,13 +82,15 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
             PaintButton(canvas, PreviewButtonRect, _showPreview ? "Code" : "Preview");
 
         if (_showPreview)
-        {
             PaintPreview(canvas);
-        }
-        else if (_host == null && _fallbackParagraph != null)
-        {
-            canvas.DrawParagraph(_fallbackParagraph, Padding, HeaderHeight + Padding);
-        }
+        else
+            _session?.PaintCodeArea(canvas, HeaderHeight, Width, _editorHeight);
+
+        canvas.DrawRRect(
+            RRect.FromRectAndRadius(Rect.FromLTWH(0.5f, 0.5f, Width - 1, Height - 1), 4, 4),
+            global::PixUI.Paint.Shared(new Color(0xFFD8DDE3), PaintStyle.Stroke, 1));
+
+        canvas.Restore();
     }
 
     public override MarkdownHitTestResult? HitTest(float x, float y)
@@ -117,8 +109,6 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
     {
         if (!IsMermaid) return;
         _showPreview = !_showPreview;
-        if (_host != null)
-            _host.IsVisible = !_showPreview;
 
         if (_showPreview)
             RenderPreviewIfNeeded(force: true);
@@ -126,12 +116,56 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
             ClearPreviewError();
     }
 
+    internal bool TryBeginEdit(float x, float y)
+    {
+        if (_showPreview || y < HeaderHeight) return false;
+        _session ??= CreateSession();
+        _session.Activate();
+        _session.PlaceCaretAt(x, y - HeaderHeight);
+        return true;
+    }
+
+    internal bool TryUpdateEditSelection(float x, float y)
+    {
+        if (_session == null || !_session.IsActive || _showPreview || y < HeaderHeight) return false;
+        _session.UpdateSelectionAt(x, y - HeaderHeight);
+        return true;
+    }
+
+    internal MarkdownCodeKeyResult HandleEditKeyDown(KeyEvent e)
+    {
+        if (_session == null || !_session.IsActive) return MarkdownCodeKeyResult.NotHandled;
+        return _session.HandleKeyDown(e);
+    }
+
+    internal bool HandleEditTextInput(string text)
+    {
+        if (_session == null || !_session.IsActive || _showPreview) return false;
+        return _session.HandleTextInput(text);
+    }
+
+    internal bool TryGetTextInputRect(out Rect rect)
+    {
+        rect = default;
+        if (_session == null || !_session.IsActive || _showPreview) return false;
+        rect = _session.GetCaretRect(HeaderHeight, Width, _editorHeight);
+        return true;
+    }
+
+    internal Offset ScrollCode(float dx, float dy) => _session?.ScrollBy(dx, dy) ?? Offset.Empty;
+
+    internal void DeactivateCodeSession() => _session?.Deactivate();
+
+    internal void PaintCodeOverlay(ICanvas canvas)
+    {
+        if (_session == null || _showPreview) return;
+        _session.PaintSelectionAndCaret(canvas, HeaderHeight, Width, _editorHeight);
+    }
+
     public override void Dispose()
     {
-        _host?.Dispose();
-        _host = null;
-        _fallbackParagraph?.Dispose();
-        _fallbackParagraph = null;
+        _session?.Dispose();
+        _session = null;
         _languageParagraph?.Dispose();
         _languageParagraph = null;
         _previewErrorParagraph?.Dispose();
@@ -142,7 +176,8 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
     private float CalculateEditorHeight()
     {
         var lineCount = Math.Max(1, _codeBlock.Lines.Count);
-        return Math.Clamp(lineCount * 20 + 20, MinimumEditorHeight, MaximumEditorHeight);
+        var contentHeight = lineCount * CodeEditSession.LineHeight + Padding;
+        return Math.Clamp(contentHeight, MinimumEditorLines * CodeEditSession.LineHeight, MaximumEditorHeight);
     }
 
     private float GetPreviewHeight()
@@ -211,20 +246,22 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
         return paragraph;
     }
 
-    private IParagraph BuildParagraph(float width)
-    {
-        using var paragraphStyle = ParagraphStyle.Create();
-        using var textStyle = TextStyle.Create();
-        textStyle.Color = new Color(0xFF333333);
-        textStyle.FontSize = Theme.FontSize;
-        paragraphStyle.TextStyle = textStyle;
-        paragraphStyle.Height = 1;
+    internal static string GetSource(FencedCodeBlock block) =>
+        block.Lines.ToString().TrimEnd((char)13, (char)10);
 
-        using var builder = ParagraphBuilder.Create(paragraphStyle);
-        builder.AddText(CodeSource);
-        var paragraph = builder.Build();
-        paragraph.Layout(width);
-        return paragraph;
+    internal static string? GetLanguage(string? info)
+    {
+        if (string.IsNullOrWhiteSpace(info)) return null;
+        return info.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+    }
+
+    private CodeEditSession CreateSession()
+    {
+        return new CodeEditSession(_codeBlock, GetLanguage(_codeBlock.Info), () =>
+        {
+            RefreshPreview();
+            _onCodeChanged?.Invoke();
+        });
     }
 
     private void RenderPreviewIfNeeded(bool force = false)

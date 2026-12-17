@@ -8,12 +8,15 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\PixUI.CodeEditor\PixUI.CodeEditor.csproj" />
-      <ProjectReference Include="..\PixUI.CodeEditor.Text\PixUI.CodeEditor.Text.csproj" />
       <ProjectReference Include="..\PixUI\PixUI.csproj" />
       <PackageReference Include="Markdig" Version="1.6.0" />
       <PackageReference Include="TextMateSharp" Version="3.0.0-preview.1" />
       <PackageReference Include="TextMateSharp.Grammars" Version="3.0.0-preview.1" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <Compile Remove="Blocks\MarkdownCodeBlockEditorHost.cs" />
+      <Compile Remove="CodeBlockSpec\MarkdownTextMateSyntaxParser.cs" />
     </ItemGroup>
 
 </Project>
