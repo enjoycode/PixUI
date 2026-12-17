@@ -58,6 +58,7 @@ PixUI.MarkdownEditor/
 ├── MarkdownEditorController.cs     # WidgetController<MarkdownEditor>：调用方注入编辑器，惰性聚合命令集
 ├── MarkdownEditorDecorator.cs      # FlowDecorator 覆盖层：绘制光标/选区，OnMounted 时挂到 Window.Overlay
 ├── MarkdownSelectionManager.cs     # 活动段落/焦点/段内选区/跨块选区/表格边界光标；IME 矩形换算
+├── MarkdownClipboard.cs            # 剪贴板异步包装：await 后回 UI 线程重校验，失败仅记调试日志
 ├── Blocks/
 │   ├── MarkdownBlockElement.cs     # 块元素抽象基类 + MarkdownHitTestResult + MarkdownBlockElementFactory
 │   ├── MarkdownParagraphElement.cs # 段落/标题元素：TextRun 模型、格式切换、选区/光标、拆分合并
@@ -83,17 +84,18 @@ PixUI.MarkdownEditor/
 - 工厂 `MarkdownBlockElementFactory.Create`：`ParagraphBlock`/`HeadingBlock` → `MarkdownParagraphElement`（标题带 `headingLevel` 参数复用段落渲染）、`FencedCodeBlock` → 代码、`Table` → 表格、`ListBlock` → 列表；**不支持的类型抛 `NotSupportedException`**（粘贴空操作、列表项内容校验依赖它）
 - `MarkdownHitTestResult`（struct）：块 + 块内局部坐标 + `Target`（段落元素 / `MarkdownTaskCheckboxTarget` / `MarkdownCodeBlockAction`）；`HoverCursor` 按 Target 映射（勾选框与 Copy/Preview 按钮 → 手形，其余 → null，编辑器默认 IBeam）
 - `MarkdownEditor.HitTestBlock(x, y)`：逆序遍历块，`block.HitTest(x, y - block.Top)`
+- `FindTopLevelBlock` 走段落→顶层块属主缓存（`_paragraphOwners`；顶层块增删/重建时整体失效，未命中回退线性查找并回填，容器内新建段落无需失效）
 
 ### 2. 文档同步与序列化
 
 - `Markdown` 属性：get = `SerializeDocument()`，set = 整体替换（**清空撤销历史**）
-- `SetMarkdown`：Markdig 解析（pipeline：`UseEmphasisExtras` + `UsePipeTables` + `UseTaskLists`）→ 建块元素（空文档补一个空段落）→ 建失败回滚 Dispose → 重置选区与插入锚点
+- `SetMarkdown`：Markdig 解析（pipeline：`UseEmphasisExtras(EmphasisExtraOptions.Strikethrough)` + `UsePipeTables` + `UseTaskLists`；强调扩展仅开删除线，`^sup^`/`{{mark}}`/`++ins++` 保持字面文本以避免编辑往返丢格式）→ 建块元素（空文档补一个空段落）→ 建失败回滚 Dispose → 重置选区与插入锚点
 - 序列化一律用 `NormalizeRenderer`（规范化输出）：`SerializeDocument`（全文）/ `SerializeBlock`（单块，复制用）/ `SerializeInline`（行内容器）
 - 增量同步：`SyncBlockElements`（按 Block 引用增删元素）、`RecreateBlockElementAt`（重建单个元素，undo/redo 用）；代码块元素创建后经 `InitializeCodeBlock` 注入变更回调与预览渲染器
 
 ### 3. 布局、绘制与 Overlay 光标
 
-- `OnLayout`：块纵向堆叠（间距 `ParagraphSpacing = 8`），`block.Top = y` → `block.Layout(maxSize.Width)`；自身高度取内容总高（受 maxSize 夹断）
+- `OnLayout`：块纵向堆叠（间距 `ParagraphSpacing = 8`），`block.Top = y` → `block.Layout(maxSize.Width)`；自身高度取内容总高（受 maxSize 夹断）；`MarkdownParagraphElement.Layout` 在宽度未变且内容未变时复用既有 `IParagraph`（击键仅重排被编辑段本身）
 - `OnPaint`：逐块 `Translate(0, block.Top)` + `block.Paint`，视口外的块跳过；文本绘制统一走 `ParagraphBuilder`/`IParagraph`（与 PixUI.AIChatBox 的 Markdown 渲染同一模式），样式取自 `Theme`（`Theme.FontSize`/`Theme.TextColor` 等）
 - 光标/选区/表格边界光标画在 **Overlay**：`MarkdownEditorDecorator : FlowDecorator<MarkdownEditor>` 在 `OnMounted` 挂到 `Window.Overlay`、`OnUnmounted` 移除，`PaintCore` 裁剪到 `Target.LayoutBounds`；`RepaintSelectionOverlay()` = decorator.Repaint + `UpdateTextInputRect()`
 - IME：`UpdateTextInputRect` 把光标矩形经 `LocalToWindow` 换算后交 `Window.SetTextInputRect`（活动代码块会话优先；表格边界光标定位到表头/尾边缘）
@@ -111,6 +113,7 @@ PixUI.MarkdownEditor/
 ### 5. 选区管理（MarkdownSelectionManager）
 
 - 状态：`ActiveParagraph`（段内选区 `SelectionStart/End`）、`HasFocus`、跨块选区 `MarkdownCrossBlockSelection`（块索引区间 + 各段落 range）、表格边界光标（`_activeTableBoundary` + `IsTableTailBoundary`）、垂直移动的 preferred X
+- 选区高亮清除按 `_selectionVisuals` 跟踪列表（当前实际持有段内选区的段落）执行，不再遍历全文段落；`GetCrossBlockTopLevelRange` 供撤销作用域取跨块区间
 - 移动：`MoveCaret`（字素感知）、`MoveCaretVertical`（跨块，配合 `FindVerticalAdjacentEditableParagraph` 按纵/横距离选候选）、`MoveCaretToLineEdge` / `MoveCaretToCellEdge`（Ctrl/Cmd+Home/End）
 - 删除：`DeleteSelection` / `DeleteBackward` / `DeleteForward`；跨块选区走 `Editor.DeleteCrossBlockSelection`（移除选中块并合并相邻段落）
 - 复制：`GetSelectedMarkdown` —— 整块与部分选区都按 Markdown 序列化，格式被选区边界截断时对选中部分独立包裹
@@ -119,7 +122,8 @@ PixUI.MarkdownEditor/
 ### 6. 段落元素（MarkdownParagraphElement）
 
 - 文本模型：`List<TextRun>`（`TextRun(text, format, linkUrl, linkTitle)`）+ `[Flags] InlineFormat`（None/Bold/Italic/Strike/Code）；`Text` 属性由各 run 拼接
-- 双向映射：`ReadInline`（Markdig Inline → runs）、`BuildInlineTree`/`RebuildInlineTree`（runs → Inline 树写回 `ParagraphBlock`）；`WrapInline` 处理边界截断格式的独立包裹
+- 双向映射：`ReadInline`（Markdig Inline → runs；`HtmlEntityInline` 按转译文本读取，如 `&amp;` → `&`；未知 inline 仍抛 `NotSupportedException`）、`BuildInlineTree`/`RebuildInlineTree`（runs → Inline 树写回 `ParagraphBlock`）；`WrapInline` 处理边界截断格式的独立包裹
+- `Text` 属性与字素起点表内部缓存（`InvalidateTextCache` 随 runs 变更失效），避免逐字符操作重复拼接/全文扫描
 - 编辑：`InsertText` / `ReplaceText` / `DeleteTextRange` / `SplitAtCaretInto`（光标拆分）/ `AppendParagraph`（合并）；`ToggleFormat` 切换加粗/斜体/删除线
 - 命中/光标：`GetPositionAt(x, y)` 基于 `IParagraph` 布局行；字素边界用 `TextElementEnumerator`（`PreviousTextElementStart`/`NextTextElementStart`/`ClampToTextElement`）
 - 标题复用：构造传 `headingLevel`，`CreateTextStyle` 按级别放大字号加粗；表格单元格与列表项中的段落是同一类型的实例
@@ -141,8 +145,9 @@ PixUI.MarkdownEditor/
 
 ### 9. 撤销/重做（Undo/）
 
-- 机制参考 PixUI.CodeEditor 的 UndoStack：双栈 `MarkdownUndoStack` + `AcceptChanges` 开关（应用 undo/redo 期间置 false 防重入记录）
-- 所有文档编辑走 `MarkdownEditor.RunTrackedEdit(Func<bool>)`：`MarkdownEditRecorder.Capture`（编辑前快照：顶层块序列、各容器子块、各段 runs、任务勾选、光标）→ 执行编辑 → `Commit`（diff 生成 `MarkdownEditOperation` 压栈；**无变化不记录**）
+- 机制参考 PixUI.CodeEditor 的 UndoStack：双栈 `MarkdownUndoStack`（深度上限 `MaxUndoDepth = 200`，超限丢最旧）+ `AcceptChanges` 开关（应用 undo/redo 期间置 false 防重入记录）
+- 所有文档编辑走 `MarkdownEditor.RunTrackedEdit(Func<bool>[, scopeTopLevelBlocks])`：`MarkdownEditRecorder.Capture`（编辑前快照：顶层块引用全列表 + **作用域内**的容器子块/段 runs/任务勾选 + 光标）→ 执行编辑 → `Commit`（diff 生成 `MarkdownEditOperation` 压栈；**无变化不记录**）
+- 快照作用域：默认 = 跨块选区的顶层块区间，或活动段落顶层块 ±1 邻块（覆盖退格并段）；Commit 时 after 自动并上活动段落当前顶层块；**会修改多个/非相邻顶层块的入口必须显式传 scope**（如任务勾选传命中列表块），否则撤销还原不完整
 - `MarkdownEditOperation` 复合快照：顶层块前后序列（null = 未变）、容器子块变化、runs 变化、任务勾选变化、光标前后快照；`Undo`/`Redo` → `Editor.ApplyMarkdownEdit(toBefore)`
 - **快照不得持有块元素引用**（undo 期间元素可能经 `RecreateBlockElementAt` 重建）：runs/任务变化以 Markdig `Block` 引用定位，光标用 `MarkdownCaretSnapshot`（顶层块 + 块内段落序号，还原时夹紧到文本长度）
 - `ApplyMarkdownEdit` 顺序：还原顶层（`ReplaceTopLevelBlocks` + `SyncBlockElements`）→ 重建受影响的容器属主元素 → 还原 runs/勾选 → 还原光标 → `UpdateInsertAnchorBlock` → Relayout/Repaint/overlay
@@ -150,7 +155,8 @@ PixUI.MarkdownEditor/
 
 ### 10. 剪贴板与粘贴分档
 
-- 复制/剪切：`GetSelectedMarkdown` → `Clipboard.WriteText`；剪切 = 复制 + `RunTrackedEdit(DeleteSelection)`
+- 复制/剪切：`GetSelectedMarkdown` → `MarkdownClipboard.WriteText`；剪切 = 复制 + `RunTrackedEdit(DeleteSelection)`
+- 剪贴板读写一律走 `MarkdownClipboard`（禁止 `async void` 直写）：`ReadTextThen` 在 await 后经 `UIApplication.Current.BeginInvoke` 回 UI 线程并重跑 `isValid`（编辑器 `IsMounted` / 会话 `!_disposed && IsActive`）再回调，异常仅写调试日志
 - 粘贴 `PasteText` 分档：解析为单个纯段落且无表格边界/跨块选区 → `InsertParsedInlines` 光标处内联合并（保留行内格式）；否则 `PasteBlocksAsTopLevel`（遇 `NotSupportedException` 清理已建元素并返回 false → 空操作）
 - 插入位置 `ComputePasteInsertIndex`：表格边界 → 表前/表后；单元格/列表项内 → 所属顶层块之后（不破坏容器结构）；顶层段落 → 段首插前/段尾插后/否则光标处拆成两段插入；无活动段落 → `_insertAnchorBlock` 锚点
 - 粘贴后 `FocusPastedResult`：末元素是段落则聚焦并移到段尾
@@ -169,7 +175,7 @@ PixUI.MarkdownEditor/
 ## 开发约定与易错点
 
 1. **不要用 Widget 实现块级元素**（设计要求，见「功能规格」）；新增块类型：建 `MarkdownBlockElement` 子类 → 注册工厂 → 实现 `GetEditableParagraphs` 等钩子
-2. 修改文档的编辑操作**必须**包在 `RunTrackedEdit` 里才会进撤销栈；`ApplyMarkdownEdit` 内部已用 `AcceptChanges = false` 防重入，外层不要再包
+2. 修改文档的编辑操作**必须**包在 `RunTrackedEdit` 里才会进撤销栈；`ApplyMarkdownEdit` 内部已用 `AcceptChanges = false` 防重入，外层不要再包；入口若会修改多个/非相邻顶层块，**必须**显式传 `scopeTopLevelBlocks`（撤销快照按作用域捕获）
 3. 撤销快照/差异 diff 一律以 Markdig `Block` 引用为键，**不要持有 `Markdown*Element` 引用**（元素会被重建）
 4. 失效粒度：内容/结构变化 → `InvalidateTextAndOverlay()`（Relayout + Repaint + overlay）；仅光标/选区/焦点变化 → `RepaintSelectionOverlay()`；不要用全量重布局代替局部重绘
 5. 表格单元格段落的 `Left/Top` 为绝对坐标（见上文坐标系注意）；列表项段落坐标同理需核对属主偏移

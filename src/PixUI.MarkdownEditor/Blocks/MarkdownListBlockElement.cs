@@ -58,7 +58,8 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
         var blockIndex = item.Block.IndexOf(paragraph.Block);
         if (blockIndex < 0) return false;
 
-        var newItemBlock = new ListItemBlock(item.Block.Parser!);
+        var newItemBlock = new ListItemBlock(item.Block.Parser ??
+            throw new InvalidOperationException("The list item block has no inline parser."));
         list.Block.Insert(itemIndex + 1, newItemBlock);
         newItemBlock.Add(insertedParagraph.Block);
 
@@ -151,7 +152,8 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
         if (parentList == null) return (null, false);
 
         var parentIndex = parentList.Items.IndexOf(parentItem);
-        var newItemBlock = new ListItemBlock(list.Block.Parser!);
+        var newItemBlock = new ListItemBlock(list.Block.Parser ??
+            throw new InvalidOperationException("The list item block has no inline parser."));
         parentList.Block.Insert(parentIndex + 1, newItemBlock);
 
         var newParagraphBlock = new ParagraphBlock { Inline = new Markdig.Syntax.Inlines.ContainerInline() };
@@ -289,9 +291,10 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
     private void PaintList(ListLayout layout, ICanvas canvas, int depth)
     {
         var indent = depth * MarkerWidth;
+        var itemIndex = 0;
         foreach (var item in layout.Items)
         {
-            PaintMarker(canvas, layout, item, indent);
+            PaintMarker(canvas, layout, item, indent, itemIndex);
 
             foreach (var paragraph in item.Paragraphs)
             {
@@ -303,10 +306,12 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
 
             if (item.NestedList is { } nested)
                 PaintList(nested, canvas, depth + 1);
+
+            itemIndex++;
         }
     }
 
-    private void PaintMarker(ICanvas canvas, ListLayout layout, ListItemLayout item, float indent)
+    private void PaintMarker(ICanvas canvas, ListLayout layout, ListItemLayout item, float indent, int itemIndex)
     {
         var firstParagraph = item.Paragraphs.FirstOrDefault();
         if (firstParagraph?.IsTaskItem == true)
@@ -326,7 +331,7 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
         var markerY = item.Top + Math.Max(4, ((firstParagraph?.Height ?? Theme.FontSize + 6) - 10) / 2);
         if (layout.Block.IsOrdered)
         {
-            var label = $"{GetOrderedNumber(layout, item)}{GetOrderedDelimiter(layout)}";
+            var label = $"{GetOrderedNumber(layout, itemIndex)}{GetOrderedDelimiter(layout)}";
             var font = _markerFont ??= CreateMarkerFont();
             var x = indent + MarkerWidth - 2 - font.MeasureString(label).Width;
             canvas.DrawString(label, x, markerY + 8, font, Theme.TextColor);
@@ -349,13 +354,14 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
         return delimiter == 0 ? '.' : delimiter;
     }
 
-    private static int GetOrderedNumber(ListLayout layout, ListItemLayout item)
+    private static int GetOrderedNumber(ListLayout layout, int itemIndex)
     {
         var start = 0;
         if (layout.Block.OrderedStart != null)
             int.TryParse(layout.Block.OrderedStart, NumberStyles.Integer, CultureInfo.InvariantCulture, out start);
 
-        return (start == 0 ? 1 : start) + layout.Items.IndexOf(item);
+        // 序号由绘制循环传入，避免每项 IndexOf 造成每帧 O(n^2)
+        return (start == 0 ? 1 : start) + itemIndex;
     }
 
     private static IFont CreateMarkerFont()

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Markdig.Extensions.TaskLists;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -15,6 +16,9 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     private TaskList? _taskList;
     private IParagraph? _paragraph;
     private float _availableWidth;
+    private float _laidOutWidth = -1f;
+    private string? _textCache;
+    private int[]? _textElementStarts;
     private int _caretPosition;
     private int _selectionAnchor;
     private int _selectionStart;
@@ -31,7 +35,7 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         EnsureRun();
     }
 
-    public string Text => string.Concat(_runs.Select(run => run.Text));
+    public string Text => _textCache ??= ComputeText();
     public int CaretPosition => _caretPosition;
     public int SelectionStart => _selectionStart;
     public int SelectionEnd => _selectionEnd;
@@ -39,10 +43,17 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
 
     public override void Layout(float availableWidth)
     {
-        _availableWidth = Math.Max(1, availableWidth);
-        _paragraph?.Dispose();
-        _paragraph = BuildParagraph(_availableWidth);
-        Width = _availableWidth;
+        var width = Math.Max(1, availableWidth);
+        _availableWidth = width;
+        // 宽度未变且段落缓存有效时复用既有排版，避免每次击键触发全文重建
+        if (_paragraph == null || Math.Abs(width - _laidOutWidth) > 0.01f)
+        {
+            _paragraph?.Dispose();
+            _paragraph = BuildParagraph(width);
+            _laidOutWidth = width;
+        }
+
+        Width = width;
         Height = Math.Max(Theme.FontSize + 6, _paragraph.Height);
     }
 
@@ -97,23 +108,22 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     {
         _typingFormatOverride = null;
         var text = Text;
-        _selectionAnchor = ClampToTextElement(text, Math.Clamp(anchor, 0, text.Length));
-        _caretPosition = ClampToTextElement(text, Math.Clamp(focus, 0, text.Length));
+        _selectionAnchor = ClampToTextElement(Math.Clamp(anchor, 0, text.Length));
+        _caretPosition = ClampToTextElement(Math.Clamp(focus, 0, text.Length));
         _selectionStart = Math.Min(_selectionAnchor, _caretPosition);
         _selectionEnd = Math.Max(_selectionAnchor, _caretPosition);
     }
 
     internal bool MoveCaret(int delta)
     {
-        var text = Text;
         var position = _caretPosition;
 
         if (_selectionStart != _selectionEnd)
             position = delta < 0 ? _selectionStart : _selectionEnd;
         else if (delta < 0)
-            position = PreviousTextElementStart(text, position);
+            position = PreviousTextElementStart(position);
         else
-            position = NextTextElementStart(text, position);
+            position = NextTextElementStart(position);
 
         return SetCaret(position);
     }
@@ -188,8 +198,8 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         if (insertedLength == 0) return false;
 
         var oldText = Text;
-        var start = ClampToTextElement(oldText, Math.Clamp(_selectionStart, 0, oldText.Length));
-        var end = ClampToTextElement(oldText, Math.Clamp(_selectionEnd, start, oldText.Length));
+        var start = ClampToTextElement(Math.Clamp(_selectionStart, 0, oldText.Length));
+        var end = ClampToTextElement(Math.Clamp(_selectionEnd, start, oldText.Length));
 
         var runs = new List<TextRun>();
         var textOffset = 0;
@@ -223,11 +233,11 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         _runs.Clear();
         _runs.AddRange(runs);
         EnsureRun();
+        InvalidateTextCache();
         RebuildInlineTree();
 
         _typingFormatOverride = null;
         _caretPosition = _selectionAnchor = _selectionStart = _selectionEnd = start + insertedLength;
-        _paragraph?.Dispose();
         RebuildParagraphLayout();
         return true;
     }
@@ -247,7 +257,7 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         }
 
         if (_caretPosition == 0) return false;
-        var start = PreviousTextElementStart(Text, _caretPosition);
+        var start = PreviousTextElementStart(_caretPosition);
         ReplaceText(start, _caretPosition, string.Empty);
         return true;
     }
@@ -260,7 +270,7 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
             return true;
         }
 
-        var end = NextTextElementStart(Text, _caretPosition);
+        var end = NextTextElementStart(_caretPosition);
         if (end == _caretPosition) return false;
         ReplaceText(_caretPosition, end, string.Empty);
         return true;
@@ -275,8 +285,8 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     internal ContainerInline BuildRangeInlineTree(int start, int end)
     {
         var text = Text;
-        var from = ClampToTextElement(text, Math.Clamp(Math.Min(start, end), 0, text.Length));
-        var to = ClampToTextElement(text, Math.Clamp(Math.Max(start, end), from, text.Length));
+        var from = ClampToTextElement(Math.Clamp(Math.Min(start, end), 0, text.Length));
+        var to = ClampToTextElement(Math.Clamp(Math.Max(start, end), from, text.Length));
 
         var runs = new List<TextRun>();
         var offset = 0;
@@ -345,9 +355,9 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         foreach (var run in runs)
             _runs.Add(new TextRun(run.Text, run.Format, run.LinkUrl, run.LinkTitle));
         EnsureRun();
+        InvalidateTextCache();
         _typingFormatOverride = null;
         RebuildInlineTree();
-        _paragraph?.Dispose();
         RebuildParagraphLayout();
     }
 
@@ -364,6 +374,7 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     {
         _paragraph?.Dispose();
         _paragraph = null;
+        _laidOutWidth = -1f;
     }
 
     internal void AppendParagraph(MarkdownParagraphElement paragraph)
@@ -373,8 +384,8 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
             AppendRun(_runs, run.Text, run.Format, run.LinkUrl, run.LinkTitle);
 
         EnsureRun();
+        InvalidateTextCache();
         RebuildInlineTree();
-        _paragraph?.Dispose();
         RebuildParagraphLayout();
         SetCaret(caretPosition);
     }
@@ -404,15 +415,15 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         suffix._runs.Clear();
         suffix._runs.AddRange(suffixRuns);
         suffix.EnsureRun();
+        InvalidateTextCache();
+        suffix.InvalidateTextCache();
 
         _typingFormatOverride = null;
         suffix._typingFormatOverride = null;
         RebuildInlineTree();
         suffix.RebuildInlineTree();
 
-        _paragraph?.Dispose();
         RebuildParagraphLayout();
-        suffix._paragraph?.Dispose();
         suffix.RebuildParagraphLayout();
 
         _caretPosition = _selectionAnchor = _selectionStart = _selectionEnd = splitPosition;
@@ -548,12 +559,12 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     {
         if (_paragraph == null || Text.Length == 0) return 0;
         var position = _paragraph.GetGlyphPositionAtCoordinate(x, y).Position;
-        return ClampToTextElement(Text, Math.Clamp(position, 0, Text.Length));
+        return ClampToTextElement(Math.Clamp(position, 0, Text.Length));
     }
 
     private bool SetCaret(int position)
     {
-        position = ClampToTextElement(Text, Math.Clamp(position, 0, Text.Length));
+        position = ClampToTextElement(Math.Clamp(position, 0, Text.Length));
         if (_caretPosition == position && _selectionStart == _selectionEnd) return false;
         _typingFormatOverride = null;
         _caretPosition = _selectionAnchor = _selectionStart = _selectionEnd = position;
@@ -563,8 +574,8 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     private void ReplaceText(int start, int end, string replacement)
     {
         var oldText = Text;
-        start = ClampToTextElement(oldText, Math.Clamp(start, 0, oldText.Length));
-        end = ClampToTextElement(oldText, Math.Clamp(end, start, oldText.Length));
+        start = ClampToTextElement(Math.Clamp(start, 0, oldText.Length));
+        end = ClampToTextElement(Math.Clamp(end, start, oldText.Length));
 
         var runs = new List<TextRun>();
         var textOffset = 0;
@@ -604,11 +615,11 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         _runs.Clear();
         _runs.AddRange(runs);
         EnsureRun();
+        InvalidateTextCache();
         RebuildInlineTree();
 
         _caretPosition = start + replacement.Length;
         _selectionAnchor = _selectionStart = _selectionEnd = _caretPosition;
-        _paragraph?.Dispose();
         RebuildParagraphLayout();
     }
 
@@ -667,16 +678,18 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         _runs.Clear();
         _runs.AddRange(transformed);
         EnsureRun();
+        InvalidateTextCache();
         _typingFormatOverride = null;
         RebuildInlineTree();
-        _paragraph?.Dispose();
         RebuildParagraphLayout();
         return true;
     }
 
     private void RebuildParagraphLayout()
     {
+        _paragraph?.Dispose();
         _paragraph = _availableWidth > 0 ? BuildParagraph(_availableWidth) : null;
+        _laidOutWidth = _availableWidth;
         if (_paragraph == null) return;
 
         Width = _availableWidth;
@@ -726,6 +739,9 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
                     break;
                 case HtmlInline html:
                     AppendRun(_runs, html.Tag, format, link?.Url, link?.Title);
+                    break;
+                case HtmlEntityInline entity:
+                    AppendRun(_runs, entity.Transcoded.Text, format, link?.Url, link?.Title);
                     break;
                 case ContainerInline nested:
                     ReadInline(nested, format, link);
@@ -876,15 +892,32 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         var start = Math.Clamp((int)metrics.StartIndex, 0, text.Length);
         var end = Math.Clamp((int)metrics.EndIndex, start, text.Length);
         position = Math.Clamp(position, start, end);
-        return SetCaret(ClampToTextElement(text, position));
+        return SetCaret(ClampToTextElement(position));
     }
 
-    private static int PreviousTextElementStart(string text, int position)
+    private string ComputeText()
+    {
+        if (_runs.Count == 1) return _runs[0].Text;
+        var builder = new StringBuilder();
+        foreach (var run in _runs)
+            builder.Append(run.Text);
+        return builder.ToString();
+    }
+
+    private void InvalidateTextCache()
+    {
+        _textCache = null;
+        _textElementStarts = null;
+    }
+
+    // 字素起点表随 runs 缓存，变更时经 InvalidateTextCache 失效
+    private int[] TextElementStarts => _textElementStarts ??= StringInfo.ParseCombiningCharacters(Text);
+
+    private int PreviousTextElementStart(int position)
     {
         if (position <= 0) return 0;
-        var starts = StringInfo.ParseCombiningCharacters(text);
         var previous = 0;
-        foreach (var start in starts)
+        foreach (var start in TextElementStarts)
         {
             if (start >= position) break;
             previous = start;
@@ -893,21 +926,22 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         return previous;
     }
 
-    private static int NextTextElementStart(string text, int position)
+    private int NextTextElementStart(int position)
     {
-        foreach (var start in StringInfo.ParseCombiningCharacters(text))
+        foreach (var start in TextElementStarts)
         {
             if (start > position) return start;
         }
 
-        return text.Length;
+        return Text.Length;
     }
 
-    private static int ClampToTextElement(string text, int position)
+    private int ClampToTextElement(int position)
     {
+        var text = Text;
         if (position >= text.Length) return text.Length;
         var result = 0;
-        foreach (var start in StringInfo.ParseCombiningCharacters(text))
+        foreach (var start in TextElementStarts)
         {
             if (start > position) break;
             result = start;

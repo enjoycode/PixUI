@@ -11,6 +11,8 @@ public sealed class MarkdownSelectionManager
     private MarkdownCrossBlockSelection? _crossBlockSelection;
     private readonly HashSet<MarkdownBlockElement> _selectedBlocks = [];
     private bool _isSelecting;
+    // 当前实际绘制了选区高亮的段落（替代全量遍历清除）
+    private readonly List<MarkdownParagraphElement> _selectionVisuals = [];
 
     internal MarkdownSelectionManager(MarkdownEditor editor)
     {
@@ -37,6 +39,20 @@ public sealed class MarkdownSelectionManager
     /// </summary>
     internal event Action? ActiveParagraphChanged;
 
+    /// <summary>跨块选区覆盖的顶层块索引区间（无跨块选区时返回 0..-1）</summary>
+    internal void GetCrossBlockTopLevelRange(out int startIndex, out int endIndex)
+    {
+        if (_crossBlockSelection is { } selection)
+        {
+            startIndex = selection.StartBlockIndex;
+            endIndex = selection.EndBlockIndex;
+            return;
+        }
+
+        startIndex = 0;
+        endIndex = -1;
+    }
+
     internal void SetActiveParagraph(MarkdownParagraphElement? paragraph)
         => SetActiveParagraph(paragraph, preservePreferredCaretX: false);
 
@@ -52,7 +68,11 @@ public sealed class MarkdownSelectionManager
             if (clearedBoundary) _editor.RepaintSelectionOverlay();
             return;
         }
-        ActiveParagraph?.ClearSelection();
+        if (ActiveParagraph is { } oldParagraph)
+        {
+            oldParagraph.ClearSelection();
+            _selectionVisuals.Remove(oldParagraph);
+        }
         ActiveParagraph = paragraph;
         ActiveParagraphChanged?.Invoke();
         _editor.RepaintSelectionOverlay();
@@ -161,6 +181,7 @@ public sealed class MarkdownSelectionManager
         ClearCrossBlockSelection();
         SetActiveParagraph(paragraph);
         paragraph.BeginSelection(x, y);
+        _selectionVisuals.Remove(paragraph);
         var topLevelBlock = _editor.FindTopLevelBlock(paragraph) ?? paragraph;
         _selectionAnchor = _selectionFocus =
             new SelectionPoint(topLevelBlock, paragraph, paragraph.CaretPosition, false);
@@ -188,7 +209,7 @@ public sealed class MarkdownSelectionManager
         {
             ResetSelectionVisuals();
             SetActiveParagraphForSelection(paragraph);
-            paragraph.SetSelectionRange(anchor.Position, focus.Position);
+            ApplyVisualSelection(paragraph, anchor.Position, focus.Position);
             _crossBlockSelection = null;
             _selectedBlocks.Clear();
         }
@@ -233,7 +254,7 @@ public sealed class MarkdownSelectionManager
         }
 
         foreach (var range in selection.ParagraphRanges)
-            range.Key.SetSelectionRange(range.Value.Start, range.Value.End);
+            ApplyVisualSelection(range.Key, range.Value.Start, range.Value.End);
 
         SetActiveParagraphForSelection(focus.Paragraph);
     }
@@ -412,20 +433,39 @@ public sealed class MarkdownSelectionManager
         _preferredCaretX = null;
         _activeTableBoundary = null;
         if (ReferenceEquals(ActiveParagraph, paragraph)) return;
-        if (_crossBlockSelection == null)
-            ActiveParagraph?.ClearSelection();
+        if (_crossBlockSelection == null && ActiveParagraph is { } oldParagraph)
+        {
+            oldParagraph.ClearSelection();
+            _selectionVisuals.Remove(oldParagraph);
+        }
         ActiveParagraph = paragraph;
     }
 
     private void ResetSelectionVisuals()
     {
-        foreach (var paragraph in _editor.GetAllEditableParagraphs())
+        if (_selectionVisuals.Count == 0) return;
+        foreach (var paragraph in _selectionVisuals)
             paragraph.ClearSelection();
+        _selectionVisuals.Clear();
+    }
+
+    private void ApplyVisualSelection(MarkdownParagraphElement paragraph, int start, int end)
+    {
+        paragraph.SetSelectionRange(start, end);
+        if (start != end)
+        {
+            if (!_selectionVisuals.Contains(paragraph))
+                _selectionVisuals.Add(paragraph);
+        }
+        else
+        {
+            _selectionVisuals.Remove(paragraph);
+        }
     }
 
     private void ClearCrossBlockSelection()
     {
-        if (_crossBlockSelection != null)
+        if (_crossBlockSelection != null || _selectionVisuals.Count > 0)
             ResetSelectionVisuals();
         _crossBlockSelection = null;
         _selectionAnchor = null;

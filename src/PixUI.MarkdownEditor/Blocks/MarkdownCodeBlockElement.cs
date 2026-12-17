@@ -22,11 +22,17 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
     private CodeEditSession? _session;
     private IParagraph? _languageParagraph;
     private IParagraph? _previewErrorParagraph;
+    private IParagraph? _copyLabel;
+    private IParagraph? _previewLabel;
+    private IParagraph? _codeLabel;
     private IPicture? _previewPicture;
     private string? _renderedPreviewSource;
     private float _renderedPreviewWidth = -1;
     private float _editorHeight;
     private bool _showPreview;
+
+    /// <summary>内嵌编辑会话（供测试与外部查询状态）</summary>
+    internal CodeEditSession? Session => _session;
 
     public MarkdownCodeBlockElement(FencedCodeBlock block) : base(block)
     {
@@ -77,9 +83,11 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
         if (_languageParagraph != null)
             canvas.DrawParagraph(_languageParagraph, Padding, 8);
 
-        PaintButton(canvas, CopyButtonRect, "Copy");
+        PaintButton(canvas, CopyButtonRect, GetCachedLabel(ref _copyLabel, "Copy"));
         if (IsMermaid)
-            PaintButton(canvas, PreviewButtonRect, _showPreview ? "Code" : "Preview");
+            PaintButton(canvas, PreviewButtonRect, _showPreview
+                ? GetCachedLabel(ref _codeLabel, "Code")
+                : GetCachedLabel(ref _previewLabel, "Preview"));
 
         if (_showPreview)
             PaintPreview(canvas);
@@ -170,6 +178,12 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
         _languageParagraph = null;
         _previewErrorParagraph?.Dispose();
         _previewErrorParagraph = null;
+        _copyLabel?.Dispose();
+        _copyLabel = null;
+        _previewLabel?.Dispose();
+        _previewLabel = null;
+        _codeLabel?.Dispose();
+        _codeLabel = null;
         DisposePreviewPicture();
     }
 
@@ -215,14 +229,17 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
             canvas.DrawParagraph(_previewErrorParagraph, Padding, HeaderHeight + Padding);
     }
 
-    private void PaintButton(ICanvas canvas, Rect rect, string label)
+    private void PaintButton(ICanvas canvas, Rect rect, IParagraph label)
     {
         canvas.DrawRRect(
             RRect.FromRectAndRadius(rect, 3, 3),
             global::PixUI.Paint.Shared(new Color(0xFFE2E6EA)));
-        using var paragraph = BuildLabel(label, Theme.TextColor);
-        canvas.DrawParagraph(paragraph, rect.Left + 6, rect.Top + 3);
+        canvas.DrawParagraph(label, rect.Left + 6, rect.Top + 3);
     }
+
+    // 按钮文字段落在首绘时构建并缓存，避免每帧 ParagraphBuilder 分配
+    private IParagraph GetCachedLabel(ref IParagraph? cache, string text) =>
+        cache ??= BuildLabel(text, Theme.TextColor);
 
     private void BuildLanguageParagraph()
     {

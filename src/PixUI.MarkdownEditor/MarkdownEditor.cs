@@ -1,5 +1,7 @@
 using System.IO;
 using Markdig;
+using Markdig.Extensions.EmphasisExtras;
+using Markdig.Parsers;
 using Markdig.Renderers.Normalize;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -11,7 +13,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
     private const float ParagraphSpacing = 8;
 
     private readonly MarkdownPipeline _pipeline = new MarkdownPipelineBuilder()
-        .UseEmphasisExtras()
+        .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough)
         .UsePipeTables()
         .UseTaskLists()
         .Build();
@@ -21,6 +23,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
     private readonly MarkdownEditorDecorator _decoration;
     private readonly IMarkdownCodePreviewRenderer? _codePreviewRenderer;
     private MarkdownDocument _document = new();
+    private Dictionary<MarkdownParagraphElement, MarkdownBlockElement>? _paragraphOwners;
     private Block? _insertAnchorBlock;
     private Cursor? _hoverCursor;
     private readonly MarkdownUndoStack _undoStack = new();
@@ -206,6 +209,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
         foreach (var block in _blocks)
             block.Dispose();
         _blocks.Clear();
+        InvalidateBlockOwnerCache();
         base.DisposeInternal();
     }
 
@@ -260,6 +264,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
 
         _blocks.Clear();
         _blocks.AddRange(blocks);
+        InvalidateBlockOwnerCache();
         _activeCodeBlock = null;
 
         _document = document;
@@ -348,7 +353,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
             {
                 checkbox.Paragraph.ToggleTaskChecked();
                 return true;
-            });
+            }, [hitResult.Block.Block]);
             Repaint();
             return;
         }
@@ -466,8 +471,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
         InvalidateTextAndOverlay();
     }
 
-    private async void CopyCodeBlock(string code) =>
-        await Clipboard.WriteText(code);
+    private static void CopyCodeBlock(string code) => MarkdownClipboard.WriteText(code);
 
     private void OnCodeBlockChanged()
     {
@@ -640,6 +644,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
 
         _document.Insert(documentIndex + 1, insertedParagraph.Block);
         _blocks.Insert(elementIndex + 1, insertedParagraph);
+        InvalidateBlockOwnerCache();
         activeParagraph.SplitAtCaretInto(insertedParagraph);
         _insertAnchorBlock = insertedParagraph.Block;
         SelectionManager.SetActiveParagraph(insertedParagraph);
@@ -682,6 +687,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
             _document.Insert(documentIndex + 1, insertedParagraph.Block);
         }
 
+        InvalidateBlockOwnerCache();
         _insertAnchorBlock = insertedParagraph.Block;
         SelectionManager.SetActiveParagraph(insertedParagraph);
         activeParagraph.Dispose();
@@ -724,6 +730,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
         var insertIndex = after ? blockIndex + 1 : blockIndex;
         _document.Insert(after ? documentIndex + 1 : documentIndex, paragraph.Block);
         _blocks.Insert(insertIndex, paragraph);
+        InvalidateBlockOwnerCache();
         _insertAnchorBlock = paragraph.Block;
         SelectionManager.SetActiveParagraph(paragraph);
         paragraph.CollapseSelectionToEnd();
@@ -750,6 +757,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
             previous.AppendParagraph(paragraph);
             _document.Remove(paragraph.Block);
             _blocks.RemoveAt(index);
+            InvalidateBlockOwnerCache();
             _insertAnchorBlock = previous.Block;
             SelectionManager.SetActiveParagraph(previous);
             paragraph.Dispose();
@@ -795,6 +803,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
 
         _document.Remove(paragraph.Block);
         _blocks.RemoveAt(index);
+        InvalidateBlockOwnerCache();
         _insertAnchorBlock = previous.Block;
         SelectionManager.SetActiveParagraph(landing);
         landing.MoveCaretToParagraphEdge(true);
@@ -901,6 +910,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
                 activeParagraph = CreateEmptyParagraphElement();
                 _document.Insert(insertIndex, activeParagraph.Block);
                 _blocks.Insert(insertIndex, activeParagraph);
+                InvalidateBlockOwnerCache();
             }
         }
 
@@ -927,6 +937,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
         _document.Remove(block.Block);
         _blocks.RemoveAt(index);
         block.Dispose();
+        InvalidateBlockOwnerCache();
     }
 
     internal IEnumerable<MarkdownParagraphElement> GetAllEditableParagraphs() =>
@@ -1000,7 +1011,72 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
     }
 
     internal MarkdownBlockElement? FindTopLevelBlock(MarkdownParagraphElement paragraph) =>
-        _blocks.FirstOrDefault(block => block.GetEditableParagraphs().Contains(paragraph));
+        FindTopLevelBlockCached(paragraph);
+
+    private MarkdownBlockElement? FindTopLevelBlockCached(MarkdownParagraphElement paragraph)
+    {
+        var owners = _paragraphOwners ??= BuildParagraphOwnerCache();
+        if (owners.TryGetValue(paragraph, out var owner))
+            return owner;
+
+        // 未命中：容器内新建的段落不触发结构失效，回退线性查找并回填缓存
+        foreach (var block in _blocks)
+        {
+            foreach (var candidate in block.GetEditableParagraphs())
+            {
+                if (!ReferenceEquals(candidate, paragraph)) continue;
+                owners[paragraph] = block;
+                return block;
+            }
+        }
+
+        return null;
+    }
+
+    private Dictionary<MarkdownParagraphElement, MarkdownBlockElement> BuildParagraphOwnerCache()
+    {
+        var owners = new Dictionary<MarkdownParagraphElement, MarkdownBlockElement>();
+        foreach (var block in _blocks)
+        {
+            foreach (var paragraph in block.GetEditableParagraphs())
+                owners[paragraph] = block;
+        }
+
+        return owners;
+    }
+
+    private void InvalidateBlockOwnerCache() => _paragraphOwners = null;
+
+    /// <summary>当前活动段落所属顶层块的 Markdig Block 引用（无活动段落时为 null）</summary>
+    internal Block? ActiveTopLevelBlock
+    {
+        get
+        {
+            var paragraph = SelectionManager.ActiveParagraph;
+            return paragraph == null ? null : FindTopLevelBlock(paragraph)?.Block;
+        }
+    }
+
+    /// <summary>枚举作用域顶层块（按引用匹配）内的全部可编辑段落</summary>
+    internal IEnumerable<MarkdownParagraphElement> GetParagraphsInScope(IReadOnlyList<Block> scopeTopLevelBlocks)
+    {
+        foreach (var element in _blocks)
+        {
+            var isScoped = false;
+            for (var i = 0; i < scopeTopLevelBlocks.Count; i++)
+            {
+                if (ReferenceEquals(scopeTopLevelBlocks[i], element.Block))
+                {
+                    isScoped = true;
+                    break;
+                }
+            }
+
+            if (!isScoped) continue;
+            foreach (var paragraph in element.GetEditableParagraphs())
+                yield return paragraph;
+        }
+    }
 
     internal void RepaintSelectionOverlay()
     {
@@ -1104,8 +1180,9 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
 
         var index = _blocks.IndexOf(topLevel);
         var inline = paragraph.BuildInlineTree();
+        // 复用源块的 inline parser，运行时新建块（parser 为 null）回退到文档中任一已解析块的 parser
         Block newBlock = targetLevel > 0
-            ? new HeadingBlock(null!) { Level = targetLevel, Inline = inline }
+            ? new HeadingBlock(oldBlock.Parser ?? FindFirstBlockParser()!) { Level = targetLevel, Inline = inline }
             : new ParagraphBlock { Inline = inline };
 
         _document.Insert(index, newBlock);
@@ -1136,6 +1213,17 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
         }
 
         return true;
+    }
+
+    private BlockParser? FindFirstBlockParser()
+    {
+        foreach (var block in _document)
+        {
+            if (block.Parser != null)
+                return block.Parser;
+        }
+
+        return null;
     }
 
     private void ToggleInlineFormat(Func<MarkdownParagraphElement, bool> toggle)
@@ -1197,6 +1285,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
         InitializeCodeBlock(element);
         _document.Insert(index, block);
         _blocks.Insert(index, element);
+        InvalidateBlockOwnerCache();
         _insertAnchorBlock = block;
 
         if (IsMounted)
@@ -1261,15 +1350,18 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
         InvalidateTextAndOverlay();
     }
 
-    private async void CopyToClipboard(string text) =>
-        await Clipboard.WriteText(text);
+    private static void CopyToClipboard(string text) => MarkdownClipboard.WriteText(text);
 
-    private async void PasteFromClipboard()
+    private void PasteFromClipboard()
     {
-        var text = await Clipboard.ReadText();
-        if (string.IsNullOrEmpty(text)) return;
-        if (!RunTrackedEdit(() => PasteText(text))) return;
-        InvalidateTextAndOverlay();
+        // 读回异步：await 后回 UI 线程并重校验编辑器仍挂载，避免写回已销毁/失焦状态
+        MarkdownClipboard.ReadTextThen(
+            () => IsMounted,
+            text =>
+            {
+                if (!RunTrackedEdit(() => PasteText(text))) return;
+                InvalidateTextAndOverlay();
+            });
     }
 
     private bool PasteText(string text)
@@ -1371,6 +1463,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
         var insertedParagraph = CreateEmptyParagraphElement();
         _document.Insert(documentIndex + 1, insertedParagraph.Block);
         _blocks.Insert(elementIndex + 1, insertedParagraph);
+        InvalidateBlockOwnerCache();
         activeParagraph.SplitAtCaretInto(insertedParagraph);
         _insertAnchorBlock = insertedParagraph.Block;
         SelectionManager.SetActiveParagraph(insertedParagraph);
@@ -1395,11 +1488,51 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
 
     internal bool RunTrackedEdit(Func<bool> edit)
     {
-        var recorder = MarkdownEditRecorder.Capture(this);
+        return RunTrackedEdit(edit, null);
+    }
+
+    /// <summary>
+    /// 编辑事务。撤销快照的 runs/容器捕获仅限 scopeTopLevelBlocks 指定的顶层块子树（null 时按
+    /// 跨块选区范围或活动段落顶层块±1 邻块推导）；会修改多个/非相邻顶层块的入口必须显式传作用域
+    /// </summary>
+    internal bool RunTrackedEdit(Func<bool> edit, IReadOnlyList<Block>? scopeTopLevelBlocks)
+    {
+        var recorder = MarkdownEditRecorder.Capture(this, scopeTopLevelBlocks ?? ComputeDefaultEditScope());
         var result = edit();
         if (result)
             recorder.Commit();
         return result;
+    }
+
+    private IReadOnlyList<Block> ComputeDefaultEditScope()
+    {
+        if (SelectionManager.HasCrossBlockSelection)
+        {
+            SelectionManager.GetCrossBlockTopLevelRange(out var start, out var end);
+            return CollectTopLevelBlocks(start, end);
+        }
+
+        var paragraph = SelectionManager.ActiveParagraph;
+        if (paragraph == null)
+            return [];
+
+        var index = FindTopLevelBlock(paragraph) is { } owner ? IndexOfBlock(owner) : -1;
+        if (index < 0)
+            return [];
+
+        // 含相邻顶层块：覆盖段首退格与前一块合并（会修改前一块 runs）的场景
+        return CollectTopLevelBlocks(Math.Max(0, index - 1), Math.Min(_blocks.Count - 1, index + 1));
+    }
+
+    private IReadOnlyList<Block> CollectTopLevelBlocks(int startIndex, int endIndex)
+    {
+        if (endIndex < startIndex)
+            return [];
+
+        var blocks = new List<Block>(endIndex - startIndex + 1);
+        for (var i = startIndex; i <= endIndex; i++)
+            blocks.Add(_blocks[i].Block);
+        return blocks;
     }
 
     internal void ApplyMarkdownEdit(MarkdownEditOperation operation, bool toBefore)
@@ -1508,6 +1641,8 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
 
             index++;
         }
+
+        InvalidateBlockOwnerCache();
     }
 
     private void RecreateBlockElementAt(int index)
@@ -1520,6 +1655,7 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable, IScrollab
         var element = MarkdownBlockElementFactory.Create(block);
         InitializeCodeBlock(element);
         _blocks[index] = element;
+        InvalidateBlockOwnerCache();
     }
 
     private MarkdownBlockElement? FindTopLevelElementBySubtree(Block block)

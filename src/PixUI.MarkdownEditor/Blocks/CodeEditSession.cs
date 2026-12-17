@@ -51,6 +51,7 @@ internal sealed class CodeEditSession
 
     private int _anchorLine = -1;
     private int _anchorCol;
+    private bool _disposed;
 
     public CodeEditSession(FencedCodeBlock codeBlock, string? language, Action onChanged)
     {
@@ -259,6 +260,7 @@ internal sealed class CodeEditSession
 
     public void Dispose()
     {
+        _disposed = true;
         foreach (var cached in _cache)
             cached?.Paragraph?.Dispose();
         _cache.Clear();
@@ -565,7 +567,7 @@ internal sealed class CodeEditSession
         var (startLine, startCol, endLine, endCol) = NormalizeSelection();
         var text = BuildSelectedText(startLine, startCol, endLine, endCol);
         if (text.Length == 0) return;
-        _ = Clipboard.WriteText(text);
+        MarkdownClipboard.WriteText(text);
     }
 
     private void CutSelectionToClipboard()
@@ -574,12 +576,8 @@ internal sealed class CodeEditSession
         DeleteSelectionCore();
     }
 
-    private async void PasteFromClipboard()
-    {
-        var text = await Clipboard.ReadText();
-        if (string.IsNullOrEmpty(text)) return;
-        InsertText(text);
-    }
+    private void PasteFromClipboard() =>
+        MarkdownClipboard.ReadTextThen(() => !_disposed && IsActive, text => InsertText(text));
 
     private string BuildSelectedText(int startLine, int startCol, int endLine, int endCol)
     {
@@ -651,9 +649,10 @@ internal sealed class CodeEditSession
     private void SetCaret(int line, int column)
     {
         CaretLine = line;
-        CaretColumn = column;
+        // 列必须夹紧到目标行长度：跨行长短不同的上下移动后，token 未就绪时不会留下越界的列
+        CaretColumn = Math.Clamp(column, 0, _lines[line].Length);
         _anchorLine = line;
-        _anchorCol = column;
+        _anchorCol = CaretColumn;
         _undoGroupOpen = false;
         EnsureCaretVisible();
     }

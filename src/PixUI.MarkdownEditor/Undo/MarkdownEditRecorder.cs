@@ -3,12 +3,14 @@ using Markdig.Syntax;
 namespace PixUI.Markdown;
 
 /// <summary>
-/// 编辑录制器：编辑前捕获结构、runs 与光标快照，编辑成功完成后与编辑后状态做差异，
-/// 生成 MarkdownEditOperation 压入撤销栈；无内容变化时不记录
+/// 编辑录制器：编辑前捕获顶层块引用全列表，并按编辑作用域（涉及的顶层块）快照其容器子块、段落 runs
+/// 与任务勾选，编辑完成后与编辑后状态做差异，生成 MarkdownEditOperation 压入撤销栈；无内容变化时不记录。
+/// 快照仅覆盖作用域内的块树，避免大文档下每次击键全量捕获
 /// </summary>
 internal sealed class MarkdownEditRecorder
 {
     private readonly MarkdownEditor _editor;
+    private readonly List<Block> _scopeBlocks;
     private readonly List<Block> _topLevelBefore;
     private readonly Dictionary<ContainerBlock, List<Block>> _containersBefore;
     private readonly Dictionary<Block, List<MarkdownParagraphElement.TextRun>> _runsBefore;
@@ -17,6 +19,7 @@ internal sealed class MarkdownEditRecorder
 
     private MarkdownEditRecorder(
         MarkdownEditor editor,
+        List<Block> scopeBlocks,
         List<Block> topLevelBefore,
         Dictionary<ContainerBlock, List<Block>> containersBefore,
         Dictionary<Block, List<MarkdownParagraphElement.TextRun>> runsBefore,
@@ -24,6 +27,7 @@ internal sealed class MarkdownEditRecorder
         MarkdownCaretSnapshot? caretBefore)
     {
         _editor = editor;
+        _scopeBlocks = scopeBlocks;
         _topLevelBefore = topLevelBefore;
         _containersBefore = containersBefore;
         _runsBefore = runsBefore;
@@ -31,25 +35,32 @@ internal sealed class MarkdownEditRecorder
         _caretBefore = caretBefore;
     }
 
-    internal static MarkdownEditRecorder Capture(MarkdownEditor editor)
+    internal static MarkdownEditRecorder Capture(MarkdownEditor editor, IReadOnlyList<Block> scopeTopLevelBlocks)
     {
+        var scope = new List<Block>(scopeTopLevelBlocks);
         var topLevel = CaptureTopLevel(editor);
         var containers = new Dictionary<ContainerBlock, List<Block>>();
-        CaptureContainers(editor, containers);
+        CaptureContainers(scope, containers);
         var runs = new Dictionary<Block, List<MarkdownParagraphElement.TextRun>>();
         var tasks = new Dictionary<Block, bool?>();
-        CaptureParagraphs(editor, runs, tasks);
-        return new MarkdownEditRecorder(editor, topLevel, containers, runs, tasks, editor.CaptureCaretSnapshot());
+        CaptureParagraphs(editor, scope, runs, tasks);
+        return new MarkdownEditRecorder(editor, scope, topLevel, containers, runs, tasks, editor.CaptureCaretSnapshot());
     }
 
     internal void Commit()
     {
+        // 编辑后作用域 = 编辑前作用域 ∪ 当前活动段落所在顶层块（拆分/插入会产生新顶层块）
+        var afterScope = new List<Block>(_scopeBlocks);
+        var activeTopLevel = _editor.ActiveTopLevelBlock;
+        if (activeTopLevel != null && !ContainsReference(afterScope, activeTopLevel))
+            afterScope.Add(activeTopLevel);
+
         var topLevelAfter = CaptureTopLevel(_editor);
         var containersAfter = new Dictionary<ContainerBlock, List<Block>>();
-        CaptureContainers(_editor, containersAfter);
+        CaptureContainers(afterScope, containersAfter);
         var runsAfter = new Dictionary<Block, List<MarkdownParagraphElement.TextRun>>();
         var tasksAfter = new Dictionary<Block, bool?>();
-        CaptureParagraphs(_editor, runsAfter, tasksAfter);
+        CaptureParagraphs(_editor, afterScope, runsAfter, tasksAfter);
         var caretAfter = _editor.CaptureCaretSnapshot();
 
         var topLevelChanged = !SameBlocks(_topLevelBefore, topLevelAfter);
@@ -78,11 +89,11 @@ internal sealed class MarkdownEditRecorder
         return blocks;
     }
 
-    private static void CaptureContainers(MarkdownEditor editor, Dictionary<ContainerBlock, List<Block>> result)
+    private static void CaptureContainers(
+        List<Block> scopeTopLevelBlocks,
+        Dictionary<ContainerBlock, List<Block>> result)
     {
-        var queue = new Queue<Block>(editor.Blocks.Count);
-        foreach (var block in editor.Blocks)
-            queue.Enqueue(block.Block);
+        var queue = new Queue<Block>(scopeTopLevelBlocks);
         while (queue.Count > 0)
         {
             var block = queue.Dequeue();
@@ -98,14 +109,25 @@ internal sealed class MarkdownEditRecorder
 
     private static void CaptureParagraphs(
         MarkdownEditor editor,
+        List<Block> scopeTopLevelBlocks,
         Dictionary<Block, List<MarkdownParagraphElement.TextRun>> runs,
         Dictionary<Block, bool?> tasks)
     {
-        foreach (var paragraph in editor.GetAllEditableParagraphs())
+        foreach (var paragraph in editor.GetParagraphsInScope(scopeTopLevelBlocks))
         {
             runs[paragraph.Block] = paragraph.CaptureRuns();
             tasks[paragraph.Block] = paragraph.CaptureTaskChecked();
         }
+    }
+
+    private static bool ContainsReference(List<Block> blocks, Block target)
+    {
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            if (ReferenceEquals(blocks[i], target)) return true;
+        }
+
+        return false;
     }
 
     private static bool SameBlocks(List<Block> left, List<Block> right)

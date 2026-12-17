@@ -2793,4 +2793,197 @@ public sealed class MarkdownEditorTest
             app.Dispose();
         }
     }
+
+    [Test]
+    public void HtmlEntitiesLoadWithoutThrowingAndPreserveTranscodedText()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), "A &amp; B &#169; C"),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
+            Assert.That(paragraph.Text, Is.EqualTo("A & B © C"));
+
+            app.Window.PointerDown(0, paragraph.Top + 8);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Window.InputText("!");
+            app.Pump();
+
+            Assert.That(paragraph.Text, Is.EqualTo("A & B © C!"));
+            Assert.That(editor.Markdown, Does.Contain("A"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void EmphasisExtrasLimitedToStrikethroughKeepsOtherMarkersLiteral()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                "a ^sup^ {{mark}} ++ins++ ~~del~~ b"),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
+
+            // 未启用的强调标记解析为字面文本；~~删除线~~ 仍按格式读取
+            Assert.That(paragraph.Text, Is.EqualTo("a ^sup^ {{mark}} ++ins++ del b"));
+
+            app.Window.PointerDown(0, paragraph.Top + 8);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Window.InputText("!");
+            app.Pump();
+
+            Assert.That(editor.Markdown, Does.Contain("^sup^"));
+            Assert.That(editor.Markdown, Does.Contain("~~del~~"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void CodeCaretVerticalMoveClampsColumnAndKeepsInsertValid()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                ```text
+                aaaaaaaaaaaaaaaaaaaa
+                b
+                ```
+                """),
+            width: 360,
+            height: 220);
+
+        try
+        {
+            app.Pump();
+            var codeBlock = (MarkdownCodeBlockElement)editor!.Blocks[0];
+            app.Window.PointerDown(100, codeBlock.Top + 48);
+            app.Window.PointerUp(100, codeBlock.Top + 48);
+            app.Pump();
+            var session = codeBlock.Session;
+            Assert.That(session, Is.Not.Null);
+            Assert.That(session!.CaretLine, Is.EqualTo(0));
+
+            for (var i = 0; i < 20; i++)
+                app.Window.KeyDown(Keys.Right);
+            app.Window.KeyDown(Keys.Down);
+            app.Pump();
+
+            Assert.That(session.CaretLine, Is.EqualTo(1));
+            Assert.That(session.CaretColumn, Is.LessThanOrEqualTo(1));
+
+            app.Window.InputText("x");
+            app.Pump();
+            Assert.That(codeBlock.CodeSource, Does.Contain("bx"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void UndoStackDropsOldestOperationsBeyondLimit()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), ""),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
+            app.Window.PointerDown(0, paragraph.Top + 8);
+            app.Pump();
+
+            for (var i = 0; i < MarkdownUndoStack.MaxUndoDepth + 5; i++)
+                app.Window.InputText("a");
+            app.Pump();
+
+            Assert.That(editor.UndoStack.UndoCount, Is.EqualTo(MarkdownUndoStack.MaxUndoDepth));
+
+            for (var i = 0; i < MarkdownUndoStack.MaxUndoDepth; i++)
+                app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Pump();
+
+            Assert.That(editor.UndoStack.CanUndo, Is.False);
+            Assert.That(paragraph.Text, Is.EqualTo("aaaaa"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void TaskCheckboxUndoRestoresWhenActiveParagraphElsewhere()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                Intro
+
+                - [ ] task item
+
+                p1
+
+                p2
+
+                p3
+
+                p4
+                """),
+            width: 320,
+            height: 240);
+
+        try
+        {
+            app.Pump();
+            // 活动段落远离列表：撤销捕获依赖勾选入口显式传入的顶层块作用域
+            var far = (MarkdownParagraphElement)editor!.Blocks[^1];
+            app.Window.PointerDown(10, far.Top + 8);
+            app.Pump();
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(far));
+
+            var list = editor.Blocks[1];
+            var taskParagraph = list.GetEditableParagraphs().Single();
+            var checkbox = editor.LocalToWindow(8, taskParagraph.Top + 8);
+            app.Window.PointerDown(checkbox.X, checkbox.Y);
+            app.Window.PointerUp(checkbox.X, checkbox.Y);
+            app.Pump();
+            Assert.That(editor.Markdown, Does.Match(@"\[[xX]\] task item"));
+
+            app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Pump();
+            Assert.That(editor.Markdown, Does.Contain("[ ] task item"));
+
+            app.Window.KeyDown(Keys.Control | Keys.Y);
+            app.Pump();
+            Assert.That(editor.Markdown, Does.Match(@"\[[xX]\] task item"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
 }

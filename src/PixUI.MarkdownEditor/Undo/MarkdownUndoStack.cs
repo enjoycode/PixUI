@@ -2,12 +2,16 @@ namespace PixUI.Markdown;
 
 /// <summary>
 /// Markdown 编辑器撤销栈：双栈（undo/redo）结构，机制参考 PixUI.CodeEditor 的 UndoStack；
-/// AcceptChanges 为 false 时不记录（应用 undo/redo 期间内部临时禁用，防止重入记录）
+/// AcceptChanges 为 false 时不记录（应用 undo/redo 期间内部临时禁用，防止重入记录）；
+/// 栈深上限 MaxUndoDepth（与 CodeEditSession 对齐），超限丢弃最旧操作
 /// </summary>
 internal sealed class MarkdownUndoStack
 {
-    private readonly Stack<MarkdownEditOperation> _undoStack = new();
-    private readonly Stack<MarkdownEditOperation> _redoStack = new();
+    /// <summary>撤销历史保留的最大操作数</summary>
+    internal const int MaxUndoDepth = 200;
+
+    private readonly List<MarkdownEditOperation> _undoStack = [];
+    private readonly List<MarkdownEditOperation> _redoStack = [];
 
     /// <summary>
     /// 是否记录编辑到撤销栈；应用 undo/redo 时内部临时禁用
@@ -18,26 +22,34 @@ internal sealed class MarkdownUndoStack
 
     internal bool CanRedo => _redoStack.Count > 0;
 
+    internal int UndoCount => _undoStack.Count;
+
     internal void Push(MarkdownEditOperation operation)
     {
         if (!AcceptChanges) return;
-        _undoStack.Push(operation);
+        _undoStack.Add(operation);
+        if (_undoStack.Count > MaxUndoDepth)
+            _undoStack.RemoveAt(0);
         _redoStack.Clear();
     }
 
     internal void Undo()
     {
         if (_undoStack.Count == 0) return;
-        var operation = _undoStack.Pop();
-        _redoStack.Push(operation);
+        var operation = _undoStack[^1];
+        _undoStack.RemoveAt(_undoStack.Count - 1);
+        _redoStack.Add(operation);
+        if (_redoStack.Count > MaxUndoDepth)
+            _redoStack.RemoveAt(0);
         operation.Undo();
     }
 
     internal void Redo()
     {
         if (_redoStack.Count == 0) return;
-        var operation = _redoStack.Pop();
-        _undoStack.Push(operation);
+        var operation = _redoStack[^1];
+        _redoStack.RemoveAt(_redoStack.Count - 1);
+        _undoStack.Add(operation);
         operation.Redo();
     }
 
