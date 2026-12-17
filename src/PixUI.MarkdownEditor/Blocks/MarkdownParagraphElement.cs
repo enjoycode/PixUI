@@ -173,6 +173,65 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         return true;
     }
 
+    /// <summary>
+    /// 在光标/选区处插入解析后的行内内容（粘贴用），保留其行内格式
+    /// </summary>
+    internal bool InsertParsedInlines(ParagraphBlock paragraphBlock)
+    {
+        var temporary = new MarkdownParagraphElement(paragraphBlock);
+        var parsed = temporary.CaptureRuns();
+        temporary.Dispose();
+
+        var insertedLength = 0;
+        foreach (var run in parsed)
+            insertedLength += run.Text.Length;
+        if (insertedLength == 0) return false;
+
+        var oldText = Text;
+        var start = ClampToTextElement(oldText, Math.Clamp(_selectionStart, 0, oldText.Length));
+        var end = ClampToTextElement(oldText, Math.Clamp(_selectionEnd, start, oldText.Length));
+
+        var runs = new List<TextRun>();
+        var textOffset = 0;
+        var inserted = false;
+        foreach (var run in _runs)
+        {
+            var runStart = textOffset;
+            var runEnd = runStart + run.Text.Length;
+            textOffset = runEnd;
+
+            var prefixEnd = Math.Min(runEnd, start);
+            if (prefixEnd > runStart)
+                AppendRun(runs, run.Text[..(prefixEnd - runStart)], run.Format, run.LinkUrl, run.LinkTitle);
+
+            if (!inserted && start <= runEnd)
+            {
+                foreach (var parsedRun in parsed)
+                    AppendRun(runs, parsedRun.Text, parsedRun.Format, parsedRun.LinkUrl, parsedRun.LinkTitle);
+                inserted = true;
+            }
+
+            var suffixStart = Math.Max(runStart, end);
+            if (suffixStart < runEnd)
+                AppendRun(runs, run.Text[(suffixStart - runStart)..], run.Format, run.LinkUrl, run.LinkTitle);
+        }
+
+        if (!inserted)
+            foreach (var parsedRun in parsed)
+                AppendRun(runs, parsedRun.Text, parsedRun.Format, parsedRun.LinkUrl, parsedRun.LinkTitle);
+
+        _runs.Clear();
+        _runs.AddRange(runs);
+        EnsureRun();
+        RebuildInlineTree();
+
+        _typingFormatOverride = null;
+        _caretPosition = _selectionAnchor = _selectionStart = _selectionEnd = start + insertedLength;
+        _paragraph?.Dispose();
+        RebuildParagraphLayout();
+        return true;
+    }
+
     internal bool ToggleBold() => ToggleFormat(InlineFormat.Bold);
 
     internal bool ToggleItalic() => ToggleFormat(InlineFormat.Italic);
@@ -209,6 +268,39 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
 
     internal void DeleteTextRange(int start, int end) =>
         ReplaceText(start, end, string.Empty);
+
+    /// <summary>
+    /// 构建指定子范围的行内树（复制部分选区时使用）：按文本范围截取 runs 并保留行内格式
+    /// </summary>
+    internal ContainerInline BuildRangeInlineTree(int start, int end)
+    {
+        var text = Text;
+        var from = ClampToTextElement(text, Math.Clamp(Math.Min(start, end), 0, text.Length));
+        var to = ClampToTextElement(text, Math.Clamp(Math.Max(start, end), from, text.Length));
+
+        var runs = new List<TextRun>();
+        var offset = 0;
+        foreach (var run in _runs)
+        {
+            var runStart = offset;
+            var runEnd = runStart + run.Text.Length;
+            offset = runEnd;
+            var takeStart = Math.Max(runStart, from);
+            var takeEnd = Math.Min(runEnd, to);
+            if (takeStart < takeEnd)
+                AppendRun(runs, run.Text[(takeStart - runStart)..(takeEnd - runStart)],
+                    run.Format, run.LinkUrl, run.LinkTitle);
+        }
+
+        var root = new ContainerInline();
+        foreach (var run in runs)
+        {
+            if (run.Text.Length == 0) continue;
+            root.AppendChild(BuildRunInline(run));
+        }
+
+        return root;
+    }
 
     internal void CollapseSelectionToEnd()
     {
@@ -685,25 +777,7 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         foreach (var run in _runs)
         {
             if (run.Text.Length == 0) continue;
-
-            Inline inline = (run.Format & InlineFormat.Code) != 0
-                ? new CodeInline(run.Text)
-                : new LiteralInline(run.Text);
-
-            if ((run.Format & InlineFormat.Bold) != 0)
-                inline = WrapInline(inline, '*', 2);
-            if ((run.Format & InlineFormat.Italic) != 0)
-                inline = WrapInline(inline, '*', 1);
-            if ((run.Format & InlineFormat.Strike) != 0)
-                inline = WrapInline(inline, '~', 2);
-            if (run.LinkUrl != null)
-            {
-                var link = new LinkInline { Url = run.LinkUrl, Title = run.LinkTitle };
-                link.AppendChild(inline);
-                inline = link;
-            }
-
-            root.AppendChild(inline);
+            root.AppendChild(BuildRunInline(run));
         }
 
         return root;
@@ -714,6 +788,27 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         var emphasis = new EmphasisInline { DelimiterChar = delimiter, DelimiterCount = count };
         emphasis.AppendChild(child);
         return emphasis;
+    }
+
+    private static Inline BuildRunInline(TextRun run)
+    {
+        Inline inline = (run.Format & InlineFormat.Code) != 0
+            ? new CodeInline(run.Text)
+            : new LiteralInline(run.Text);
+        if ((run.Format & InlineFormat.Bold) != 0)
+            inline = WrapInline(inline, '*', 2);
+        if ((run.Format & InlineFormat.Italic) != 0)
+            inline = WrapInline(inline, '*', 1);
+        if ((run.Format & InlineFormat.Strike) != 0)
+            inline = WrapInline(inline, '~', 2);
+        if (run.LinkUrl != null)
+        {
+            var link = new LinkInline { Url = run.LinkUrl, Title = run.LinkTitle };
+            link.AppendChild(inline);
+            inline = link;
+        }
+
+        return inline;
     }
 
     private void EnsureRun()

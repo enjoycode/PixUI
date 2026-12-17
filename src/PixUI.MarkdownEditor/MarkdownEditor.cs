@@ -2,6 +2,7 @@ using System.IO;
 using Markdig;
 using Markdig.Renderers.Normalize;
 using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
 
 namespace PixUI.Markdown;
 
@@ -222,6 +223,26 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
         return writer.ToString();
     }
 
+    /// <summary>
+    /// 将单个块序列化为规范化 Markdown 文本（复制选区时使用）
+    /// </summary>
+    internal string SerializeBlock(Block block)
+    {
+        using var writer = new StringWriter();
+        var renderer = new NormalizeRenderer(writer, null);
+        _pipeline.Setup(renderer);
+        renderer.Render(block);
+        return writer.ToString().TrimEnd();
+    }
+
+    /// <summary>
+    /// 将行内容器序列化为规范化 Markdown 文本（复制部分选区时使用）
+    /// </summary>
+    internal string SerializeInline(ContainerInline inline)
+    {
+        return SerializeBlock(new ParagraphBlock { Inline = inline });
+    }
+
     private void OnPointerDown(PointerEvent e)
     {
         if (e.Buttons != PointerButtons.Left) return;
@@ -364,6 +385,12 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
 
     private void OnKeyDown(KeyEvent e)
     {
+        if (TryHandleClipboardKeys(e))
+        {
+            e.StopPropagate();
+            return;
+        }
+
         if (TryHandleUndoRedo(e))
         {
             e.StopPropagate();
@@ -1060,6 +1087,179 @@ public sealed class MarkdownEditor : Widget, IMouseRegion, IFocusable
             throw new InvalidOperationException("The insertion anchor is not part of the Markdown document.");
         return index + 1;
     }
+
+    #region ====Clipboard====
+
+    private bool TryHandleClipboardKeys(KeyEvent e)
+    {
+        var modifyKey = UIApplication.Current.IsMacOS() ? Keys.Meta : Keys.Control;
+        if ((e.KeyData & modifyKey) == 0) return false;
+        if ((e.KeyData & (Keys.Shift | Keys.Alt)) != 0) return false;
+
+        switch (e.KeyCode)
+        {
+            case Keys.C:
+                if (!SelectionManager.HasSelection) return false;
+                CopySelection();
+                return true;
+            case Keys.X:
+                if (!SelectionManager.HasSelection) return false;
+                CutSelection();
+                return true;
+            case Keys.V:
+                PasteFromClipboard();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void CopySelection()
+    {
+        var markdown = SelectionManager.GetSelectedMarkdown();
+        if (markdown.Length == 0) return;
+        CopyToClipboard(markdown);
+    }
+
+    private void CutSelection()
+    {
+        var markdown = SelectionManager.GetSelectedMarkdown();
+        if (markdown.Length == 0) return;
+
+        CopyToClipboard(markdown);
+        if (!RunTrackedEdit(() => SelectionManager.DeleteSelection())) return;
+        InvalidateTextAndOverlay();
+    }
+
+    private async void CopyToClipboard(string text) =>
+        await Clipboard.WriteText(text);
+
+    private async void PasteFromClipboard()
+    {
+        var text = await Clipboard.ReadText();
+        if (string.IsNullOrEmpty(text)) return;
+        if (!RunTrackedEdit(() => PasteText(text))) return;
+        InvalidateTextAndOverlay();
+    }
+
+    private bool PasteText(string text)
+    {
+        var parsedDocument = Markdig.Markdown.Parse(text, _pipeline);
+        if (parsedDocument.Count == 0) return false;
+
+        var isSingleParagraph = parsedDocument.Count == 1 && parsedDocument[0] is ParagraphBlock;
+        if (isSingleParagraph && SelectionManager.ActiveTableBoundary == null &&
+            !SelectionManager.HasCrossBlockSelection &&
+            SelectionManager.ActiveParagraph != null &&
+            TryPasteInlineAtCaret((ParagraphBlock)parsedDocument[0]))
+            return true;
+
+        return PasteBlocksAsTopLevel(parsedDocument);
+    }
+
+    private bool TryPasteInlineAtCaret(ParagraphBlock paragraphBlock)
+    {
+        return SelectionManager.ActiveParagraph?.InsertParsedInlines(paragraphBlock) == true;
+    }
+
+    private bool PasteBlocksAsTopLevel(MarkdownDocument parsedDocument)
+    {
+        var parsedBlocks = parsedDocument.ToArray();
+        var elements = new List<MarkdownBlockElement>(parsedBlocks.Length);
+        try
+        {
+            foreach (var block in parsedBlocks)
+            {
+                var element = MarkdownBlockElementFactory.Create(block);
+                InitializeCodeBlock(element);
+                elements.Add(element);
+            }
+        }
+        catch (NotSupportedException)
+        {
+            foreach (var element in elements)
+                element.Dispose();
+            return false;
+        }
+
+        SelectionManager.DeleteSelection();
+        if (SelectionManager.HasCrossBlockSelection)
+        {
+            foreach (var element in elements)
+                element.Dispose();
+            return false;
+        }
+
+        var insertIndex = ComputePasteInsertIndex();
+        for (var i = 0; i < parsedBlocks.Length; i++)
+        {
+            parsedDocument.Remove(parsedBlocks[i]);
+            InsertBlock(parsedBlocks[i], elements[i], insertIndex + i);
+        }
+
+        FocusPastedResult(elements[^1]);
+        return true;
+    }
+
+    private int ComputePasteInsertIndex()
+    {
+        if (SelectionManager.ActiveTableBoundary is { } boundaryTable)
+        {
+            var tableIndex = IndexOfBlock(boundaryTable);
+            if (tableIndex < 0)
+                throw new InvalidOperationException("The table is not part of the Markdown document.");
+            return SelectionManager.IsTableTailBoundary ? tableIndex + 1 : tableIndex;
+        }
+
+        var activeParagraph = SelectionManager.ActiveParagraph;
+        if (activeParagraph == null)
+            return GetInsertIndex();
+
+        var topLevelBlock = FindTopLevelBlock(activeParagraph);
+        if (topLevelBlock == null)
+            return GetInsertIndex();
+
+        var elementIndex = IndexOfBlock(topLevelBlock);
+        if (elementIndex < 0)
+            throw new InvalidOperationException("The active block is not part of the Markdown editor.");
+
+        // 表格单元格/列表项内的段落：插在所属顶层块之后，不破坏容器结构
+        if (!ReferenceEquals(topLevelBlock, activeParagraph))
+            return elementIndex + 1;
+
+        // 顶层段落/标题：光标在开头插在前面、在结尾插在后面，否则在光标处拆分后插在两段之间
+        if (activeParagraph.IsCaretAtStart)
+            return elementIndex;
+        if (activeParagraph.CaretPosition == activeParagraph.Text.Length &&
+            activeParagraph.SelectionStart == activeParagraph.SelectionEnd)
+            return elementIndex + 1;
+
+        var documentIndex = _document.IndexOf(activeParagraph.Block);
+        if (documentIndex < 0)
+            throw new InvalidOperationException("The active paragraph is not part of the Markdown document.");
+
+        var insertedParagraph = CreateEmptyParagraphElement();
+        _document.Insert(documentIndex + 1, insertedParagraph.Block);
+        _blocks.Insert(elementIndex + 1, insertedParagraph);
+        activeParagraph.SplitAtCaretInto(insertedParagraph);
+        _insertAnchorBlock = insertedParagraph.Block;
+        SelectionManager.SetActiveParagraph(insertedParagraph);
+        return elementIndex + 1;
+    }
+
+    private void FocusPastedResult(MarkdownBlockElement lastElement)
+    {
+        if (lastElement is MarkdownParagraphElement paragraph)
+        {
+            SelectionManager.SetActiveParagraph(paragraph);
+            paragraph.MoveCaretToParagraphEdge(true);
+            return;
+        }
+
+        SelectionManager.SetActiveParagraph(null);
+    }
+
+    #endregion
 
     #region ====Undo/Redo====
 

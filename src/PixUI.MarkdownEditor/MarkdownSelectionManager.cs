@@ -70,6 +70,91 @@ public sealed class MarkdownSelectionManager
     internal bool DeleteCrossBlockSelection(MarkdownCrossBlockSelection selection) =>
         _editor.DeleteCrossBlockSelection(selection);
 
+    /// <summary>
+    /// 删除当前选区（段落子范围或跨块选区）；无选区时返回 false
+    /// </summary>
+    internal bool DeleteSelection()
+    {
+        _preferredCaretX = null;
+        if (_crossBlockSelection is { } selection)
+            return _editor.DeleteCrossBlockSelection(selection);
+
+        var paragraph = ActiveParagraph;
+        if (paragraph == null || paragraph.SelectionStart == paragraph.SelectionEnd)
+            return false;
+
+        paragraph.DeleteTextRange(paragraph.SelectionStart, paragraph.SelectionEnd);
+        return true;
+    }
+
+    /// <summary>
+    /// 提取当前选区的 Markdown 文本：整块与部分选区均按 Markdown 序列化，保留行内格式
+    /// </summary>
+    internal string GetSelectedMarkdown()
+    {
+        if (_crossBlockSelection is { } selection)
+            return BuildCrossBlockMarkdown(selection);
+
+        if (ActiveParagraph is { } paragraph && paragraph.SelectionStart != paragraph.SelectionEnd)
+            return SerializeParagraphSelection(paragraph, paragraph.SelectionStart, paragraph.SelectionEnd);
+
+        return string.Empty;
+    }
+
+    private string BuildCrossBlockMarkdown(MarkdownCrossBlockSelection selection)
+    {
+        var parts = new List<string>();
+        if (selection.StartBlockIndex == selection.EndBlockIndex)
+        {
+            var element = _editor.Blocks[selection.StartBlockIndex];
+            if (selection.ParagraphRanges.Count == 0)
+            {
+                AddPart(parts, _editor.SerializeBlock(element.Block));
+            }
+            else
+            {
+                foreach (var paragraph in element.GetEditableParagraphs())
+                {
+                    if (selection.ParagraphRanges.TryGetValue(paragraph, out var range))
+                        AddPart(parts, SerializeParagraphSelection(paragraph, range.Start, range.End));
+                }
+            }
+
+            return string.Join("\n\n", parts);
+        }
+
+        for (var index = selection.StartBlockIndex;
+             index <= selection.EndBlockIndex && index < _editor.Blocks.Count;
+             index++)
+        {
+            var element = _editor.Blocks[index];
+            if (element is MarkdownParagraphElement paragraph)
+            {
+                if (selection.ParagraphRanges.TryGetValue(paragraph, out var range))
+                    AddPart(parts, SerializeParagraphSelection(paragraph, range.Start, range.End));
+                continue;
+            }
+
+            AddPart(parts, _editor.SerializeBlock(element.Block));
+        }
+
+        return string.Join("\n\n", parts);
+    }
+
+    private string SerializeParagraphSelection(
+        MarkdownParagraphElement paragraph, int start, int end)
+    {
+        if (start <= 0 && end >= paragraph.Text.Length)
+            return _editor.SerializeBlock(paragraph.Block);
+        return _editor.SerializeInline(paragraph.BuildRangeInlineTree(start, end));
+    }
+
+    private static void AddPart(List<string> parts, string part)
+    {
+        if (part.Length > 0)
+            parts.Add(part);
+    }
+
     internal void BeginSelection(MarkdownParagraphElement paragraph, float x, float y)
     {
         _preferredCaretX = null;
