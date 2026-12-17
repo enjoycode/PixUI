@@ -14,7 +14,7 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
 
     private const float Padding = 8;
     private const int MinimumEditorLines = 10;
-    private const float MaximumEditorHeight = 320;
+    private const int MaximumEditorLines = 15;
 
     private readonly FencedCodeBlock _codeBlock;
     private IMarkdownCodePreviewRenderer? _previewRenderer;
@@ -176,8 +176,10 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
     private float CalculateEditorHeight()
     {
         var lineCount = Math.Max(1, _codeBlock.Lines.Count);
-        var contentHeight = lineCount * CodeEditSession.LineHeight + Padding;
-        return Math.Clamp(contentHeight, MinimumEditorLines * CodeEditSession.LineHeight, MaximumEditorHeight);
+        return Math.Clamp(
+            CodeEditSession.ContentHeight(lineCount),
+            CodeEditSession.ContentHeight(MinimumEditorLines),
+            CodeEditSession.ContentHeight(MaximumEditorLines));
     }
 
     private float GetPreviewHeight()

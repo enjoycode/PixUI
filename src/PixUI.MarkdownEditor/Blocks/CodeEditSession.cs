@@ -17,6 +17,11 @@ internal sealed class CodeEditSession
     public const float LineSpace = 2;
     public const float LineHeight = FontSize + LineSpace * 2;
 
+    internal const float BottomPadding = 8;
+
+    public static float ContentHeight(int lineCount) =>
+        Math.Max(1, lineCount) * LineHeight + BottomPadding;
+
     private const float CaretWidth = 1.5f;
     private const int MaxUndoSteps = 200;
     private const string TabIndentText = "    ";
@@ -76,7 +81,7 @@ internal sealed class CodeEditSession
 
     public float MaxScrollX => Math.Max(0, _maxTextWidth - Math.Max(0, _viewWidth - _gutterWidth));
 
-    public float MaxScrollY => Math.Max(0, _lines.Count * LineHeight - _viewHeight);
+    public float MaxScrollY => Math.Max(0, ContentHeight(_lines.Count) - _viewHeight);
 
     public void Activate() => IsActive = true;
 
@@ -809,8 +814,8 @@ internal sealed class CodeEditSession
         var caretY = CaretLine * LineHeight;
         if (caretY < ScrollY)
             ScrollY = caretY;
-        else if (caretY + LineHeight > ScrollY + _viewHeight)
-            ScrollY = caretY + LineHeight - _viewHeight;
+        else if (caretY + LineSpace + LineHeight > ScrollY + _viewHeight)
+            ScrollY = caretY + LineSpace + LineHeight - _viewHeight;
 
         var caretX = GetCaretTextX();
         if (caretX >= 0)
