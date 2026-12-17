@@ -59,7 +59,7 @@ internal sealed class ToolbarHeadingDropDown : ToolbarItemWidget, IMouseRegion
         if (_hovered || _menu != null)
             canvas.DrawRRect(
                 RRect.FromRectAndRadius(Rect.FromLTWH(0, 0, W, H), CornerRadius, CornerRadius),
-                global::PixUI.Paint.Shared(new Color(0xFFE1E1E1)));
+                global::PixUI.Paint.Shared(MarkdownPalette.ToolbarHover));
 
         var label = _label;
         if (label != null)

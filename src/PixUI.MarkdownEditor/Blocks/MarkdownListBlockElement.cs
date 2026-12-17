@@ -297,12 +297,7 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
             PaintMarker(canvas, layout, item, indent, itemIndex);
 
             foreach (var paragraph in item.Paragraphs)
-            {
-                canvas.Save();
-                canvas.Translate(paragraph.Left, paragraph.Top - Top);
-                paragraph.Paint(canvas);
-                canvas.Restore();
-            }
+                PaintParagraph(canvas, paragraph);
 
             if (item.NestedList is { } nested)
                 PaintList(nested, canvas, depth + 1);
@@ -317,10 +312,10 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
         if (firstParagraph?.IsTaskItem == true)
         {
             var rect = GetTaskCheckboxRect(item, indent);
-            canvas.DrawRect(rect, global::PixUI.Paint.Shared(new Color(0xFF777777), PaintStyle.Stroke));
+            canvas.DrawRect(rect, global::PixUI.Paint.Shared(MarkdownPalette.ListMarker, PaintStyle.Stroke));
             if (firstParagraph.TaskChecked)
             {
-                var paint = global::PixUI.Paint.Shared(new Color(0xFF333333), PaintStyle.Stroke, 1.5f);
+                var paint = global::PixUI.Paint.Shared(MarkdownPalette.CheckboxCheckMark, PaintStyle.Stroke, 1.5f);
                 canvas.DrawLine(rect.Left + 2, rect.Top + 5, rect.Left + 4, rect.Bottom - 2, paint);
                 canvas.DrawLine(rect.Left + 4, rect.Bottom - 2, rect.Right - 1, rect.Top + 2, paint);
             }
@@ -338,7 +333,7 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
             return;
         }
 
-        canvas.DrawCircle(indent + 8, markerY + 5, 2, global::PixUI.Paint.Shared(new Color(0xFF777777)));
+        canvas.DrawCircle(indent + 8, markerY + 5, 2, global::PixUI.Paint.Shared(MarkdownPalette.ListMarker));
     }
 
     private static Rect GetTaskCheckboxRect(ListItemLayout item, float indent)
@@ -378,12 +373,7 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
         foreach (var item in layout.Items)
         {
             foreach (var paragraph in item.Paragraphs)
-            {
-                canvas.Save();
-                canvas.Translate(paragraph.Left, paragraph.Top - Top);
-                paragraph.PaintOverlay(canvas, activeParagraph, hasFocus);
-                canvas.Restore();
-            }
+                PaintParagraphOverlay(canvas, paragraph, activeParagraph, hasFocus);
 
             if (item.NestedList is { } nested)
                 PaintOverlayList(nested, canvas, activeParagraph, hasFocus);
@@ -406,9 +396,8 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
 
             foreach (var paragraph in item.Paragraphs)
             {
-                var hit = paragraph.HitTest(x - paragraph.Left, y - (paragraph.Top - Top));
-                if (hit.HasValue)
-                    return new MarkdownHitTestResult(this, hit.Value.X, hit.Value.Y, paragraph);
+                if (HitTestParagraph(paragraph, x, y) is { } hit)
+                    return hit;
             }
 
             if (item.NestedList is { } nested)

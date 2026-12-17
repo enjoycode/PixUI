@@ -57,7 +57,7 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
     {
         const float half = BorderWidth / 2f;
         var cellWidth = Width / _columnCount;
-        var borderPaint = global::PixUI.Paint.Shared(new Color(0xFFB8B8B8), PaintStyle.Stroke, BorderWidth);
+        var borderPaint = global::PixUI.Paint.Shared(MarkdownPalette.TableBorder, PaintStyle.Stroke, BorderWidth);
 
         var y = 0f;
         foreach (var row in _rows)
@@ -66,16 +66,11 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
             {
                 if (row.IsHeader)
                     canvas.DrawRect(Rect.FromLTWH(column * cellWidth, y, cellWidth, row.Height),
-                        global::PixUI.Paint.Shared(new Color(0xFFF1F1F1)));
+                        global::PixUI.Paint.Shared(MarkdownPalette.TableHeaderBackground));
 
                 if (column >= row.Cells.Count) continue;
                 foreach (var paragraph in row.Cells[column].Paragraphs)
-                {
-                    canvas.Save();
-                    canvas.Translate(paragraph.Left, paragraph.Top - Top);
-                    paragraph.Paint(canvas);
-                    canvas.Restore();
-                }
+                    PaintParagraph(canvas, paragraph);
             }
 
             y += row.Height;
@@ -112,12 +107,7 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
     public override void PaintOverlay(ICanvas canvas, MarkdownParagraphElement? activeParagraph, bool hasFocus)
     {
         foreach (var paragraph in GetEditableParagraphs())
-        {
-            canvas.Save();
-            canvas.Translate(paragraph.Left, paragraph.Top - Top);
-            paragraph.PaintOverlay(canvas, activeParagraph, hasFocus);
-            canvas.Restore();
-        }
+            PaintParagraphOverlay(canvas, paragraph, activeParagraph, hasFocus);
     }
 
     internal void PaintBoundaryCaret(ICanvas canvas, bool atTail)
@@ -205,10 +195,8 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
             {
                 foreach (var paragraph in row.Cells[column].Paragraphs)
                 {
-                    var paragraphY = paragraph.Top - Top;
-                    var hit = paragraph.HitTest(x - paragraph.Left, y - paragraphY);
-                    if (hit.HasValue)
-                        return new MarkdownHitTestResult(this, hit.Value.X, hit.Value.Y, paragraph);
+                    if (HitTestParagraph(paragraph, x, y) is { } hit)
+                        return hit;
                 }
 
                 return null;

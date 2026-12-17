@@ -459,7 +459,9 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         style.FontSize = headingLevel > 0
             ? (float)Theme.FontSize * HeadingFontScale[headingLevel]
             : Theme.FontSize;
-        style.Color = linkUrl != null ? Colors.Blue : (format & InlineFormat.Code) != 0 ? Colors.DarkGray : Theme.TextColor;
+        style.Color = linkUrl != null
+            ? MarkdownPalette.InlineLinkColor
+            : (format & InlineFormat.Code) != 0 ? MarkdownPalette.InlineCodeColor : Theme.TextColor;
         var bold = (format & InlineFormat.Bold) != 0 || headingLevel > 0;
         style.FontStyle = new FontStyle(
             bold ? FontWeight.Bold : FontWeight.Normal,
@@ -469,7 +471,7 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
 
     private void PaintSelection(ICanvas canvas)
     {
-        var paint = global::PixUI.Paint.Shared(new Color(167, 209, 255, 50));
+        var paint = global::PixUI.Paint.Shared(MarkdownPalette.SelectionBackground);
         var rects = new List<Rect>();
 
         for (var index = _selectionStart; index < _selectionEnd; index++)
@@ -529,7 +531,7 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
 
     private void PaintCaret(ICanvas canvas)
     {
-        canvas.DrawRect(GetCaretRect(), global::PixUI.Paint.Shared(Colors.Black));
+        canvas.DrawRect(GetCaretRect(), global::PixUI.Paint.Shared(MarkdownPalette.Caret));
     }
 
     private void PaintStrikethrough(ICanvas canvas)

@@ -20,6 +20,6 @@ internal sealed class ToolbarSeparator : ToolbarItemWidget
 
         var x = W / 2;
         canvas.DrawLine(x, LineIndent, x, H - LineIndent,
-            global::PixUI.Paint.Shared(new Color(0xFFD0D0D0), PaintStyle.Stroke));
+            global::PixUI.Paint.Shared(MarkdownPalette.ToolbarDivider, PaintStyle.Stroke));
     }
 }

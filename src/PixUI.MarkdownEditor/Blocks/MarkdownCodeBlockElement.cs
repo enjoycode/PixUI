@@ -76,9 +76,9 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
         canvas.ClipRRect(RRect.FromRectAndRadius(bounds, 4, 4), antialias: true);
         canvas.DrawRRect(
             RRect.FromRectAndRadius(bounds, 4, 4),
-            global::PixUI.Paint.Shared(new Color(0xFFF3F4F6)));
+            global::PixUI.Paint.Shared(MarkdownPalette.CodeBackground));
         canvas.DrawLine(0, HeaderHeight, Width, HeaderHeight,
-            global::PixUI.Paint.Shared(new Color(0xFFD8DDE3), PaintStyle.Stroke, 1));
+            global::PixUI.Paint.Shared(MarkdownPalette.CodeBorder, PaintStyle.Stroke, 1));
 
         if (_languageParagraph != null)
             canvas.DrawParagraph(_languageParagraph, Padding, 8);
@@ -96,7 +96,7 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
 
         canvas.DrawRRect(
             RRect.FromRectAndRadius(Rect.FromLTWH(0.5f, 0.5f, Width - 1, Height - 1), 4, 4),
-            global::PixUI.Paint.Shared(new Color(0xFFD8DDE3), PaintStyle.Stroke, 1));
+            global::PixUI.Paint.Shared(MarkdownPalette.CodeBorder, PaintStyle.Stroke, 1));
 
         canvas.Restore();
     }
@@ -233,7 +233,7 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
     {
         canvas.DrawRRect(
             RRect.FromRectAndRadius(rect, 3, 3),
-            global::PixUI.Paint.Shared(new Color(0xFFE2E6EA)));
+            global::PixUI.Paint.Shared(MarkdownPalette.CodeButtonBackground));
         canvas.DrawParagraph(label, rect.Left + 6, rect.Top + 3);
     }
 

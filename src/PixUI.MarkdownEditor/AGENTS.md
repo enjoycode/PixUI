@@ -7,6 +7,7 @@
 ## 项目速览
 
 - 工程 `PixUI.MarkdownEditor.csproj`：net10.0，`RootNamespace=PixUI`，但**所有代码的命名空间统一为 `PixUI.Markdown`**（file-scoped；勿写成 `PixUI.MarkdownEditor`）
+- 配色：绘制色集中于公开静态类 `MarkdownPalette`（宿主可覆写适配暗色主题）；文字颜色/字号仍走 `Theme`；代码高亮色由 TextMateSharp 主题决定
 - 依赖：项目引用 `PixUI`；NuGet `Markdig 1.6.0`（解析/序列化）、`TextMateSharp 3.0.0-preview.1` + `TextMateSharp.Grammars`（代码块高亮）
 - 使用方：`PixUI.Demo`（示例 `Resources/Demos/Other/DemoMarkdownEditor.cs`）、`PixUI.UnitTests`（`Markdown/MarkdownEditorTest.cs`；`Properties/AssemblyInfo.cs` 声明 `InternalsVisibleTo("PixUI.UnitTests")`，测试可直接访问 internal 成员）；已列入 `PixUI.sln`
 
@@ -54,7 +55,12 @@ var toolbar = new MarkdownEditorToolbar(controller);
 
 ```
 PixUI.MarkdownEditor/
-├── MarkdownEditor.cs               # 编辑宿主 Widget：输入分发/布局/绘制/公共命令，~1600 行，改动最频繁
+├── MarkdownEditor.cs               # 编辑宿主 Widget（partial 主体）：字段/构造/布局绘制/块查询与属主缓存
+├── MarkdownEditor.Input.cs         # partial：指针/悬停/焦点/键盘事件分发（剪贴板键、撤销重做键）
+├── MarkdownEditor.Editing.cs       # partial：段落拆分合并、跨块删除、公共命令（Toggle*/Insert*/SetHeading）
+├── MarkdownEditor.Clipboard.cs     # partial：复制/剪切/粘贴分档与插入定位
+├── MarkdownEditor.Document.cs      # partial：SetMarkdown/序列化/块元素增量同步/代码块回调装配
+├── MarkdownEditor.Undo.cs          # partial：RunTrackedEdit 作用域与 ApplyMarkdownEdit/光标快照
 ├── MarkdownEditorController.cs     # WidgetController<MarkdownEditor>：调用方注入编辑器，惰性聚合命令集
 ├── MarkdownEditorDecorator.cs      # FlowDecorator 覆盖层：绘制光标/选区，OnMounted 时挂到 Window.Overlay
 ├── MarkdownSelectionManager.cs     # 活动段落/焦点/段内选区/跨块选区/表格边界光标；IME 矩形换算
@@ -99,7 +105,7 @@ PixUI.MarkdownEditor/
 - `OnPaint`：逐块 `Translate(0, block.Top)` + `block.Paint`，视口外的块跳过；文本绘制统一走 `ParagraphBuilder`/`IParagraph`（与 PixUI.AIChatBox 的 Markdown 渲染同一模式），样式取自 `Theme`（`Theme.FontSize`/`Theme.TextColor` 等）
 - 光标/选区/表格边界光标画在 **Overlay**：`MarkdownEditorDecorator : FlowDecorator<MarkdownEditor>` 在 `OnMounted` 挂到 `Window.Overlay`、`OnUnmounted` 移除，`PaintCore` 裁剪到 `Target.LayoutBounds`；`RepaintSelectionOverlay()` = decorator.Repaint + `UpdateTextInputRect()`
 - IME：`UpdateTextInputRect` 把光标矩形经 `LocalToWindow` 换算后交 `Window.SetTextInputRect`（活动代码块会话优先；表格边界光标定位到表头/尾边缘）
-- **坐标系注意**：块 `Top` 相对编辑器；但表格单元格段落的 `Left/Top` 是**绝对坐标**（含块偏移，见 `MarkdownTableBlockElement.Layout`），绘制/命中时需减 `Top` 还原——改表格相关代码前先确认坐标基准
+- **坐标系统一约定**：所有 `MarkdownParagraphElement` 的 `Left/Top`（含表格单元格、列表项内段落）统一为**编辑器坐标系**，由属主块 Layout 写入（含块偏移）；子类绘制/命中子段落一律经基类 `PaintParagraph`/`PaintParagraphOverlay`/`HitTestParagraph` 换算（内部完成 块坐标系平移 → 段落坐标 的 "- Top"），**禁止在子类内散落手写偏移运算**
 
 ### 4. 输入事件流
 
@@ -178,7 +184,7 @@ PixUI.MarkdownEditor/
 2. 修改文档的编辑操作**必须**包在 `RunTrackedEdit` 里才会进撤销栈；`ApplyMarkdownEdit` 内部已用 `AcceptChanges = false` 防重入，外层不要再包；入口若会修改多个/非相邻顶层块，**必须**显式传 `scopeTopLevelBlocks`（撤销快照按作用域捕获）
 3. 撤销快照/差异 diff 一律以 Markdig `Block` 引用为键，**不要持有 `Markdown*Element` 引用**（元素会被重建）
 4. 失效粒度：内容/结构变化 → `InvalidateTextAndOverlay()`（Relayout + Repaint + overlay）；仅光标/选区/焦点变化 → `RepaintSelectionOverlay()`；不要用全量重布局代替局部重绘
-5. 表格单元格段落的 `Left/Top` 为绝对坐标（见上文坐标系注意）；列表项段落坐标同理需核对属主偏移
+5. 段落 `Left/Top` 统一为编辑器坐标系（见上文坐标系约定）；容器块绘制/命中子段落只经基类 helper，勿手写 `- Top`
 6. `IParagraph` 均需 Dispose（`BuildLabel`/`BuildTextParagraph`/行缓存/预览图片）；新增绘制缓存时同步处理失效与释放
 7. 不支持的块类型靠工厂 `NotSupportedException` 向上传播（粘贴空操作、列表项内容校验依赖它），不要吞掉
 8. 「功能规格」一节为行为规格，改行为后同步更新该节

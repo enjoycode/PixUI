@@ -26,12 +26,13 @@ internal sealed class CodeEditSession
     private const int MaxUndoSteps = 200;
     private const string TabIndentText = "    ";
 
-    private static readonly Color CodeAreaBackground = new(0xFFFFFFFF);
-    private static readonly Color GutterBackground = new(0xFFF3F3F3);
-    private static readonly Color LineNumberColor = new(0xFF606366);
-    private static readonly Color SelectionColor = new(167, 209, 255, 50);
-    private static readonly Color CaretColor = Colors.Black;
-    private static readonly Color DefaultTextColor = new(0xFF000000);
+    // 颜色集中于 MarkdownPalette（动态转发以支持宿主换肤）
+    private static Color CodeAreaBackground => MarkdownPalette.CodeAreaBackground;
+    private static Color GutterBackground => MarkdownPalette.CodeGutterBackground;
+    private static Color LineNumberColor => MarkdownPalette.CodeLineNumber;
+    private static Color SelectionColor => MarkdownPalette.SelectionBackground;
+    private static Color CaretColor => MarkdownPalette.Caret;
+    private static Color DefaultTextColor => MarkdownPalette.CodeText;
 
     private readonly FencedCodeBlock _codeBlock;
     private readonly CodeHighlighter _highlighter;

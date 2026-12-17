@@ -60,8 +60,8 @@ public sealed class MarkdownEditorToolbar : MultiChildWidget<ToolbarItemWidget>,
     {
         if (W <= 0 || H <= 0 || canvas.IsClipEmpty) return;
 
-        canvas.DrawRect(Rect.FromLTWH(0, 0, W, H), global::PixUI.Paint.Shared(new Color(0xFFF4F4F4)));
-        canvas.DrawLine(0, H, W, H, global::PixUI.Paint.Shared(new Color(0xFFD0D0D0)));
+        canvas.DrawRect(Rect.FromLTWH(0, 0, W, H), global::PixUI.Paint.Shared(MarkdownPalette.ToolbarBackground));
+        canvas.DrawLine(0, H, W, H, global::PixUI.Paint.Shared(MarkdownPalette.ToolbarDivider));
         PaintChildren(canvas, area);
     }
 

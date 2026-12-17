@@ -10,11 +10,12 @@ internal sealed class ToolbarHeadingMenu : Popup, IFocusable, IMouseRegion
     private const float PaddingHorizontal = 12;
     private const float CornerRadius = 4;
 
-    private static readonly Color HoverColor = new(0xFFEFEFEF);
-    private static readonly Color CurrentColor = new(0xFFE1E1E1);
-    private static readonly Color BorderColor = new(0xFFD0D0D0);
-    private static readonly Color BackgroundColor = new(0xFFFFFFFF);
-    private static readonly Color DisabledColor = new(0xFFAAAAAA);
+    // 颜色集中于 MarkdownPalette（动态转发以支持宿主换肤）
+    private static Color HoverColor => MarkdownPalette.MenuHover;
+    private static Color CurrentColor => MarkdownPalette.MenuCurrent;
+    private static Color BorderColor => MarkdownPalette.MenuBorder;
+    private static Color BackgroundColor => MarkdownPalette.MenuBackground;
+    private static Color DisabledColor => MarkdownPalette.MenuDisabled;
 
     private readonly ToolbarHeadingDropDown _dropDown;
     private readonly SetHeadingCommand _command;
