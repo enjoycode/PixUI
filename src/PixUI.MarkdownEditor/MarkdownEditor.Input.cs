@@ -88,7 +88,7 @@ public sealed partial class MarkdownEditor
         }
         else
         {
-            SelectionManager.BeginBlockSelection(hitResult.Block, e.Y);
+            SelectionManager.BeginBlockSelection(hitResult.Block, e.Y + ScrollOffsetY);
         }
     }
 
@@ -106,11 +106,12 @@ public sealed partial class MarkdownEditor
         if (e.Buttons != PointerButtons.Left) return;
         var hit = HitTestBlock(e.X, e.Y);
         if (_codeSelectionDragging && _activeCodeBlock is { } draggingBlock &&
-            draggingBlock.TryUpdateEditSelection(e.X, e.Y - draggingBlock.Top))
+            draggingBlock.TryUpdateEditSelection(e.X, e.Y + ScrollOffsetY - draggingBlock.Top))
         {
             RepaintSelectionOverlay();
             return;
         }
+
         if (hit is not { } hitResult) return;
         if (hitResult.Target is MarkdownTaskCheckboxTarget) return;
 
@@ -124,7 +125,7 @@ public sealed partial class MarkdownEditor
         if (paragraph != null)
             SelectionManager.UpdateSelectionOnParagraph(paragraph, hitResult.X, hitResult.Y);
         else
-            SelectionManager.UpdateSelectionOnBlock(hitResult.Block, e.Y);
+            SelectionManager.UpdateSelectionOnBlock(hitResult.Block, e.Y + ScrollOffsetY);
     }
 
     private void OnPointerUp(PointerEvent e)
@@ -332,7 +333,7 @@ public sealed partial class MarkdownEditor
             CloseCodeLanguageMenu);
         _codeLanguageMenu.ShowAt(Rect.FromLTWH(
             origin.X + labelRect.Left,
-            origin.Y + codeBlock.Top + labelRect.Top,
+            origin.Y + codeBlock.Top - ScrollOffsetY + labelRect.Top,
             labelRect.Width,
             labelRect.Height));
     }

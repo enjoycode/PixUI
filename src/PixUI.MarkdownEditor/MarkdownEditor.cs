@@ -18,6 +18,8 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
     private readonly IReadOnlyList<MarkdownBlockElement> _readOnlyBlocks;
     private readonly MarkdownEditorDecorator _decoration;
     private readonly IMarkdownCodePreviewRenderer? _codePreviewRenderer;
+    private readonly ScrollController _scrollController = new(ScrollDirection.Vertical);
+    private float _contentHeight;
     private MarkdownDocument _document = new();
     private Dictionary<MarkdownParagraphElement, MarkdownBlockElement>? _paragraphOwners;
     private Block? _insertAnchorBlock;
@@ -62,18 +64,18 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
 
     internal MarkdownUndoStack UndoStack => _undoStack;
 
-    public override void VisitChildren<TVisitor>(ref TVisitor visitor)
-    {
-    }
+    public override void VisitChildren<TVisitor>(ref TVisitor visitor) { }
 
     public string Markdown { get => SerializeDocument(); set => SetMarkdown(value); }
 
     public MarkdownHitTestResult? HitTestBlock(float x, float y)
     {
+        // y 为视口坐标，block.Top 为内容坐标，先换算为内容坐标再命中
+        var contentY = y + ScrollOffsetY;
         for (var i = _blocks.Count - 1; i >= 0; i--)
         {
             var block = _blocks[i];
-            var hit = block.HitTest(x, y - block.Top);
+            var hit = block.HitTest(x, contentY - block.Top);
             if (hit.HasValue)
                 return hit;
         }
@@ -89,22 +91,37 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
 
     public float ScrollOffsetX => 0;
 
-    public float ScrollOffsetY => 0;
+    public float ScrollOffsetY => _scrollController.OffsetY;
+
+    /// <summary>内容总高度（未受视口夹断），OnLayout 时记录</summary>
+    internal float ContentHeight => _contentHeight;
+
+    private float MaxScrollOffsetY => Math.Max(0, _contentHeight - H);
 
     public Offset OnScroll(float dx, float dy)
     {
         var consumed = Offset.Empty;
         if (dx != 0 || dy != 0)
         {
+            // 指针下的代码块优先滚动（编辑区内部滚动）
             if (!float.IsNaN(_lastPointerX) &&
                 HitTestBlock(_lastPointerX, _lastPointerY) is { Block: MarkdownCodeBlockElement codeBlock } &&
-                codeBlock.IsEditorArea(_lastPointerY - codeBlock.Top))
+                codeBlock.IsEditorArea(_lastPointerY + ScrollOffsetY - codeBlock.Top))
             {
                 consumed = codeBlock.ScrollCode(dx, dy);
                 dx -= consumed.Dx;
                 dy -= consumed.Dy;
             }
 
+            // 本编辑器视口滚动（仅纵向）
+            if (dy != 0)
+            {
+                var self = _scrollController.OnScroll(0, dy, 0, MaxScrollOffsetY);
+                dy -= self.Dy;
+                consumed = new Offset(consumed.Dx + self.Dx, consumed.Dy + self.Dy);
+            }
+
+            // 仍未消费完（已滚到顶/底界）则链式转发给外层可滚动组件
             if (dx != 0 || dy != 0)
             {
                 var outer = FindOuterScrollable();
@@ -158,7 +175,11 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
                 y += ParagraphSpacing;
         }
 
+        _contentHeight = y;
         SetLayoutSize(maxSize.Width, Math.Min(maxSize.Height, y));
+        if (_scrollController.Clamp(0, MaxScrollOffsetY))
+            Repaint();
+        EnsureCaretVisible();
         UpdateTextInputRect();
     }
 
@@ -166,16 +187,17 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
     {
         if (W <= 0 || H <= 0 || canvas.IsClipEmpty) return;
 
+        var offsetY = ScrollOffsetY;
         foreach (var block in _blocks)
         {
-            if (block.Top >= H || block.Top + block.Height <= 0) continue;
+            var top = block.Top - offsetY;
+            if (top >= H || top + block.Height <= 0) continue;
 
             canvas.Save();
-            canvas.Translate(0, block.Top);
+            canvas.Translate(0, top);
             block.Paint(canvas);
             canvas.Restore();
         }
-
     }
 
     internal void PaintOverlay(ICanvas canvas, MarkdownParagraphElement? activeParagraph, bool hasFocus)
@@ -360,8 +382,32 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
 
     internal void RepaintSelectionOverlay()
     {
+        EnsureCaretVisible();
         _decoration.Repaint();
         UpdateTextInputRect();
+    }
+
+    /// <summary>
+    /// 光标跟随滚动：活动光标（段落光标/表格边界光标）离开视口时最小滚动使其回到视口内。
+    /// 代码块内编辑时光标由会话自身内部滚动处理（块本身位置不变），跳过；
+    /// 活动段落尚未重新布局时 TryGetCaretContentRect 返回 false（跳过），待 OnLayout 完成后再跟随。
+    /// </summary>
+    private void EnsureCaretVisible()
+    {
+        if (!SelectionManager.HasFocus || _activeCodeBlock != null) return;
+        if (!SelectionManager.TryGetCaretContentRect(out var caret)) return;
+
+        var offsetY = ScrollOffsetY;
+        var delta = 0f;
+        if (caret.Top < offsetY)
+            delta = caret.Top - offsetY;
+        else if (caret.Bottom > offsetY + H)
+            delta = caret.Bottom - offsetY - H;
+        if (delta == 0) return;
+
+        var consumed = _scrollController.OnScroll(0, delta, 0, MaxScrollOffsetY);
+        if (consumed.Dy != 0)
+            Repaint();
     }
 
     private void UpdateTextInputRect()
@@ -374,10 +420,10 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
         if (_activeCodeBlock is { } codeBlock &&
             codeBlock.TryGetTextInputRect(out var codeRect))
         {
-            // 代码块返回的光标矩形是块局部坐标（y 从 HeaderHeight 起），需加上块 Top 换算为编辑器坐标后再 LocalToWindow，
-            // 否则 IME 候选框会整体偏上一个块 Top（与 PaintOverlay 绘制路径的 Translate(0, block.Top) 同源）
-            var topLeft = LocalToWindow(codeRect.Left, codeBlock.Top + codeRect.Top);
-            var bottomRight = LocalToWindow(codeRect.Right, codeBlock.Top + codeRect.Bottom);
+            // 代码块返回的光标矩形是块局部坐标（y 从 HeaderHeight 起），需加上块 Top 并减去视口滚动偏移
+            // 换算为编辑器视口坐标后再 LocalToWindow，否则 IME 候选框会偏移（与 PaintOverlay 绘制路径的 Translate 同源）
+            var topLeft = LocalToWindow(codeRect.Left, codeBlock.Top + codeRect.Top - ScrollOffsetY);
+            var bottomRight = LocalToWindow(codeRect.Right, codeBlock.Top + codeRect.Bottom - ScrollOffsetY);
             if (bottomRight.X > topLeft.X && bottomRight.Y > topLeft.Y)
                 window.SetTextInputRect(
                     Rect.FromLTWH(topLeft.X, topLeft.Y, bottomRight.X - topLeft.X, bottomRight.Y - topLeft.Y));
@@ -394,5 +440,4 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
         Repaint();
         RepaintSelectionOverlay();
     }
-
 }

@@ -53,6 +53,8 @@ public sealed partial class MarkdownEditor
         _blocks.AddRange(blocks);
         InvalidateBlockOwnerCache();
         _activeCodeBlock = null;
+        // 整体替换文档时重置滚动偏移（内容高度将在下次布局重算）
+        _scrollController.Reset();
 
         _document = document;
         SelectionManager.SetActiveParagraph(GetAllEditableParagraphs().FirstOrDefault());

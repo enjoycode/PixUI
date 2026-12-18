@@ -10,27 +10,30 @@ public sealed class MarkdownSelectionManager
     private SelectionPoint? _selectionFocus;
     private MarkdownCrossBlockSelection? _crossBlockSelection;
     private readonly HashSet<MarkdownBlockElement> _selectedBlocks = [];
+
     private bool _isSelecting;
+
     // 当前实际绘制了选区高亮的段落（替代全量遍历清除）
     private readonly List<MarkdownParagraphElement> _selectionVisuals = [];
 
-    internal MarkdownSelectionManager(MarkdownEditor editor)
-    {
-        _editor = editor;
-    }
+    internal MarkdownSelectionManager(MarkdownEditor editor) { _editor = editor; }
 
     public MarkdownParagraphElement? ActiveParagraph { get; private set; }
     public bool HasFocus { get; private set; }
     public int? CaretPosition => ActiveParagraph?.CaretPosition;
     public int? SelectionStart => ActiveParagraph?.SelectionStart;
     public int? SelectionEnd => ActiveParagraph?.SelectionEnd;
+
     public bool HasSelection =>
         _crossBlockSelection != null ||
         (ActiveParagraph != null && ActiveParagraph.SelectionStart != ActiveParagraph.SelectionEnd);
+
     internal bool HasCrossBlockSelection => _crossBlockSelection != null;
     internal bool IsSelecting => _isSelecting;
+
     internal bool IsSelectingFromBlock(MarkdownBlockElement block) =>
         _isSelecting && _selectionAnchor is { } anchor && ReferenceEquals(anchor.Block, block);
+
     internal MarkdownTableBlockElement? ActiveTableBoundary => _activeTableBoundary;
     internal bool IsTableTailBoundary => _isTableTailBoundary;
 
@@ -68,11 +71,13 @@ public sealed class MarkdownSelectionManager
             if (clearedBoundary) _editor.RepaintSelectionOverlay();
             return;
         }
+
         if (ActiveParagraph is { } oldParagraph)
         {
             oldParagraph.ClearSelection();
             _selectionVisuals.Remove(oldParagraph);
         }
+
         ActiveParagraph = paragraph;
         ActiveParagraphChanged?.Invoke();
         _editor.RepaintSelectionOverlay();
@@ -438,6 +443,7 @@ public sealed class MarkdownSelectionManager
             oldParagraph.ClearSelection();
             _selectionVisuals.Remove(oldParagraph);
         }
+
         ActiveParagraph = paragraph;
     }
 
@@ -501,6 +507,7 @@ public sealed class MarkdownSelectionManager
             if (_editor.MergeParagraphIntoPrevious(paragraph)) return true;
             if (_editor.DeleteEmptyParagraphIntoPrevious(paragraph)) return true;
         }
+
         return clearedBoundary;
     }
 
@@ -605,7 +612,11 @@ public sealed class MarkdownSelectionManager
         return target.MoveCaretToParagraphEdge(toEnd) || changedParagraph || clearedBoundary;
     }
 
-    internal bool TryGetTextInputRect(out Rect rect)
+    /// <summary>
+    /// 光标/表格边界光标在编辑器内容坐标系中的矩形；未聚焦或无光标时返回 false，
+    /// 活动段落尚未布局（坐标不可靠）时同样返回 false，跟随滚动待布局完成后再执行
+    /// </summary>
+    internal bool TryGetCaretContentRect(out Rect rect)
     {
         rect = default;
         if (!HasFocus) return false;
@@ -614,25 +625,35 @@ public sealed class MarkdownSelectionManager
         {
             const float caretWidth = 1.5f;
             var left = IsTableTailBoundary ? Math.Max(0, table.Width - caretWidth) : 0;
-            return TryBuildWindowRect(left, table.Top, caretWidth, table.Height, out rect);
+            rect = Rect.FromLTWH(left, table.Top, caretWidth, table.Height);
+            return true;
         }
 
-        if (ActiveParagraph is not { } paragraph) return false;
+        if (ActiveParagraph is not { } paragraph || paragraph.Height <= 0) return false;
 
         var caret = paragraph.GetCaretRect();
-        return TryBuildWindowRect(
+        rect = Rect.FromLTWH(
             paragraph.Left + caret.Left,
             paragraph.Top + caret.Top,
             caret.Width,
-            caret.Height,
-            out rect);
+            caret.Height);
+        return true;
+    }
+
+    internal bool TryGetTextInputRect(out Rect rect)
+    {
+        rect = default;
+        return TryGetCaretContentRect(out var caretRect) &&
+               TryBuildWindowRect(caretRect.Left, caretRect.Top, caretRect.Width, caretRect.Height, out rect);
     }
 
     private bool TryBuildWindowRect(float left, float top, float width, float height, out Rect rect)
     {
         rect = default;
-        var topLeft = _editor.LocalToWindow(left, top);
-        var bottomRight = _editor.LocalToWindow(left + width, top + height);
+        // LocalToWindow 只处理父级滚动偏移，编辑器自身视口滚动需在此手动扣除（内容坐标 → 视口坐标）
+        var offsetY = _editor.ScrollOffsetY;
+        var topLeft = _editor.LocalToWindow(left, top - offsetY);
+        var bottomRight = _editor.LocalToWindow(left + width, top + height - offsetY);
         if (bottomRight.X <= topLeft.X || bottomRight.Y <= topLeft.Y) return false;
 
         rect = Rect.FromLTWH(topLeft.X, topLeft.Y, bottomRight.X - topLeft.X, bottomRight.Y - topLeft.Y);
@@ -672,7 +693,8 @@ public sealed class MarkdownSelectionManager
         var selection = _crossBlockSelection!;
         var paragraph = toEnd
             ? selection.EndParagraph ?? _editor.GetAllEditableParagraphs()
-                .FirstOrDefault(item => _editor.IndexOfBlock(_editor.FindTopLevelBlock(item)!) > selection.EndBlockIndex)
+                .FirstOrDefault(item =>
+                    _editor.IndexOfBlock(_editor.FindTopLevelBlock(item)!) > selection.EndBlockIndex)
             : selection.StartParagraph ?? _editor.GetAllEditableParagraphs()
                 .Where(item => _editor.IndexOfBlock(_editor.FindTopLevelBlock(item)!) < selection.StartBlockIndex)
                 .LastOrDefault();
