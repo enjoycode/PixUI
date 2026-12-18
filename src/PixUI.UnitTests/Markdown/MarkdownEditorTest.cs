@@ -2935,6 +2935,89 @@ public sealed class MarkdownEditorTest
     }
 
     [Test]
+    public void TableCellAlignmentPositionsContentByColumnDefinition()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | A | B | C |
+                |:---|:---:|---:|
+                | x | x | x |
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var table = (MarkdownTableBlockElement)editor!.Blocks[0];
+            var bodyCells = table.GetEditableParagraphs().Skip(3).ToArray();
+            Assert.That(bodyCells, Has.Length.EqualTo(3));
+
+            Assert.That(bodyCells[0].TextAlign, Is.EqualTo(TextAlign.Left));
+            Assert.That(bodyCells[1].TextAlign, Is.EqualTo(TextAlign.Center));
+            Assert.That(bodyCells[2].TextAlign, Is.EqualTo(TextAlign.Right));
+
+            // 对齐发生在段落内部（排版后 glyph 位置），首字符光标矩形依次右移
+            var leftEdge = bodyCells[0].GetCaretRect().Left;
+            var centerEdge = bodyCells[1].GetCaretRect().Left;
+            var rightEdge = bodyCells[2].GetCaretRect().Left;
+            Assert.That(leftEdge, Is.EqualTo(0f).Within(0.5f));
+            Assert.That(centerEdge, Is.GreaterThan(leftEdge + 5f));
+            Assert.That(rightEdge, Is.GreaterThan(centerEdge + 5f));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void TableColumnDefinitionWidthsSplitColumnsProportionally()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | A | B |
+                | --- | --- |
+                | 1 | 2 |
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var table = (MarkdownTableBlockElement)editor!.Blocks[0];
+
+            // 模拟 AST 显式相对列宽（Markdig grid 表格/手动构造场景）
+            var tableBlock = (Table)editor.Blocks[0].Block;
+            Assert.That(tableBlock.ColumnDefinitions, Has.Count.EqualTo(2));
+            tableBlock.ColumnDefinitions[0].Width = 0.25f;
+            tableBlock.ColumnDefinitions[1].Width = 0.75f;
+            editor.Relayout();
+            app.Pump();
+
+            var bodyCells = table.GetEditableParagraphs().Skip(2).ToArray();
+            var first = bodyCells[0];
+            var second = bodyCells[1];
+            Assert.That(first.Left, Is.EqualTo(6f).Within(0.01f));
+            Assert.That(second.Left, Is.EqualTo(86f).Within(0.1f));
+            Assert.That(first.Width, Is.EqualTo(68f).Within(0.1f));   // 80 - 2*CellPadding
+            Assert.That(second.Width, Is.EqualTo(228f).Within(0.1f)); // 240 - 2*CellPadding
+
+            using var picture = app.Window.CapturePicture();
+            Assert.That(picture.CullRect.Width, Is.EqualTo(320));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
     public void TaskCheckboxUndoRestoresWhenActiveParagraphElsewhere()
     {
         MarkdownEditor? editor = null;

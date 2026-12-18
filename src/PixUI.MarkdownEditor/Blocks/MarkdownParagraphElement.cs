@@ -17,6 +17,7 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     private IParagraph? _paragraph;
     private float _availableWidth;
     private float _laidOutWidth = -1f;
+    private TextAlign _textAlign = TextAlign.Left;
     private string? _textCache;
     private int[]? _textElementStarts;
     private int _caretPosition;
@@ -40,6 +41,21 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     public int SelectionStart => _selectionStart;
     public int SelectionEnd => _selectionEnd;
     internal float Left { get; set; }
+
+    /// <summary>
+    /// 段落内各行水平对齐（表格按列 ColumnDefinitions.Alignment 写入；默认左对齐，
+    /// 变化时重建排版，命中/光标矩形随对齐位置自动正确）
+    /// </summary>
+    internal TextAlign TextAlign
+    {
+        get => _textAlign;
+        set
+        {
+            if (_textAlign == value) return;
+            _textAlign = value;
+            RebuildParagraphLayout();
+        }
+    }
 
     public override void Layout(float availableWidth)
     {
@@ -436,6 +452,7 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
         using var defaultStyle = CreateTextStyle(InlineFormat.None, null, _headingLevel);
         paragraphStyle.TextStyle = defaultStyle;
         paragraphStyle.Height = 1;
+        paragraphStyle.TextAlign = _textAlign;
 
         using var builder = ParagraphBuilder.Create(paragraphStyle);
         foreach (var run in _runs)

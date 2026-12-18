@@ -27,7 +27,7 @@
 使用块级元素封装 Markdig 原始的Node, 自定义绘制，自定义HitTest, **不要用Widget来实现** 太重量不利于大文档。
 
 - [x] MarkdownParagraphElement（标题块 HeadingBlock 同样复用，按级别放大字号并加粗渲染）
-- [x] MarkdownTableBlockElement（单元格中的段落复用 MarkdownParagraphElement）
+- [x] MarkdownTableBlockElement（单元格中的段落复用 MarkdownParagraphElement；列宽按 `Table.ColumnDefinitions.Width` 相对分配——要求所有列均为正值，否则等宽；单元格内容按列 `Alignment`（`:---`/`:---:`/`---:`）经段落 `TextAlign` 水平对齐，对齐偏移在段落排版内部生效，不改段落 `Left`）
 - [x] MarkdownListBlockElement（列表项与嵌套子列表中的段落复用 MarkdownParagraphElement）
 - [x] MarkdownCodeBlockElement（围栏代码块：内嵌 CodeEditSession 行内编辑，提供 Copy 按钮与 mermaid 预览切换）
 

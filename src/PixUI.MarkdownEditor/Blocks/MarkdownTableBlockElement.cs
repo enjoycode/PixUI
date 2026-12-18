@@ -11,6 +11,10 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
     private readonly Table _table;
     private readonly List<TableRowLayout> _rows = [];
     private int _columnCount;
+    // 列几何/对齐：每次 Layout 依据 Table.ColumnDefinitions 重算（相对宽度不足时退化为等宽）
+    private float[] _columnWidths = [];
+    private float[] _columnOffsets = [];
+    private TextAlign[] _columnAligns = [];
 
     public MarkdownTableBlockElement(Table table) : base(table)
     {
@@ -23,7 +27,7 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
         Width = availableWidth;
         _columnCount = Math.Max(1, Math.Max(_table.ColumnDefinitions.Count,
             _rows.Select(row => row.Cells.Count).DefaultIfEmpty().Max()));
-        var cellWidth = Math.Max(1, availableWidth / _columnCount);
+        ComputeColumns(availableWidth);
         var rowTop = 0f;
 
         foreach (var row in _rows)
@@ -32,11 +36,14 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
             for (var column = 0; column < row.Cells.Count; column++)
             {
                 var cell = row.Cells[column];
+                var innerWidth = Math.Max(1, _columnWidths[column] - CellPadding * 2);
+                var align = _columnAligns[column];
                 var contentHeight = 0f;
                 foreach (var paragraph in cell.Paragraphs)
                 {
-                    paragraph.Layout(Math.Max(1, cellWidth - CellPadding * 2));
-                    paragraph.Left = column * cellWidth + CellPadding;
+                    paragraph.TextAlign = align;
+                    paragraph.Layout(innerWidth);
+                    paragraph.Left = _columnOffsets[column] + CellPadding;
                     paragraph.Top = Top + rowTop + CellPadding + contentHeight;
                     contentHeight += paragraph.Height + ParagraphSpacing;
                 }
@@ -56,7 +63,7 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
     public override void Paint(ICanvas canvas)
     {
         const float half = BorderWidth / 2f;
-        var cellWidth = Width / _columnCount;
+        EnsureColumns();
         var borderPaint = global::PixUI.Paint.Shared(MarkdownPalette.TableBorder, PaintStyle.Stroke, BorderWidth);
 
         var y = 0f;
@@ -65,7 +72,7 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
             for (var column = 0; column < _columnCount; column++)
             {
                 if (row.IsHeader)
-                    canvas.DrawRect(Rect.FromLTWH(column * cellWidth, y, cellWidth, row.Height),
+                    canvas.DrawRect(Rect.FromLTWH(_columnOffsets[column], y, _columnWidths[column], row.Height),
                         global::PixUI.Paint.Shared(MarkdownPalette.TableHeaderBackground));
 
                 if (column >= row.Cells.Count) continue;
@@ -81,7 +88,7 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
         // 内部网格线各绘制一次：以分界坐标为中心线，向两侧各溢出半个线宽落入相邻单元格
         for (var column = 1; column < _columnCount; column++)
         {
-            var x = column * cellWidth;
+            var x = _columnOffsets[column];
             canvas.DrawLine(x, 0, x, Height, borderPaint);
         }
 
@@ -186,8 +193,17 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
         if (x < 0 || x > Width || y < 0 || y > Height)
             return null;
 
-        var cellWidth = Width / _columnCount;
-        var column = Math.Min(_columnCount - 1, (int)(x / cellWidth));
+        EnsureColumns();
+        var column = _columnCount - 1;
+        for (var c = 0; c < _columnCount; c++)
+        {
+            if (x < _columnOffsets[c] + _columnWidths[c])
+            {
+                column = c;
+                break;
+            }
+        }
+
         var rowTop = 0f;
         foreach (var row in _rows)
         {
@@ -235,6 +251,70 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
             _rows.Add(rowLayout);
         }
     }
+
+    private void EnsureColumns()
+    {
+        if (_columnWidths.Length != _columnCount)
+            ComputeColumns(Math.Max(1, Width));
+    }
+
+    private void ComputeColumns(float availableWidth)
+    {
+        var columns = _columnCount;
+        if (_columnWidths.Length != columns)
+        {
+            _columnWidths = new float[columns];
+            _columnOffsets = new float[columns];
+            _columnAligns = new TextAlign[columns];
+        }
+
+        var definitions = _table.ColumnDefinitions;
+
+        // 仅当每列都给出正的相对宽度（Markdig 表格 AST 显式 Width）时按比例分配列宽，否则等宽
+        var proportional = definitions.Count >= columns;
+        float total = 0;
+        if (proportional)
+        {
+            for (var c = 0; c < columns; c++)
+            {
+                if (definitions[c].Width <= 0)
+                {
+                    proportional = false;
+                    break;
+                }
+
+                total += definitions[c].Width;
+            }
+        }
+
+        for (var c = 0; c < columns; c++)
+        {
+            _columnWidths[c] = proportional
+                ? availableWidth * definitions[c].Width / total
+                : availableWidth / columns;
+            _columnAligns[c] = c < definitions.Count
+                ? ToTextAlign(definitions[c].Alignment)
+                : TextAlign.Left;
+        }
+
+        // 尾列吸收累计误差，保证网格线右缘与表宽一致
+        var x = 0f;
+        for (var c = 0; c < columns; c++)
+        {
+            _columnOffsets[c] = x;
+            x += _columnWidths[c];
+        }
+
+        if (columns > 0)
+            _columnWidths[columns - 1] = Math.Max(1, availableWidth - _columnOffsets[columns - 1]);
+    }
+
+    private static TextAlign ToTextAlign(TableColumnAlign? align) => align switch
+    {
+        TableColumnAlign.Center => TextAlign.Center,
+        TableColumnAlign.Right => TextAlign.Right,
+        _ => TextAlign.Left,
+    };
 
     private sealed class TableRowLayout(bool isHeader)
     {
