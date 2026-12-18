@@ -3176,7 +3176,7 @@ public sealed class MarkdownEditorTest
             var second = bodyCells[1];
             Assert.That(first.Left, Is.EqualTo(6f).Within(0.01f));
             Assert.That(second.Left, Is.EqualTo(86f).Within(0.1f));
-            Assert.That(first.Width, Is.EqualTo(68f).Within(0.1f));   // 80 - 2*CellPadding
+            Assert.That(first.Width, Is.EqualTo(68f).Within(0.1f)); // 80 - 2*CellPadding
             Assert.That(second.Width, Is.EqualTo(228f).Within(0.1f)); // 240 - 2*CellPadding
 
             using var picture = app.Window.CapturePicture();
@@ -3336,6 +3336,58 @@ public sealed class MarkdownEditorTest
             var empty = (MarkdownCodeBlockElement)editor.Blocks[0];
             Assert.That(empty.Height,
                 Is.EqualTo(header + CodeEditSession.ContentHeight(1)).Within(0.01f));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void CodeBlockDeleteWithHighlightLanguageDoesNotThrow()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                ```csharp
+                ```
+                """),
+            width: 360,
+            height: 220);
+
+        try
+        {
+            app.Pump();
+            var codeBlock = (MarkdownCodeBlockElement)editor!.Blocks[0];
+
+            // 激活代码块编辑并输入关键字：csharp 有语法高亮，token 走行级缓存
+            app.Window.PointerDown(100, codeBlock.Top + 40);
+            app.Window.PointerUp(100, codeBlock.Top + 40);
+            var session = codeBlock.Session!;
+            app.Window.InputText("public");
+            app.Pump();
+            Assert.That(codeBlock.CodeSource, Is.EqualTo("public"));
+
+            // 行内退格：回归测试，SetCaret 必须在 InvalidateFrom/InvalidateCacheFrom 之后，
+            // 否则 EnsureCaretVisible 以旧 token 的 span 截取新文本会抛 ArgumentOutOfRange
+            app.Window.KeyDown(Keys.Back);
+            app.Pump();
+            Assert.That(codeBlock.CodeSource, Is.EqualTo("publi"));
+
+            // Home 到行首 + 前向删除（覆盖 DeleteForward 的同一顺序约束）
+            app.Window.KeyDown(Keys.Home);
+            app.Window.KeyDown(Keys.Delete);
+            app.Pump();
+            Assert.That(codeBlock.CodeSource, Is.EqualTo("ubli"));
+
+            // 全选后删除（覆盖 DeleteSelectionCore 的同一顺序约束）
+            app.Window.KeyDown(Keys.Control | Keys.A);
+            app.Window.KeyDown(Keys.Back);
+            app.Pump();
+            Assert.That(codeBlock.CodeSource, Is.EqualTo(string.Empty));
+            Assert.That(session.CaretLine, Is.EqualTo(0));
+            Assert.That(session.CaretColumn, Is.EqualTo(0));
         }
         finally
         {

@@ -380,9 +380,10 @@ internal sealed class CodeEditSession
         _lines[startLine] = _lines[startLine][..startCol] + _lines[endLine][endCol..];
         if (endLine > startLine)
             _lines.RemoveRange(startLine + 1, endLine - startLine);
-        SetCaret(startLine, startCol);
+        // 必须先失效 token/段落缓存再 SetCaret：EnsureCaretVisible 会以旧 token 的 span 截取新文本，导致越界
         _highlighter.InvalidateFrom(startLine);
         InvalidateCacheFrom(startLine);
+        SetCaret(startLine, startCol);
         WriteBackToBlock();
         _onChanged();
         return true;
@@ -399,10 +400,11 @@ internal sealed class CodeEditSession
             var mergeable = CaretColumn - from == 1;
             PushUndoIfNeeded(mergeable);
             _lines[CaretLine] = text[..from] + text[CaretColumn..];
-            SetCaret(CaretLine, from);
-            _undoGroupOpen = mergeable;
+            // 必须先失效 token/段落缓存再 SetCaret：EnsureCaretVisible 会以旧 token 的 span 截取新文本，导致越界
             _highlighter.InvalidateFrom(CaretLine);
             InvalidateCacheFrom(CaretLine);
+            SetCaret(CaretLine, from);
+            _undoGroupOpen = mergeable;
             WriteBackToBlock();
             _onChanged();
             return true;
@@ -415,10 +417,11 @@ internal sealed class CodeEditSession
             _lines[CaretLine - 1] = previous + _lines[CaretLine];
             _lines.RemoveAt(CaretLine);
             CaretLine--;
-            SetCaret(CaretLine, previous.Length);
-            _undoGroupOpen = false;
+            // 必须先失效 token/段落缓存再 SetCaret：EnsureCaretVisible 会以旧 token 的 span 截取新文本，导致越界
             _highlighter.InvalidateFrom(CaretLine);
             InvalidateCacheFrom(CaretLine);
+            SetCaret(CaretLine, previous.Length);
+            _undoGroupOpen = false;
             WriteBackToBlock();
             _onChanged();
             return true;
@@ -438,10 +441,11 @@ internal sealed class CodeEditSession
             var mergeable = to - CaretColumn == 1;
             PushUndoIfNeeded(mergeable);
             _lines[CaretLine] = text[..CaretColumn] + text[to..];
-            SetCaret(CaretLine, CaretColumn);
-            _undoGroupOpen = mergeable;
+            // 必须先失效 token/段落缓存再 SetCaret：EnsureCaretVisible 会以旧 token 的 span 截取新文本，导致越界
             _highlighter.InvalidateFrom(CaretLine);
             InvalidateCacheFrom(CaretLine);
+            SetCaret(CaretLine, CaretColumn);
+            _undoGroupOpen = mergeable;
             WriteBackToBlock();
             _onChanged();
             return true;
@@ -452,10 +456,11 @@ internal sealed class CodeEditSession
             PushUndoIfNeeded(false);
             _lines[CaretLine] += _lines[CaretLine + 1];
             _lines.RemoveAt(CaretLine + 1);
-            SetCaret(CaretLine, CaretColumn);
-            _undoGroupOpen = false;
+            // 必须先失效 token/段落缓存再 SetCaret：EnsureCaretVisible 会以旧 token 的 span 截取新文本，导致越界
             _highlighter.InvalidateFrom(CaretLine);
             InvalidateCacheFrom(CaretLine);
+            SetCaret(CaretLine, CaretColumn);
+            _undoGroupOpen = false;
             WriteBackToBlock();
             _onChanged();
             return true;
@@ -936,5 +941,9 @@ internal sealed class CodeEditSession
     }
 
     private readonly record struct UndoSnapshot(
-        string[] Lines, int CaretLine, int CaretColumn, int AnchorLine, int AnchorCol);
+        string[] Lines,
+        int CaretLine,
+        int CaretColumn,
+        int AnchorLine,
+        int AnchorCol);
 }
