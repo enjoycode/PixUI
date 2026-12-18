@@ -374,8 +374,10 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
         if (_activeCodeBlock is { } codeBlock &&
             codeBlock.TryGetTextInputRect(out var codeRect))
         {
-            var topLeft = LocalToWindow(codeRect.Left, codeRect.Top);
-            var bottomRight = LocalToWindow(codeRect.Right, codeRect.Bottom);
+            // 代码块返回的光标矩形是块局部坐标（y 从 HeaderHeight 起），需加上块 Top 换算为编辑器坐标后再 LocalToWindow，
+            // 否则 IME 候选框会整体偏上一个块 Top（与 PaintOverlay 绘制路径的 Translate(0, block.Top) 同源）
+            var topLeft = LocalToWindow(codeRect.Left, codeBlock.Top + codeRect.Top);
+            var bottomRight = LocalToWindow(codeRect.Right, codeBlock.Top + codeRect.Bottom);
             if (bottomRight.X > topLeft.X && bottomRight.Y > topLeft.Y)
                 window.SetTextInputRect(
                     Rect.FromLTWH(topLeft.X, topLeft.Y, bottomRight.X - topLeft.X, bottomRight.Y - topLeft.Y));

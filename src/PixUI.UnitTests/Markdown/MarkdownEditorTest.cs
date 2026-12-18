@@ -19,49 +19,6 @@ public sealed class MarkdownEditorTest
     }
 
     [Test]
-    public void EditsFormattedParagraphAndCreatesParagraphOnReturnAtEnd()
-    {
-        MarkdownEditor? editor = null;
-        var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor(new MarkdownEditorController(), "Hello **world**"),
-            width: 320,
-            height: 200);
-
-        try
-        {
-            app.Pump();
-            Assert.That(app.Window.Overlay.FindEntry(w => w is FlowDecorator<MarkdownEditor>), Is.Not.Null);
-            Assert.That(editor!.Blocks, Has.Count.EqualTo(1));
-            Assert.That(((MarkdownParagraphElement)editor.Blocks[0]).Text, Is.EqualTo("Hello world"));
-            Assert.That(editor.HitTestBlock(20, 8)?.Block, Is.SameAs(editor.Blocks[0]));
-
-            app.Window.PointerDown(319, 8);
-            app.Window.InputText("!");
-            app.Pump();
-
-            var firstParagraph = (MarkdownParagraphElement)editor.Blocks[0];
-            Assert.That(firstParagraph.Text, Is.EqualTo("Hello world!"));
-            Assert.That(editor.Markdown, Does.Contain("**world!**"));
-
-            app.Window.KeyDown(Keys.Return);
-            app.Pump();
-            Assert.That(editor.Blocks, Has.Count.EqualTo(2));
-            Assert.That(((MarkdownParagraphElement)editor.Blocks[1]).Text, Is.Empty);
-
-            app.Window.InputText("next");
-            app.Pump();
-            Assert.That(((MarkdownParagraphElement)editor.Blocks[1]).Text, Is.EqualTo("next"));
-
-            using var picture = app.Window.CapturePicture();
-            Assert.That(picture.CullRect.Width, Is.EqualTo(320));
-        }
-        finally
-        {
-            app.Dispose();
-        }
-    }
-
-    [Test]
     public void ReturnSplitsFormattedTopLevelParagraphAtCaret()
     {
         MarkdownEditor? editor = null;
@@ -128,6 +85,49 @@ public sealed class MarkdownEditorTest
             app.Window.KeyDown(Keys.Back);
             app.Pump();
             Assert.That(paragraph.Text, Does.Not.StartWith("Select"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void EditsFormattedParagraphAndCreatesParagraphOnReturnAtEnd()
+    {
+        MarkdownEditor? editor = null;
+
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), "Hello **world**"),
+            width: 320,
+            height: 200);
+        try
+        {
+            app.Pump();
+            Assert.That(app.Window.Overlay.FindEntry(w => w is FlowDecorator<MarkdownEditor>), Is.Not.Null);
+            Assert.That(editor!.Blocks, Has.Count.EqualTo(1));
+            Assert.That(((MarkdownParagraphElement)editor.Blocks[0]).Text, Is.EqualTo("Hello world"));
+            Assert.That(editor.HitTestBlock(20, 8)?.Block, Is.SameAs(editor.Blocks[0]));
+
+            app.Window.PointerDown(319, 8);
+            app.Window.InputText("!");
+            app.Pump();
+
+            var firstParagraph = (MarkdownParagraphElement)editor.Blocks[0];
+            Assert.That(firstParagraph.Text, Is.EqualTo("Hello world!"));
+            Assert.That(editor.Markdown, Does.Contain("**world!**"));
+
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+            Assert.That(editor.Blocks, Has.Count.EqualTo(2));
+            Assert.That(((MarkdownParagraphElement)editor.Blocks[1]).Text, Is.Empty);
+
+            app.Window.InputText("next");
+            app.Pump();
+            Assert.That(((MarkdownParagraphElement)editor.Blocks[1]).Text, Is.EqualTo("next"));
+
+            using var picture = app.Window.CapturePicture();
+            Assert.That(picture.CullRect.Width, Is.EqualTo(320));
         }
         finally
         {
@@ -2901,6 +2901,63 @@ public sealed class MarkdownEditorTest
             var paragraphTop = editor.LocalToWindow(0, splitParagraph!.Top).Y;
             var paragraphBottom = editor.LocalToWindow(0, splitParagraph.Top + splitParagraph.Height).Y;
             Assert.That(app.Window.LastTextInputRect!.Value.Top, Is.InRange(paragraphTop, paragraphBottom));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void TextInputRectFollowsCaretInsideCodeBlock()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                p1
+
+                p2
+
+                p3
+
+                p4
+
+                p5
+
+                ```text
+                aa
+                bb
+                cc
+                ```
+                """),
+            width: 320,
+            height: 320);
+
+        try
+        {
+            app.Pump();
+            var codeBlock = (MarkdownCodeBlockElement)editor!.Blocks[^1];
+            // 点击代码块第二行：上方 5 个段落保证 block.Top 足够大，缺失块偏移时 IME 矩形会跑出代码块范围
+            var clickY = codeBlock.Top + MarkdownCodeBlockElement.HeaderHeight + 24;
+            app.Window.PointerDown(100, clickY);
+            app.Window.PointerUp(100, clickY);
+            app.Pump();
+
+            Assert.That(codeBlock.Session, Is.Not.Null);
+            Assert.That(codeBlock.Session!.CaretLine, Is.EqualTo(1));
+            Assert.That(app.Window.LastTextInputRect, Is.Not.Null);
+
+            var codeTop = editor.LocalToWindow(0, codeBlock.Top).Y;
+            var codeBottom = editor.LocalToWindow(0, codeBlock.Top + codeBlock.Height).Y;
+            Assert.That(app.Window.LastTextInputRect!.Value.Top, Is.InRange(codeTop, codeBottom));
+
+            var before = app.Window.LastTextInputRect!.Value.Top;
+            app.Window.KeyDown(Keys.Down);
+            app.Pump();
+
+            Assert.That(codeBlock.Session!.CaretLine, Is.EqualTo(2));
+            Assert.That(app.Window.LastTextInputRect!.Value.Top, Is.GreaterThan(before));
         }
         finally
         {
