@@ -41,6 +41,8 @@
 
 Undo/Redo 参考 `PixUI.CodeEditor` 的 UndoStack 机制：每次编辑事务（文本输入、前进/后退删除、段落拆分/合并、块插入、格式切换、任务列表勾选、跨块删除）记录一个复合快照操作（顶层块结构、容器子块、段落 runs、光标），`Ctrl+Z`/`Ctrl+Y`（macOS 为 `Cmd+Z`/`Cmd+Y`）触发撤销/重做，重做另支持 `Ctrl/Cmd+Shift+Z`；代码块内的文字编辑由 `CodeEditSession` 自带的撤销栈处理，不纳入外层历史；设置 `Markdown` 属性整体替换文档会清空撤销历史。
 
+内容超出视口时编辑器自带**垂直视口滚动**（块 `Top` 保持内容坐标不变）：`OnScroll` 按三级链式消费——指针下代码块内部滚动 → 本编辑器视口滚动（夹紧到 `[0, 内容总高 - 视口高]`）→ 余量转发外层 `IScrollable`；光标跟随滚动：活动光标（段落光标/表格边界光标）离开视口时 `EnsureCaretVisible` 最小滚动使其可见（新建段落尚未布局时跳过，待 `OnLayout` 完成后跟随；代码块内光标由会话自身滚动处理）；`SetMarkdown` 整体换文档时偏移归零；滚动条暂不显示（`ShowScrollBar.Never`，纯滚轮）。
+
 ### 使用示例
 
 ```csharp
@@ -101,15 +103,15 @@ PixUI.MarkdownEditor/
 
 ### 3. 布局、绘制与 Overlay 光标
 
-- `OnLayout`：块纵向堆叠（间距 `ParagraphSpacing = 8`），`block.Top = y` → `block.Layout(maxSize.Width)`；自身高度取内容总高（受 maxSize 夹断）；`MarkdownParagraphElement.Layout` 在宽度未变且内容未变时复用既有 `IParagraph`（击键仅重排被编辑段本身）
-- `OnPaint`：逐块 `Translate(0, block.Top)` + `block.Paint`，视口外的块跳过；文本绘制统一走 `ParagraphBuilder`/`IParagraph`（与 PixUI.AIChatBox 的 Markdown 渲染同一模式），样式取自 `Theme`（`Theme.FontSize`/`Theme.TextColor` 等）
-- 光标/选区/表格边界光标画在 **Overlay**：`MarkdownEditorDecorator : FlowDecorator<MarkdownEditor>` 在 `OnMounted` 挂到 `Window.Overlay`、`OnUnmounted` 移除，`PaintCore` 裁剪到 `Target.LayoutBounds`；`RepaintSelectionOverlay()` = decorator.Repaint + `UpdateTextInputRect()`
-- IME：`UpdateTextInputRect` 把光标矩形经 `LocalToWindow` 换算后交 `Window.SetTextInputRect`（活动代码块会话优先；表格边界光标定位到表头/尾边缘）
-- **坐标系统一约定**：所有 `MarkdownParagraphElement` 的 `Left/Top`（含表格单元格、列表项内段落）统一为**编辑器坐标系**，由属主块 Layout 写入（含块偏移）；子类绘制/命中子段落一律经基类 `PaintParagraph`/`PaintParagraphOverlay`/`HitTestParagraph` 换算（内部完成 块坐标系平移 → 段落坐标 的 "- Top"），**禁止在子类内散落手写偏移运算**
+- `OnLayout`：块纵向堆叠（间距 `ParagraphSpacing = 8`），`block.Top = y`（内容坐标）→ `block.Layout(maxSize.Width)`；记录夹断前内容总高 `_contentHeight`（`internal ContentHeight` 供测试），自身高度取 `min(maxSize.Height, 内容总高)`；随后夹紧滚动偏移（内容变短时收回）并执行光标跟随 `EnsureCaretVisible`、刷新 IME 矩形；`MarkdownParagraphElement.Layout` 在宽度未变且内容未变时复用既有 `IParagraph`（击键仅重排被编辑段本身）
+- `OnPaint`：逐块 `Translate(0, block.Top - ScrollOffsetY)` + `block.Paint`，完全滚出视口的块跳过（剔除同样按视口坐标）；文本绘制统一走 `ParagraphBuilder`/`IParagraph`（与 PixUI.AIChatBox 的 Markdown 渲染同一模式），样式取自 `Theme`（`Theme.FontSize`/`Theme.TextColor` 等）
+- 光标/选区/表格边界光标画在 **Overlay**：`MarkdownEditorDecorator : FlowDecorator<MarkdownEditor>` 在 `OnMounted` 挂到 `Window.Overlay`、`OnUnmounted` 移除，`PaintCore` 先按视口坐标裁剪到 `Target.LayoutBounds` 再平移 `-ScrollOffsetY` 转内容坐标绘制（光标/选区/跨块选择/表格边界光标单点跟随滚动）；`RepaintSelectionOverlay()` = `EnsureCaretVisible` + decorator.Repaint + `UpdateTextInputRect()`
+- IME：`UpdateTextInputRect`/`TryBuildWindowRect` 将内容坐标显式减去 `ScrollOffsetY` 后经 `LocalToWindow` 换算交 `Window.SetTextInputRect`——`LocalToWindow` 只处理**父级**滚动偏移、不含自身 `IScrollable` 偏移，必须手动扣除（活动代码块会话优先；表格边界光标定位到表头/尾边缘）
+- **坐标系统一约定**：所有 `MarkdownParagraphElement` 的 `Left/Top`（含表格单元格、列表项内段落）统一为**编辑器坐标系（内容坐标，不随滚动变化）**，由属主块 Layout 写入（含块偏移）；视口坐标 ↔ 内容坐标只在少数出入口换算——`HitTestBlock`（入口 `+ScrollOffsetY`）、指针分发中按内容坐标比较的调用（`BeginBlockSelection`/`UpdateSelectionOnBlock`/代码选区拖动 `+ScrollOffsetY`）、`OnPaint`/装饰器/IME（`-ScrollOffsetY`）；子类绘制/命中子段落一律经基类 `PaintParagraph`/`PaintParagraphOverlay`/`HitTestParagraph` 换算（内部完成 块坐标系平移 → 段落坐标 的 "- Top"），**禁止在子类内散落手写偏移运算**
 
 ### 4. 输入事件流
 
-- 宿主实现 `IMouseRegion`（`MouseRegion(opaque: false)` + `GetHoverCursor` 回调）、`IFocusable`（`FocusNode`）、`IScrollable`（`ShowScrollBar.Never`）
+- 宿主实现 `IMouseRegion`（`MouseRegion(opaque: false)` + `GetHoverCursor` 回调）、`IFocusable`（`FocusNode`）、`IScrollable`（`ShowScrollBar.Never`；`OnScroll` 消费链 = 指针下代码块内部滚动 → 本编辑器视口滚动 → 余量链式转发外层 `IScrollable`，滚轮后框架 `AfterScrollDone` 自动重做命中刷新 hover）
 - PointerDown 分发顺序：代码块按钮（Copy/Preview）→ 任务勾选框 → 代码编辑区（`TryBeginEdit`，置 `_activeCodeBlock`）→ 段落（`SelectionManager.BeginSelection`）→ 其余块整块选择（`BeginBlockSelection`）；PointerMove 按命中目标更新选区或代码选区拖动，PointerUp 结束
 - KeyDown 处理顺序：活动代码块（`HandleEditKeyDown`，Escape 退出代码块）→ 剪贴板键（Ctrl/Cmd+C/X/V）→ 撤销重做（Ctrl/Cmd+Z/Y，Ctrl/Cmd+Shift+Z 重做）→ 编辑键（Back/Delete/方向键/Home/End/Enter；Shift+Enter 先在容器内插段、失败再走普通插段）
 - 获焦时若无活动段落则自动选中第一个可编辑段落，并 `StartTextInput`/`StopTextInput` 跟随焦点
@@ -170,7 +172,7 @@ PixUI.MarkdownEditor/
 
 ## 测试
 
-- 位置：`PixUI.UnitTests/Markdown/`，按主题拆分为 9 个文件（NUnit，共 81 个用例）：核心 `MarkdownEditorTest.cs` + `Toolbar`/`Heading`/`CodeBlock`/`Clipboard`/`List`/`Table`/`UndoRedo`/`TextInputRect` 八个主题文件；新增测试按主题归入对应文件
+- 位置：`PixUI.UnitTests/Markdown/`，按主题拆分为 10 个文件（NUnit）：核心 `MarkdownEditorTest.cs` + `Toolbar`/`Heading`/`CodeBlock`/`Clipboard`/`List`/`Table`/`UndoRedo`/`TextInputRect`/`Scroll` 九个主题文件；新增测试按主题归入对应文件
 - 模式：`HeadlessApplication.Run(() => editor, width, height)` 建无头窗口 → `app.Pump()` 驱动帧 → `app.Window.PointerDown/MovePointer/KeyDown/InputText` 模拟输入 → 断言 `editor.Markdown`/`Blocks`/`SelectionManager` → `app.Window.CapturePicture()` 渲染冒烟 → `app.Window.LastTextInputRect` 验证 IME 矩形
 - `SetUp` 中 `Render.Init(new SkiaRender())`（Backend 为空时）；每个用例 `finally { app.Dispose(); }`
 - 运行（**只跑相关测试验证**，不要全量跑）：IDE `test_run_start --paths`（改过的测试文件必须加进，否则可能跑旧构建）或 `--fullyQualifiedNames` 指定 → `test_run_state --sessionId` 取结果（`summary.allPassed`，失败用例含异常堆栈）；命令行兜底 `dotnet test PixUI.UnitTests\PixUI.UnitTests.csproj --filter "FullyQualifiedName~PixUI.UnitTests.Markdown.MarkdownEditor"`
