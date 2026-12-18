@@ -5,6 +5,12 @@ namespace PixUI.Markdown;
 /// </summary>
 public sealed partial class MarkdownEditor
 {
+    private CodeLanguageMenu? _codeLanguageMenu;
+
+    internal bool IsCodeLanguageMenuOpen => _codeLanguageMenu != null;
+
+    internal CodeLanguageMenu? ActiveCodeLanguageMenu => _codeLanguageMenu;
+
     private void OnPointerDown(PointerEvent e)
     {
         if (e.Buttons != PointerButtons.Left) return;
@@ -35,6 +41,9 @@ public sealed partial class MarkdownEditor
                     DeactivateActiveCodeBlock();
                     Relayout();
                     Repaint();
+                    break;
+                case MarkdownCodeBlockAction.SelectLanguage:
+                    ShowCodeLanguageMenu(codeBlock);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(action), action, null);
@@ -301,5 +310,39 @@ public sealed partial class MarkdownEditor
             default:
                 return false;
         }
+    }
+
+    private void ShowCodeLanguageMenu(MarkdownCodeBlockElement codeBlock)
+    {
+        CloseCodeLanguageMenu();
+        var overlay = Overlay;
+        if (overlay == null) return;
+
+        var labelRect = codeBlock.LanguageButtonRect;
+        var origin = LocalToWindow(0, 0);
+        _codeLanguageMenu = new CodeLanguageMenu(
+            overlay,
+            codeBlock.DisplayLanguage,
+            FocusNode,
+            language =>
+            {
+                codeBlock.SetLanguage(language);
+                InvalidateTextAndOverlay();
+            },
+            CloseCodeLanguageMenu);
+        _codeLanguageMenu.ShowAt(Rect.FromLTWH(
+            origin.X + labelRect.Left,
+            origin.Y + codeBlock.Top + labelRect.Top,
+            labelRect.Width,
+            labelRect.Height));
+    }
+
+    private void CloseCodeLanguageMenu()
+    {
+        if (_codeLanguageMenu == null) return;
+        var menu = _codeLanguageMenu;
+        _codeLanguageMenu = null;
+        menu.Hide();
+        menu.Dispose();
     }
 }

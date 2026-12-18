@@ -2637,6 +2637,110 @@ public sealed class MarkdownEditorTest
     }
 
     [Test]
+    public void CodeBlockLanguageMenuUpdatesLanguageAndHighlight()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                ```text
+                public class Hello {}
+                ```
+                """),
+            width: 360,
+            height: 480);
+
+        try
+        {
+            app.Pump();
+            var codeBlock = (MarkdownCodeBlockElement)editor!.Blocks[0];
+            Assert.That(codeBlock.CurrentLanguage, Is.EqualTo("text"));
+            Assert.That(codeBlock.LanguageButtonRect.Width, Is.GreaterThan(0));
+
+            var labelRect = codeBlock.LanguageButtonRect;
+            var labelPoint = editor.LocalToWindow(
+                labelRect.Left + labelRect.Width / 2f,
+                codeBlock.Top + labelRect.Top + labelRect.Height / 2f);
+            app.Window.MovePointer(labelPoint.X, labelPoint.Y);
+            app.Window.PointerDown(labelPoint.X, labelPoint.Y);
+            app.Pump();
+            Assert.That(editor.IsCodeLanguageMenuOpen, Is.True);
+
+            var menu = editor.ActiveCodeLanguageMenu!;
+            var menuOrigin = menu.LocalToWindow(0, 0);
+            var itemX = menuOrigin.X + 10;
+            var itemY = menuOrigin.Y + CodeLanguageMenu.PaddingVertical +
+                        CodeLanguageMenu.ItemHeight + CodeLanguageMenu.ItemHeight / 2f;
+            app.Window.MovePointer(itemX, itemY);
+            app.Window.PointerDown(itemX, itemY);
+            app.Window.PointerUp(itemX, itemY);
+            app.Pump();
+
+            Assert.That(editor.IsCodeLanguageMenuOpen, Is.False);
+            Assert.That(codeBlock.CurrentLanguage, Is.EqualTo("csharp"));
+            Assert.That(editor.Markdown, Does.StartWith("```csharp"));
+            Assert.That(codeBlock.CodeSource, Does.Contain("public class Hello {}"));
+
+            using var picture = app.Window.CapturePicture();
+            Assert.That(picture.CullRect.Width, Is.EqualTo(360));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void CodeBlockLanguageMenuFallsBackToTextPlaceholderAndClosesOnOutsideClick()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                ```
+                plain
+                ```
+                """),
+            width: 360,
+            height: 480);
+
+        try
+        {
+            app.Pump();
+            var codeBlock = (MarkdownCodeBlockElement)editor!.Blocks[0];
+            Assert.That(codeBlock.CurrentLanguage, Is.Null);
+            Assert.That(codeBlock.DisplayLanguage, Is.EqualTo("text"));
+            Assert.That(codeBlock.LanguageButtonRect.Width, Is.GreaterThan(0));
+
+            var labelRect = codeBlock.LanguageButtonRect;
+            var labelPoint = editor.LocalToWindow(
+                labelRect.Left + labelRect.Width / 2f,
+                codeBlock.Top + labelRect.Top + labelRect.Height / 2f);
+            app.Window.PointerDown(labelPoint.X, labelPoint.Y);
+            app.Pump();
+            Assert.That(editor.IsCodeLanguageMenuOpen, Is.True);
+
+            // 再次点击语言标签关闭（不重弹）
+            app.Window.PointerDown(labelPoint.X, labelPoint.Y);
+            app.Pump();
+            Assert.That(editor.IsCodeLanguageMenuOpen, Is.False);
+
+            // 重新打开后点击空白处关闭
+            app.Window.PointerDown(labelPoint.X, labelPoint.Y);
+            app.Pump();
+            Assert.That(editor.IsCodeLanguageMenuOpen, Is.True);
+            app.Window.PointerDown(300, 400);
+            app.Pump();
+            Assert.That(editor.IsCodeLanguageMenuOpen, Is.False);
+            Assert.That(codeBlock.CurrentLanguage, Is.Null);
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
     public void TextInputRectFollowsCaretInTableCellParagraph()
     {
         MarkdownEditor? editor = null;

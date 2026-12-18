@@ -29,7 +29,7 @@
 - [x] MarkdownParagraphElement（标题块 HeadingBlock 同样复用，按级别放大字号并加粗渲染）
 - [x] MarkdownTableBlockElement（单元格中的段落复用 MarkdownParagraphElement；列宽按 `Table.ColumnDefinitions.Width` 相对分配——要求所有列均为正值，否则等宽；单元格内容按列 `Alignment`（`:---`/`:---:`/`---:`）经段落 `TextAlign` 水平对齐，对齐偏移在段落排版内部生效，不改段落 `Left`）
 - [x] MarkdownListBlockElement（列表项与嵌套子列表中的段落复用 MarkdownParagraphElement）
-- [x] MarkdownCodeBlockElement（围栏代码块：内嵌 CodeEditSession 行内编辑，提供 Copy 按钮与 mermaid 预览切换）
+- [x] MarkdownCodeBlockElement（围栏代码块：内嵌 CodeEditSession 行内编辑，提供 Copy 按钮与 mermaid 预览切换；点击左上语言标签弹出语言选择菜单，选择后同步围栏语言并重建高亮）
 
 ### 当前功能行为
 
@@ -37,7 +37,7 @@
 
 `MarkdownEditor` 组件用于验证块级 Markdown 的所见即所得编辑：普通段落及表格单元格中的段落均支持点击定位、拖动选择、文本输入/删除、加粗/斜体/删除线；段落之间支持跨块拖动选择，其他块类型按整块选择，删除时移除选中的块并合并相邻段落。在段落任意位置按回车会拆分为两个段落块，并在相同容器中将光标定位到后半段开头。在段落开头按回退键会与前一段合并（表格中仅限同一单元格）。左右键可在相邻可编辑段落边界间移动，上下键可在段落行间移动并跨越块边界进入相邻段落或表格单元格。表格第一单元格左移和最后单元格右移时，会停在表格头/尾边界，并显示贯穿表格高度的光标；在表格头/尾边界按回车会在表格外侧新建段落块，再次移动可进入相邻段落。`Ctrl+Home`/`Ctrl+End`（macOS 为 `Meta+Home`/`Meta+End`）可跳转到当前单元格段落内容的开头/结尾。独立的 `MarkdownSelectionManager` 管理当前段落、焦点和 Overlay 光标/选区。IME 候选框随光标定位：获焦及光标/选区/文本变化后，将光标矩形换算为窗口坐标传给 `Window.SetTextInputRect`，候选框与原生光标随之跟随（表格边界光标则定位到表格头/尾边缘）。工具栏由调用方按需组合：创建 `MarkdownEditorController` 注入 `MarkdownEditor`（`new MarkdownEditor(controller, ...)`），再以 `new MarkdownEditorToolbar(controller)` 创建工具栏并自行布局；工具栏最左侧为标题级别下拉按钮（正文/H1-H6），下拉选择后将当前顶层段落块转换为相应的标题块，选“正文”转回普通段落、重选相同级别无操作、表格单元格与列表项内的块不可转换，按钮标签随活动段落实时联动；按钮均为图标按钮，文本格式化（加粗、斜体、删除线）与插入（表格、代码块、任务列表、段落）两组之间以竖线分隔；点击按钮后编辑器自动恢复焦点。块级元素不继承 Widget；`MarkdownEditor` 作为输入与绘制宿主。
 
-目前块工厂支持段落、标题、表格、围栏代码块和列表/任务列表；表格单元格与列表项中的段落均复用 `MarkdownParagraphElement`，标题块（`HeadingBlock`）也复用段落元素并按级别放大字号加粗渲染。围栏代码块内嵌自包含的 `CodeEditSession` 进行编辑（行模型、虚拟滚动、自带独立撤销栈，不依赖 `PixUI.CodeEditor`），编辑内容会同步回 Markdig 文档；语法高亮由 TextMateSharp 提供（目前配置了 C#、JSON、JavaScript/TypeScript、Python、HTML、CSS 和 YAML）。代码块提供复制按钮；`mermaid` 代码块还提供预览切换，可通过 `IMarkdownCodePreviewRenderer` 注入独立渲染器。未提供渲染器或渲染失败时会显示错误说明。列表项支持所见即所得编辑：点击定位光标、拖动选择、文本输入/删除与跨块选择均可用；在列表项中按回车会拆分为新的列表项（任务列表项复制勾选框状态），Shift+回车则在同一列表项内追加第二个段落；在列表项开头按回退键与前一个列表项合并（空项直接删除；嵌套子列表的首项并入父项；列表仅剩一个空项时删除整个列表，光标移至前一顶层块最后一个可编辑段落末尾；其余情况下顶层列表首项按回退无效果）。任务列表项的勾选框支持点击切换完成状态（点击勾选框或列表项首行左侧的标记区域即可），状态即时写回 Markdown 文档；有序列表按项顺序显示编号。列表项内目前仅支持段落与嵌套子列表，遇到其他块类型会抛出异常。悬停时光标外观随命中目标变化：命中任务列表勾选框或代码块 Copy/Preview 按钮时显示手形，文本区域及其余空白处保持 IBeam，移出编辑器后恢复箭头光标。
+目前块工厂支持段落、标题、表格、围栏代码块和列表/任务列表；表格单元格与列表项中的段落均复用 `MarkdownParagraphElement`，标题块（`HeadingBlock`）也复用段落元素并按级别放大字号加粗渲染。围栏代码块内嵌自包含的 `CodeEditSession` 进行编辑（行模型、虚拟滚动、自带独立撤销栈，不依赖 `PixUI.CodeEditor`），编辑内容会同步回 Markdig 文档；语法高亮由 TextMateSharp 提供（目前配置了 C#、JSON、JavaScript/TypeScript、Python、HTML、CSS 和 YAML）。代码块提供复制按钮；点击左上语言标签（未指定语言时显示 `text` 占位，带下拉箭头提示）弹出语言选择菜单（text/csharp/json/javascript/typescript/python/html/css/yaml/shell/mermaid），选择后写回围栏 Info 并重建语法高亮与语言标签，离开 mermaid 预览态时回退代码视图；再次点击语言标签或点击空白处关闭菜单；`mermaid` 代码块还提供预览切换，可通过 `IMarkdownCodePreviewRenderer` 注入独立渲染器。未提供渲染器或渲染失败时会显示错误说明。列表项支持所见即所得编辑：点击定位光标、拖动选择、文本输入/删除与跨块选择均可用；在列表项中按回车会拆分为新的列表项（任务列表项复制勾选框状态），Shift+回车则在同一列表项内追加第二个段落；在列表项开头按回退键与前一个列表项合并（空项直接删除；嵌套子列表的首项并入父项；列表仅剩一个空项时删除整个列表，光标移至前一顶层块最后一个可编辑段落末尾；其余情况下顶层列表首项按回退无效果）。任务列表项的勾选框支持点击切换完成状态（点击勾选框或列表项首行左侧的标记区域即可），状态即时写回 Markdown 文档；有序列表按项顺序显示编号。列表项内目前仅支持段落与嵌套子列表，遇到其他块类型会抛出异常。悬停时光标外观随命中目标变化：命中任务列表勾选框或代码块 Copy/Preview/语言标签时显示手形，文本区域及其余空白处保持 IBeam，移出编辑器后恢复箭头光标。
 
 Undo/Redo 参考 `PixUI.CodeEditor` 的 UndoStack 机制：每次编辑事务（文本输入、前进/后退删除、段落拆分/合并、块插入、格式切换、任务列表勾选、跨块删除）记录一个复合快照操作（顶层块结构、容器子块、段落 runs、光标），`Ctrl+Z`/`Ctrl+Y`（macOS 为 `Cmd+Z`/`Cmd+Y`）触发撤销/重做，重做另支持 `Ctrl/Cmd+Shift+Z`；代码块内的文字编辑由 `CodeEditSession` 自带的撤销栈处理，不纳入外层历史；设置 `Markdown` 属性整体替换文档会清空撤销历史。
 
@@ -140,6 +140,7 @@ PixUI.MarkdownEditor/
 - `CodeEditSession`（**自包含**实现，不依赖 PixUI.CodeEditor）：`List<string>` 行模型、行段落缓存（`CachedLine`，`InvalidateCacheFrom` 失效）、虚拟滚动（首/末可见行）、字素感知移动（`StringInfo.ParseCombiningCharacters`）、**独立撤销栈**（`UndoSnapshot`，上限 200 步，连续输入按 `_undoGroupOpen` 合并）；`WriteBackToBlock` 以 `StringLineGroup` 写回 `FencedCodeBlock.Lines` 并触发回调 → 编辑器 `Relayout + Repaint`
 - **代码块内编辑不进外层撤销历史**（不经 `RunTrackedEdit`），由会话自带撤销栈处理
 - `CodeHighlighter`：TextMateSharp 逐行增量词法（`TokenizeRange` 续接 `RuleStack`，行级 token 缓存）；语言映射 csharp/json/js/ts/python/html/css/yaml，其余语言无高亮
+- 语言切换：点击左上语言标签弹出 `CodeLanguageMenu`（Overlay Popup，锚定标签下方定位、底部放不下向上翻转、右缘超宽向左夹紧，高亮当前语言，再次点击标签或空白处关闭）；选择后 `MarkdownCodeBlockElement.SetLanguage` 写回 `FencedCodeBlock.Info` 并调 `CodeEditSession.SetLanguage`（重建 `CodeHighlighter` + 失效行段落缓存），与代码内容编辑相同不进外层撤销历史
 - mermaid 预览：`IMarkdownCodePreviewRenderer` 由 `MarkdownEditor` 构造函数注入（可空）；`RenderPreviewIfNeeded` 按 source + 宽度缓存 `IPicture`；未注入渲染器或渲染失败时显示错误文本
 
 ### 8. 命令与工具栏

@@ -35,7 +35,7 @@ internal sealed class CodeEditSession
     private static Color DefaultTextColor => MarkdownPalette.CodeText;
 
     private readonly FencedCodeBlock _codeBlock;
-    private readonly CodeHighlighter _highlighter;
+    private CodeHighlighter _highlighter;
     private readonly Action _onChanged;
     private readonly List<string> _lines = [];
     private readonly List<CachedLine?> _cache = [];
@@ -90,6 +90,13 @@ internal sealed class CodeEditSession
     public void Activate() => IsActive = true;
 
     public void Deactivate() => IsActive = false;
+
+    /// <summary>切换高亮语言（语言菜单入口）：重建高亮器并失效行段落缓存</summary>
+    public void SetLanguage(string? language)
+    {
+        _highlighter = new CodeHighlighter(language);
+        InvalidateCacheFrom(0);
+    }
 
     public void PrepareForPaint(float width, float height)
     {

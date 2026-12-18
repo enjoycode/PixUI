@@ -199,6 +199,7 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
 
     protected override void DisposeInternal()
     {
+        CloseCodeLanguageMenu();
         SelectionManager.SetActiveParagraph(null);
         SelectionManager.SetFocused(false);
         _activeCodeBlock = null;

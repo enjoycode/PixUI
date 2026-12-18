@@ -5,7 +5,8 @@ namespace PixUI.Markdown;
 internal enum MarkdownCodeBlockAction
 {
     Copy,
-    TogglePreview
+    TogglePreview,
+    SelectLanguage
 }
 
 internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
@@ -13,6 +14,9 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
     internal const float HeaderHeight = 32;
 
     private const float Padding = 8;
+    private const float ChevronSize = 8;
+    private const float ChevronGap = 4;
+    internal const string DefaultLanguageDisplay = "text";
 
     private readonly FencedCodeBlock _codeBlock;
     private MarkdownEditorController? _controller;
@@ -43,6 +47,8 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
     internal bool IsMermaid => string.Equals(Language, "mermaid", StringComparison.OrdinalIgnoreCase);
     internal string CodeSource => GetSource(_codeBlock);
     private string? Language => GetLanguage(_codeBlock.Info);
+    internal string? CurrentLanguage => Language;
+    internal string DisplayLanguage => Language ?? DefaultLanguageDisplay;
 
     internal void InitializeEditor(
         MarkdownEditorController controller, Action onCodeChanged, IMarkdownCodePreviewRenderer? previewRenderer)
@@ -82,7 +88,10 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
             global::PixUI.Paint.Shared(MarkdownPalette.CodeBorder, PaintStyle.Stroke, 1));
 
         if (_languageParagraph != null)
+        {
             canvas.DrawParagraph(_languageParagraph, Padding, 8);
+            PaintLanguageChevron(canvas);
+        }
 
         PaintButton(canvas, CopyButtonRect, GetCachedLabel(ref _copyLabel, "Copy"));
         if (IsMermaid)
@@ -107,6 +116,8 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
         if (x < 0 || x > Width || y < 0 || y > Height)
             return null;
 
+        if (LanguageButtonRect.Contains(x, y))
+            return new MarkdownHitTestResult(this, x, y, MarkdownCodeBlockAction.SelectLanguage);
         if (CopyButtonRect.Contains(x, y))
             return new MarkdownHitTestResult(this, x, y, MarkdownCodeBlockAction.Copy);
         if (IsMermaid && PreviewButtonRect.Contains(x, y))
@@ -123,6 +134,24 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
             RenderPreviewIfNeeded(force: true);
         else
             ClearPreviewError();
+    }
+
+    /// <summary>
+    /// 切换语言：同步写回围栏 Info 并重建高亮器与语言标签；
+    /// 若正处于 mermaid 预览态而新语言不是 mermaid，则回退代码视图
+    /// </summary>
+    internal void SetLanguage(string language)
+    {
+        if (string.Equals(Language, language, StringComparison.OrdinalIgnoreCase)) return;
+        _codeBlock.Info = language;
+        _session?.SetLanguage(language);
+        if (_showPreview && !IsMermaid)
+        {
+            _showPreview = false;
+            ClearPreviewError();
+        }
+
+        BuildLanguageParagraph();
     }
 
     internal bool TryBeginEdit(float x, float y)
@@ -243,9 +272,24 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
 
     private void BuildLanguageParagraph()
     {
-        if (string.IsNullOrEmpty(Language)) return;
         _languageParagraph?.Dispose();
-        _languageParagraph = BuildLabel(Language, Theme.TextColor);
+        _languageParagraph = BuildLabel(DisplayLanguage, Theme.TextColor);
+    }
+
+    /// <summary>头部左上语言标签（含下拉箭头）的命中区域</summary>
+    internal Rect LanguageButtonRect =>
+        _languageParagraph == null
+            ? Rect.Empty
+            : Rect.FromLTWH(Padding, 5, _languageParagraph.MaxIntrinsicWidth + ChevronGap + ChevronSize + 4, 22);
+
+    private void PaintLanguageChevron(ICanvas canvas)
+    {
+        if (_languageParagraph == null) return;
+        var paint = global::PixUI.Paint.Shared(Theme.TextColor, PaintStyle.Stroke, 1.5f);
+        var x = Padding + _languageParagraph.MaxIntrinsicWidth + ChevronGap;
+        var centerY = 8 + _languageParagraph.Height / 2;
+        canvas.DrawLine(x, centerY - 1.5f, x + ChevronSize / 2, centerY + 2, paint);
+        canvas.DrawLine(x + ChevronSize / 2, centerY + 2, x + ChevronSize, centerY - 1.5f, paint);
     }
 
     private static IParagraph BuildLabel(string text, Color color)

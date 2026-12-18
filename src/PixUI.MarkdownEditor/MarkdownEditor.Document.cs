@@ -16,6 +16,7 @@ public sealed partial class MarkdownEditor
     {
         ArgumentNullException.ThrowIfNull(markdown);
         _undoStack.ClearAll();
+        CloseCodeLanguageMenu();
         SelectionManager.SetActiveParagraph(null);
 
         var document = Markdig.Markdown.Parse(markdown, _pipeline);
