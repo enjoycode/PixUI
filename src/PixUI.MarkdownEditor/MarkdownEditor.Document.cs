@@ -54,7 +54,7 @@ public sealed partial class MarkdownEditor
         _activeCodeBlock = null;
 
         _document = document;
-        SelectionManager.SetActiveParagraph(GetEditableParagraphs().FirstOrDefault());
+        SelectionManager.SetActiveParagraph(GetAllEditableParagraphs().FirstOrDefault());
         _insertAnchorBlock = SelectionManager.ActiveParagraph == null
             ? _blocks.LastOrDefault()?.Block
             : FindTopLevelBlock(SelectionManager.ActiveParagraph)?.Block;
@@ -105,7 +105,7 @@ public sealed partial class MarkdownEditor
     private void InitializeCodeBlock(MarkdownBlockElement element)
     {
         if (element is MarkdownCodeBlockElement codeBlock)
-            codeBlock.InitializeEditor(OnCodeBlockChanged, _codePreviewRenderer);
+            codeBlock.InitializeEditor(Controller, OnCodeBlockChanged, _codePreviewRenderer);
     }
 
     private void SyncBlockElements()

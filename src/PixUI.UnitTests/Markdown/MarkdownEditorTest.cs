@@ -1203,10 +1203,20 @@ public sealed class MarkdownEditorTest
                 ```mermaid
                 flowchart TD
                     A --> B
+                    B --> C
+                    C --> D
+                    D --> E
+                    E --> F
+                    F --> G
+                    G --> H
+                    H --> I
+                    I --> J
+                    J --> K
+                    K --> L
                 ```
                 """),
             width: 360,
-            height: 220);
+            height: 340);
 
         try
         {
@@ -3010,6 +3020,161 @@ public sealed class MarkdownEditorTest
 
             using var picture = app.Window.CapturePicture();
             Assert.That(picture.CullRect.Width, Is.EqualTo(320));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void CodeBlockLongLineAutoScrollsHorizontallyToKeepCaretVisible()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                ```csharp
+                x
+                ```
+                """),
+            width: 360,
+            height: 220);
+
+        try
+        {
+            app.Pump();
+            var codeBlock = (MarkdownCodeBlockElement)editor!.Blocks[0];
+            app.Window.PointerDown(100, codeBlock.Top + 40);
+            app.Window.PointerUp(100, codeBlock.Top + 40);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Pump();
+
+            // 超长输入：行宽远超编辑区，应自动横向滚动且光标保持在可视区内
+            app.Window.InputText(string.Concat(Enumerable.Repeat("a", 80)));
+            app.Pump();
+            var session = codeBlock.Session!;
+            Assert.That(session.ScrollX, Is.GreaterThan(0f));
+            Assert.That(session.ScrollX, Is.LessThanOrEqualTo(session.MaxScrollX));
+
+            var editorHeight = codeBlock.Height - MarkdownCodeBlockElement.HeaderHeight;
+            var caret = session.GetCaretRect(MarkdownCodeBlockElement.HeaderHeight, codeBlock.Width, editorHeight);
+            Assert.That(caret.Right, Is.LessThanOrEqualTo(codeBlock.Width));
+            Assert.That(caret.Left, Is.GreaterThanOrEqualTo(0f));
+
+            // 继续逐字输入，光标仍不越出右缘
+            app.Window.InputText("b");
+            app.Pump();
+            caret = session.GetCaretRect(MarkdownCodeBlockElement.HeaderHeight, codeBlock.Width, editorHeight);
+            Assert.That(caret.Right, Is.LessThanOrEqualTo(codeBlock.Width));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void CodeBlockEnterGrowsHeightWithoutClippingFirstLine()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                ```text
+                hello
+                ```
+                """),
+            width: 360,
+            height: 220);
+
+        try
+        {
+            app.Pump();
+            var codeBlock = (MarkdownCodeBlockElement)editor!.Blocks[0];
+            const float header = MarkdownCodeBlockElement.HeaderHeight;
+            Assert.That(codeBlock.Height,
+                Is.EqualTo(header + CodeEditSession.ContentHeight(1)).Within(0.01f));
+
+            // 激活编辑并在行尾回车：行数 1 → 2，高度应随之增长
+            app.Window.PointerDown(100, codeBlock.Top + 40);
+            app.Window.PointerUp(100, codeBlock.Top + 40);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+
+            Assert.That(codeBlock.Height,
+                Is.EqualTo(header + CodeEditSession.ContentHeight(2)).Within(0.01f));
+            var session = codeBlock.Session!;
+            Assert.That(session.CaretLine, Is.EqualTo(1));
+            Assert.That(session.ScrollY, Is.EqualTo(0f));
+
+            app.Window.InputText("x");
+            app.Pump();
+            Assert.That(codeBlock.CodeSource, Is.EqualTo("hello\nx"));
+            Assert.That(editor.Markdown, Does.Contain("hello\nx"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void CodeBlockHeightGrowsWithLinesUpToConfiguredMax()
+    {
+        var controller = new MarkdownEditorController();
+        var content20 = "```text\n" + string.Join("\n",
+            Enumerable.Range(1, 20).Select(i => "line" + i)) + "\n```";
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(controller, content20),
+            width: 360,
+            height: 520);
+
+        try
+        {
+            app.Pump();
+            Assert.That(editor!.Blocks, Has.Count.EqualTo(1));
+            var codeBlock = (MarkdownCodeBlockElement)editor.Blocks[0];
+            const float header = MarkdownCodeBlockElement.HeaderHeight;
+
+            // 20 行内容：默认上限 15 行封顶
+            Assert.That(codeBlock.Height,
+                Is.EqualTo(header + CodeEditSession.ContentHeight(15)).Within(0.01f));
+
+            // 上限调 6：6 行封顶
+            controller.CodeBlockMaxVisibleLines = 6;
+            app.Pump();
+            Assert.That(codeBlock.Height,
+                Is.EqualTo(header + CodeEditSession.ContentHeight(6)).Within(0.01f));
+
+            // 非法值 0 夹紧为 1 行
+            controller.CodeBlockMaxVisibleLines = 0;
+            app.Pump();
+            Assert.That(controller.CodeBlockMaxVisibleLines, Is.EqualTo(1));
+            Assert.That(codeBlock.Height,
+                Is.EqualTo(header + CodeEditSession.ContentHeight(1)).Within(0.01f));
+
+            // 上限 25：高度随实际行数（20 行）增长
+            controller.CodeBlockMaxVisibleLines = 25;
+            app.Pump();
+            Assert.That(codeBlock.Height,
+                Is.EqualTo(header + CodeEditSession.ContentHeight(20)).Within(0.01f));
+
+            // 3 行块按 3 行高
+            editor.Markdown = "```text\na\nb\nc\n```";
+            app.Pump();
+            var three = (MarkdownCodeBlockElement)editor.Blocks[0];
+            Assert.That(three.Height,
+                Is.EqualTo(header + CodeEditSession.ContentHeight(3)).Within(0.01f));
+
+            // 空代码块最少 1 行
+            editor.Markdown = "```text\n```";
+            app.Pump();
+            var empty = (MarkdownCodeBlockElement)editor.Blocks[0];
+            Assert.That(empty.Height,
+                Is.EqualTo(header + CodeEditSession.ContentHeight(1)).Within(0.01f));
         }
         finally
         {

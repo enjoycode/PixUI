@@ -81,7 +81,9 @@ internal sealed class CodeEditSession
     public bool HasSelection =>
         _anchorLine >= 0 && (_anchorLine != CaretLine || _anchorCol != CaretColumn);
 
-    public float MaxScrollX => Math.Max(0, _maxTextWidth - Math.Max(0, _viewWidth - _gutterWidth));
+    // 计入光标宽度余量：EnsureCaretVisible 以 caretX + CaretWidth 对齐右缘，
+    // 上限不含该余量会被 ClampScroll 削掉导致光标贴边被裁
+    public float MaxScrollX => Math.Max(0, _maxTextWidth + CaretWidth - Math.Max(0, _viewWidth - _gutterWidth));
 
     public float MaxScrollY => Math.Max(0, ContentHeight(_lines.Count) - _viewHeight);
 
@@ -94,13 +96,14 @@ internal sealed class CodeEditSession
         _viewWidth = width;
         _viewHeight = height;
         UpdateGutterWidth();
-        ClampScroll();
 
         var visibleCount = Math.Max(1, (int)Math.Ceiling(height / LineHeight)) + 1;
         FirstVisibleLine = Math.Clamp((int)(ScrollY / LineHeight), 0, Math.Max(0, _lines.Count - 1));
         LastVisibleLine = Math.Min(_lines.Count - 1, FirstVisibleLine + visibleCount - 1);
         _highlighter.TokenizeRange(_lines, FirstVisibleLine, LastVisibleLine + 1);
         UpdateMaxTextWidth();
+        // 先刷新最大文本宽度再夹紧：否则会用上一帧的旧宽度把 EnsureCaretVisible 刚调好的 ScrollX 压回去
+        ClampScroll();
     }
 
     public void PaintCodeArea(ICanvas canvas, float top, float width, float height)
@@ -357,8 +360,8 @@ internal sealed class CodeEditSession
         _highlighter.InvalidateFrom(startLine);
         InvalidateCacheFrom(startLine);
         WriteBackToBlock();
-        _onChanged();
         EnsureCaretVisible();
+        _onChanged();
         return true;
     }
 
@@ -806,7 +809,18 @@ internal sealed class CodeEditSession
 
     private void WriteBackToBlock()
     {
-        _codeBlock.Lines = new StringLineGroup(string.Join("\n", _lines));
+        // 逐行构造：StringLineGroup(整段字符串) 的 Count 恒为 1，会丢失行数信息，
+        // 导致代码块高度（按 Lines.Count 计算）在编辑后不再随行数增长
+        var group = new StringLineGroup(_lines.Count);
+        var position = 0;
+        for (var i = 0; i < _lines.Count; i++)
+        {
+            var line = new StringLine(new StringSlice(_lines[i]), i, 0, position, NewLine.LineFeed);
+            group.Add(ref line);
+            position += _lines[i].Length + 1;
+        }
+
+        _codeBlock.Lines = group;
     }
 
     private void EnsureCaretVisible()
@@ -817,9 +831,18 @@ internal sealed class CodeEditSession
         else if (caretY + LineSpace + LineHeight > ScrollY + _viewHeight)
             ScrollY = caretY + LineSpace + LineHeight - _viewHeight;
 
+        // 编辑后 InvalidateFrom 会清掉 token；不先补齐光标行 token，
+        // GetLineParagraph 返回 null 会导致横向跟随被整体跳过（高亮语言下输入不滚动）
+        _highlighter.TokenizeRange(_lines, 0, CaretLine + 1);
+
         var caretX = GetCaretTextX();
         if (caretX >= 0)
         {
+            // 光标行最新排版宽度即时并入最大文本宽度，避免同帧 ClampScroll 用旧值抵消本次调整
+            var caretParagraph = GetLineParagraph(CaretLine);
+            if (caretParagraph != null)
+                _maxTextWidth = Math.Max(_maxTextWidth, caretParagraph.LongestLine);
+
             var textWidth = Math.Max(0, _viewWidth - _gutterWidth);
             if (caretX < ScrollX)
                 ScrollX = caretX;

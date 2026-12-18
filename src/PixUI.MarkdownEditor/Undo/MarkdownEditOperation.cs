@@ -3,13 +3,12 @@ using Markdig.Syntax;
 namespace PixUI.Markdown;
 
 /// <summary>
-/// 单次编辑事务的撤销操作：结构（顶层块与容器子块）、段落 runs、任务列表勾选状态与光标的复合快照；
-/// Undo 还原到编辑前状态，Redo 还原到编辑后状态
+/// 单次编辑事务的撤销操作（纯数据）：结构（顶层块与容器子块）、段落 runs、任务列表勾选状态与光标的复合快照。
+/// 应用由 MarkdownUndoStack 经回调交回编辑器（ApplyMarkdownEdit），不反向持有编辑器引用
 /// </summary>
 internal sealed class MarkdownEditOperation
 {
     internal MarkdownEditOperation(
-        MarkdownEditor editor,
         List<Block>? topLevelBefore,
         List<Block>? topLevelAfter,
         IReadOnlyList<MarkdownContainerChange> containerChanges,
@@ -18,7 +17,6 @@ internal sealed class MarkdownEditOperation
         MarkdownCaretSnapshot? caretBefore,
         MarkdownCaretSnapshot? caretAfter)
     {
-        Editor = editor;
         TopLevelBefore = topLevelBefore;
         TopLevelAfter = topLevelAfter;
         ContainerChanges = containerChanges;
@@ -27,8 +25,6 @@ internal sealed class MarkdownEditOperation
         CaretBefore = caretBefore;
         CaretAfter = caretAfter;
     }
-
-    internal MarkdownEditor Editor { get; }
 
     /// <summary>编辑前顶层块序列；null 表示顶层结构未变化</summary>
     internal List<Block>? TopLevelBefore { get; }
@@ -45,10 +41,6 @@ internal sealed class MarkdownEditOperation
     internal MarkdownCaretSnapshot? CaretBefore { get; }
 
     internal MarkdownCaretSnapshot? CaretAfter { get; }
-
-    public void Undo() => Editor.ApplyMarkdownEdit(this, toBefore: true);
-
-    public void Redo() => Editor.ApplyMarkdownEdit(this, toBefore: false);
 }
 
 /// <summary>

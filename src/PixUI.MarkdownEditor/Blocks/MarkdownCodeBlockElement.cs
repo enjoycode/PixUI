@@ -13,10 +13,9 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
     internal const float HeaderHeight = 32;
 
     private const float Padding = 8;
-    private const int MinimumEditorLines = 10;
-    private const int MaximumEditorLines = 15;
 
     private readonly FencedCodeBlock _codeBlock;
+    private MarkdownEditorController? _controller;
     private IMarkdownCodePreviewRenderer? _previewRenderer;
     private Action? _onCodeChanged;
     private CodeEditSession? _session;
@@ -45,8 +44,10 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
     internal string CodeSource => GetSource(_codeBlock);
     private string? Language => GetLanguage(_codeBlock.Info);
 
-    internal void InitializeEditor(Action onCodeChanged, IMarkdownCodePreviewRenderer? previewRenderer)
+    internal void InitializeEditor(
+        MarkdownEditorController controller, Action onCodeChanged, IMarkdownCodePreviewRenderer? previewRenderer)
     {
+        _controller = controller;
         _previewRenderer = previewRenderer;
         _onCodeChanged = onCodeChanged;
         _session ??= CreateSession();
@@ -189,11 +190,10 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
 
     private float CalculateEditorHeight()
     {
-        var lineCount = Math.Max(1, _codeBlock.Lines.Count);
-        return Math.Clamp(
-            CodeEditSession.ContentHeight(lineCount),
-            CodeEditSession.ContentHeight(MinimumEditorLines),
-            CodeEditSession.ContentHeight(MaximumEditorLines));
+        // 高度随行数增长：最少 1 行，最多 Controller.CodeBlockMaxVisibleLines 行（超出部分编辑区内滚动）
+        var maxLines = _controller?.CodeBlockMaxVisibleLines ?? MarkdownEditorController.DefaultMaxVisibleLines;
+        var visibleLines = Math.Clamp(Math.Max(1, _codeBlock.Lines.Count), 1, maxLines);
+        return CodeEditSession.ContentHeight(visibleLines);
     }
 
     private float GetPreviewHeight()

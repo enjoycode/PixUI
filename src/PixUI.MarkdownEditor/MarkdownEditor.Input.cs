@@ -147,7 +147,7 @@ public sealed partial class MarkdownEditor
                 SelectionManager.ActiveParagraph == null &&
                 !SelectionManager.IsSelecting &&
                 !SelectionManager.HasSelection)
-                SelectionManager.SetActiveParagraph(GetEditableParagraphs().FirstOrDefault());
+                SelectionManager.SetActiveParagraph(GetAllEditableParagraphs().FirstOrDefault());
             e.Window.StartTextInput();
         }
         else
@@ -264,15 +264,15 @@ public sealed partial class MarkdownEditor
         {
             case Keys.Z when e.Shift:
                 if (!_undoStack.CanRedo) return false;
-                _undoStack.Redo();
+                _undoStack.Redo(op => ApplyMarkdownEdit(op, toBefore: false));
                 return true;
             case Keys.Z:
                 if (!_undoStack.CanUndo) return false;
-                _undoStack.Undo();
+                _undoStack.Undo(op => ApplyMarkdownEdit(op, toBefore: true));
                 return true;
             case Keys.Y:
                 if (!_undoStack.CanRedo) return false;
-                _undoStack.Redo();
+                _undoStack.Redo(op => ApplyMarkdownEdit(op, toBefore: false));
                 return true;
             default:
                 return false;

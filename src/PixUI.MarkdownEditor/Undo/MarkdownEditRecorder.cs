@@ -71,7 +71,6 @@ internal sealed class MarkdownEditRecorder
             return;
 
         _editor.UndoStack.Push(new MarkdownEditOperation(
-            _editor,
             topLevelChanged ? _topLevelBefore : null,
             topLevelChanged ? topLevelAfter : null,
             containerChanges,

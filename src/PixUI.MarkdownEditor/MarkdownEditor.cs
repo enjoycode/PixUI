@@ -225,9 +225,6 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
     internal IEnumerable<MarkdownParagraphElement> GetAllEditableParagraphs() =>
         _blocks.SelectMany(block => block.GetEditableParagraphs());
 
-    internal IEnumerable<MarkdownParagraphElement> GetEditableParagraphs() =>
-        GetAllEditableParagraphs();
-
     internal int IndexOfBlock(MarkdownBlockElement block) => _blocks.IndexOf(block);
 
     internal void PaintBlockSelectionOverlay(ICanvas canvas, MarkdownBlockElement block)
@@ -243,7 +240,7 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
         MarkdownParagraphElement paragraph,
         bool previous)
     {
-        var paragraphs = GetEditableParagraphs().ToList();
+        var paragraphs = GetAllEditableParagraphs().ToList();
         var index = paragraphs.IndexOf(paragraph);
         var adjacentIndex = index + (previous ? -1 : 1);
         return index >= 0 && adjacentIndex >= 0 && adjacentIndex < paragraphs.Count
@@ -267,7 +264,7 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
         bool previous,
         float globalX)
     {
-        var candidates = GetEditableParagraphs()
+        var candidates = GetAllEditableParagraphs()
             .Where(candidate => !ReferenceEquals(candidate, paragraph) &&
                                 (previous
                                     ? candidate.Top + candidate.Height <= paragraph.Top + 1

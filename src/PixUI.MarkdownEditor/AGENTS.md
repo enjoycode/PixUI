@@ -136,7 +136,7 @@ PixUI.MarkdownEditor/
 
 ### 7. 代码块（CodeEditSession + 高亮 + mermaid 预览）
 
-- `MarkdownCodeBlockElement`：头部（语言标签 + Copy 按钮 + mermaid 时的 Preview 切换）+ 编辑区；编辑区高度按行数 clamp 到 10–15 行（`CodeEditSession.ContentHeight`）
+- `MarkdownCodeBlockElement`：头部（语言标签 + Copy 按钮 + mermaid 时的 Preview 切换）+ 编辑区；编辑区高度**随代码行数自适应**：`Header + CodeEditSession.ContentHeight(clamp(行数, 1, Controller.CodeBlockMaxVisibleLines))`，最少 1 行、默认上限 15 行（可配置），超出上限的行由会话内部滚动
 - `CodeEditSession`（**自包含**实现，不依赖 PixUI.CodeEditor）：`List<string>` 行模型、行段落缓存（`CachedLine`，`InvalidateCacheFrom` 失效）、虚拟滚动（首/末可见行）、字素感知移动（`StringInfo.ParseCombiningCharacters`）、**独立撤销栈**（`UndoSnapshot`，上限 200 步，连续输入按 `_undoGroupOpen` 合并）；`WriteBackToBlock` 以 `StringLineGroup` 写回 `FencedCodeBlock.Lines` 并触发回调 → 编辑器 `Relayout + Repaint`
 - **代码块内编辑不进外层撤销历史**（不经 `RunTrackedEdit`），由会话自带撤销栈处理
 - `CodeHighlighter`：TextMateSharp 逐行增量词法（`TokenizeRange` 续接 `RuleStack`，行级 token 缓存）；语言映射 csharp/json/js/ts/python/html/css/yaml，其余语言无高亮
@@ -145,7 +145,7 @@ PixUI.MarkdownEditor/
 ### 8. 命令与工具栏
 
 - `MarkdownCommand`（`Id`/`CanExecute`/`Execute`）→ 8 个命令（ToggleBold/Italic/Strikethrough、InsertTable/CodeBlock/TaskList/Paragraph、SetHeading）；`MarkdownCommandSet` 聚合并提供 `Find(id)`；命令只调编辑器公共方法（如 `Editor.SetHeading(level)`），带参命令经 `Select(level)` 入口（见 `SetHeadingCommand`）
-- `MarkdownEditorController : WidgetController<MarkdownEditor>`：由调用方创建并注入（编辑器构造函数里 `AttachWidget`），`Commands` 惰性创建
+- `MarkdownEditorController : WidgetController<MarkdownEditor>`：由调用方创建并注入（编辑器构造函数里 `AttachWidget`），`Commands` 惰性创建；配置项 `CodeBlockMaxVisibleLines`（默认 `DefaultMaxVisibleLines=15`，setter 夹紧 ≥1，已挂接编辑器时变化立即 Relayout+Repaint）
 - `MarkdownEditorToolbar : MultiChildWidget<ToolbarItemWidget>`：标题级别下拉 + 格式按钮组 + 分隔线 + 插入按钮组；`ToolbarItemWidget.FocusNode => controller.Editor.FocusNode`（**共享编辑器焦点节点**，点击工具栏后焦点自动回编辑区）
 - 工具栏是否创建、如何布局完全由调用方决定（参考 `DemoMarkdownEditor`）
 
