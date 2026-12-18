@@ -1,0 +1,569 @@
+using System.Linq;
+using NUnit.Framework;
+using PixUI.Drawing.Skia;
+using PixUI.Platform.Headless;
+using PixUI.Markdown;
+using Markdig.Extensions.Tables;
+
+namespace PixUI.UnitTests.Markdown;
+
+public sealed class MarkdownEditorTableTest
+{
+    [SetUp]
+    public void SetUp()
+    {
+        if (Render.Backend == null!)
+            Render.Init(new SkiaRender());
+    }
+
+    [Test]
+    public void TableCellParagraphsRouteEditingAndReturnWithinCell()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | Name | Value |
+                | --- | --- |
+                | cell text | other |
+                """),
+            width: 360,
+            height: 240);
+
+        try
+        {
+            app.Pump();
+            var table = editor!.Blocks[0];
+            var paragraph = table.GetEditableParagraphs().ElementAt(2);
+            var paragraphY = paragraph.Top + 8;
+            var hit = editor.HitTestBlock(10, paragraphY);
+            Assert.That(hit?.Block, Is.SameAs(table));
+            Assert.That(hit?.Target, Is.SameAs(paragraph));
+
+            app.Window.PointerDown(150, paragraphY);
+            app.Window.InputText("!");
+            app.Pump();
+            Assert.That(editor.Markdown, Does.Contain("cell text!"));
+
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraph));
+            Assert.That(editor.SelectionManager.HasFocus, Is.True);
+            app.Window.KeyDown(Keys.Control | Keys.Home);
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(0));
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(paragraph.Text.Length));
+
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            Assert.That(table.GetEditableParagraphs().Count(), Is.EqualTo(5));
+
+            app.Window.KeyDown(Keys.Back);
+            app.Pump();
+            Assert.That(table.GetEditableParagraphs().Count(), Is.EqualTo(4));
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraph));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(paragraph.Text.Length));
+
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+            app.Window.InputText("next");
+            app.Pump();
+            var nextParagraph = table.GetEditableParagraphs().ElementAt(3);
+            Assert.That(nextParagraph.Text, Is.EqualTo("next"));
+
+            app.Window.KeyDown(Keys.Control | Keys.Home);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraph));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(0));
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(nextParagraph));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(nextParagraph.Text.Length));
+
+            var nextY = nextParagraph.Top + 8;
+            app.Window.PointerDown(10, nextY);
+            app.Window.MovePointer(90, nextY, PointerButtons.Left);
+            app.Window.PointerUp(90, nextY);
+            editor.ToggleBold();
+            app.Pump();
+            Assert.That(editor.Markdown, Does.Contain("**next**"));
+
+            app.Window.PointerDown(10, nextY);
+            app.Window.PointerUp(10, nextY);
+            app.Window.KeyDown(Keys.Back);
+            app.Pump();
+            Assert.That(table.GetEditableParagraphs().Count(), Is.EqualTo(4));
+            Assert.That(paragraph.Text, Is.EqualTo("cell text!next"));
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraph));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo("cell text!".Length));
+            Assert.That(editor.Markdown, Does.Contain("**next**"));
+
+            using var picture = app.Window.CapturePicture();
+            Assert.That(picture.CullRect.Width, Is.EqualTo(360));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ReturnSplitsParagraphInsideTableCell()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | Name | Value |
+                | --- | --- |
+                | Try editing | Other |
+                """),
+            width: 360,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var table = editor!.Blocks[0];
+            var paragraph = table.GetEditableParagraphs().ElementAt(2);
+            app.Window.PointerDown(10, paragraph.Top + 8);
+            app.Window.PointerUp(10, paragraph.Top + 8);
+            app.Window.KeyDown(Keys.Control | Keys.Home);
+            for (var i = 0; i < "Try ".Length; i++)
+                app.Window.KeyDown(Keys.Right);
+
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+
+            var paragraphs = table.GetEditableParagraphs().ToArray();
+            Assert.That(paragraphs, Has.Length.EqualTo(5));
+            Assert.That(paragraphs[2], Is.SameAs(paragraph));
+            Assert.That(paragraphs[2].Text, Is.EqualTo("Try "));
+            Assert.That(paragraphs[3].Text, Is.EqualTo("editing"));
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraphs[3]));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(0));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ArrowKeysNavigateFromParagraphIntoTableCell()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                Above the table
+
+                | A | B |
+                | --- | --- |
+                | Cell A | Cell B |
+                """),
+            width: 360,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
+            var firstTableCell = editor.Blocks[1].GetEditableParagraphs().First();
+            var tableBodyCell = editor.Blocks[1].GetEditableParagraphs().ElementAt(2);
+            var paragraphY = paragraph.Top + 8;
+
+            app.Window.PointerDown(20, paragraphY);
+            app.Window.PointerUp(20, paragraphY);
+            app.Window.KeyDown(Keys.End);
+            app.Window.KeyDown(Keys.Right);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(firstTableCell));
+
+            app.Window.PointerDown(20, paragraphY);
+            app.Window.PointerUp(20, paragraphY);
+            app.Window.KeyDown(Keys.End);
+            app.Window.KeyDown(Keys.Down);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(firstTableCell));
+
+            app.Window.KeyDown(Keys.Down);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(tableBodyCell));
+            app.Window.KeyDown(Keys.Up);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(firstTableCell));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void HorizontalArrowKeysStopAtTableHeadAndTail()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                Before table
+
+                | A | B |
+                | --- | --- |
+                | Cell A | Cell B |
+
+                After table
+                """),
+            width: 360,
+            height: 240);
+
+        try
+        {
+            app.Pump();
+            var beforeTable = (MarkdownParagraphElement)editor!.Blocks[0];
+            var table = editor.Blocks[1];
+            var firstCell = table.GetEditableParagraphs().First();
+            var lastCell = table.GetEditableParagraphs().Last();
+            var afterTable = (MarkdownParagraphElement)editor.Blocks[2];
+
+            app.Window.PointerDown(10, firstCell.Top + 8);
+            app.Window.PointerUp(10, firstCell.Top + 8);
+            app.Window.KeyDown(Keys.Control | Keys.Home);
+            app.Window.KeyDown(Keys.Left);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(firstCell));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(0));
+            app.Pump();
+            using (var picture = app.Window.CapturePicture())
+                Assert.That(picture.CullRect.Height, Is.GreaterThan(0));
+
+            app.Window.KeyDown(Keys.Left);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(beforeTable));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(beforeTable.Text.Length));
+
+            app.Window.PointerDown(300, lastCell.Top + 8);
+            app.Window.PointerUp(300, lastCell.Top + 8);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Window.KeyDown(Keys.Right);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(lastCell));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(lastCell.Text.Length));
+            app.Pump();
+            using (var picture = app.Window.CapturePicture())
+                Assert.That(picture.CullRect.Height, Is.GreaterThan(0));
+
+            app.Window.KeyDown(Keys.Right);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(afterTable));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(0));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ReturnAtTableTailCreatesParagraphAfterTable()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | A | B |
+                | --- | --- |
+                | Cell A | Cell B |
+                """),
+            width: 360,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var table = editor!.Blocks[0];
+            var lastCell = table.GetEditableParagraphs().Last();
+            var cellParagraphCount = table.GetEditableParagraphs().Count();
+            app.Window.PointerDown(300, lastCell.Top + 8);
+            app.Window.PointerUp(300, lastCell.Top + 8);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Window.KeyDown(Keys.Right);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(lastCell));
+
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+
+            Assert.That(editor.Blocks, Has.Count.EqualTo(2));
+            Assert.That(editor.Blocks[0], Is.SameAs(table));
+            Assert.That(table.GetEditableParagraphs().Count(), Is.EqualTo(cellParagraphCount));
+            var paragraph = (MarkdownParagraphElement)editor.Blocks[1];
+            Assert.That(paragraph.Text, Is.Empty);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraph));
+            Assert.That(editor.Markdown, Does.Contain("Cell B"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ReturnAtTableHeadCreatesParagraphBeforeTable()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | A | B |
+                | --- | --- |
+                | Cell A | Cell B |
+                """),
+            width: 360,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var table = editor!.Blocks[0];
+            var firstCell = table.GetEditableParagraphs().First();
+            app.Window.PointerDown(10, firstCell.Top + 8);
+            app.Window.PointerUp(10, firstCell.Top + 8);
+            app.Window.KeyDown(Keys.Control | Keys.Home);
+            app.Window.KeyDown(Keys.Left);
+
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+
+            Assert.That(editor.Blocks, Has.Count.EqualTo(2));
+            var paragraph = (MarkdownParagraphElement)editor.Blocks[0];
+            Assert.That(paragraph.Text, Is.Empty);
+            Assert.That(editor.Blocks[1], Is.SameAs(table));
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(paragraph));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void DragSelectionThroughTableCellBlankKeepsTextSelection()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | A | B |
+                | --- | --- |
+                | first | second |
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var table = editor!.Blocks[0];
+            var first = table.GetEditableParagraphs().Single(p => p.Text == "first");
+
+            app.Window.PointerDown(10, first.Top + 8);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Window.KeyDown(Keys.Return | Keys.Shift);
+            app.Pump();
+            app.Window.InputText("note");
+            app.Pump();
+
+            var second = table.GetEditableParagraphs().Single(p => p.Text == "note");
+
+            app.Window.PointerDown(10, first.Top + 8);
+            var anchor = first.CaretPosition;
+
+            var gap = editor.LocalToWindow(10, first.Top + first.Height + 1);
+            app.Window.MovePointer(gap.X, gap.Y, PointerButtons.Left);
+            app.Pump();
+
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(first));
+            Assert.That(editor.SelectionManager.HasSelection, Is.False);
+
+            var target = editor.LocalToWindow(100, second.Top + 8);
+            app.Window.MovePointer(target.X, target.Y, PointerButtons.Left);
+            app.Pump();
+
+            Assert.That(first.SelectionStart, Is.EqualTo(anchor));
+            Assert.That(first.SelectionEnd, Is.EqualTo(first.Text.Length));
+            Assert.That(second.SelectionStart, Is.EqualTo(0));
+            Assert.That(second.SelectionEnd, Is.GreaterThan(0));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void DragSelectionUpwardWithinTableCellParagraphs()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | A | B |
+                | --- | --- |
+                | first | second |
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var table = editor!.Blocks[0];
+            var first = table.GetEditableParagraphs().Single(p => p.Text == "first");
+
+            app.Window.PointerDown(10, first.Top + 8);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Window.KeyDown(Keys.Return | Keys.Shift);
+            app.Pump();
+            app.Window.InputText("note");
+            app.Pump();
+
+            var note = table.GetEditableParagraphs().Single(p => p.Text == "note");
+
+            app.Window.PointerDown(100, note.Top + 8);
+            var gap = editor.LocalToWindow(10, first.Top + first.Height + 1);
+            app.Window.MovePointer(gap.X, gap.Y, PointerButtons.Left);
+            app.Pump();
+            var target = editor.LocalToWindow(6, first.Top + 8);
+            app.Window.MovePointer(target.X, target.Y, PointerButtons.Left);
+            app.Pump();
+
+            Assert.That(first.SelectionStart, Is.EqualTo(0));
+            Assert.That(first.SelectionEnd, Is.EqualTo(first.Text.Length));
+            Assert.That(note.SelectionStart, Is.EqualTo(0));
+            Assert.That(note.SelectionEnd, Is.EqualTo(note.Text.Length));
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(first));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void BackspaceOnEmptyParagraphAfterTableDeletesIt()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | A | B |
+                | --- | --- |
+                | first | second |
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var table = editor!.Blocks[0];
+            var lastCell = table.GetEditableParagraphs().Last();
+
+            var caret = editor.LocalToWindow(200, lastCell.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.KeyDown(Keys.Control | Keys.End);
+            app.Window.KeyDown(Keys.Right);
+            app.Pump();
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+
+            Assert.That(editor.Blocks, Has.Count.EqualTo(2));
+            var empty = (MarkdownParagraphElement)editor.Blocks[1];
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(empty));
+
+            app.Window.KeyDown(Keys.Back);
+            app.Pump();
+
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(lastCell));
+            Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(lastCell.Text.Length));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void TableCellAlignmentPositionsContentByColumnDefinition()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | A | B | C |
+                |:---|:---:|---:|
+                | x | x | x |
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var table = (MarkdownTableBlockElement)editor!.Blocks[0];
+            var bodyCells = table.GetEditableParagraphs().Skip(3).ToArray();
+            Assert.That(bodyCells, Has.Length.EqualTo(3));
+
+            Assert.That(bodyCells[0].TextAlign, Is.EqualTo(TextAlign.Left));
+            Assert.That(bodyCells[1].TextAlign, Is.EqualTo(TextAlign.Center));
+            Assert.That(bodyCells[2].TextAlign, Is.EqualTo(TextAlign.Right));
+
+            // 对齐发生在段落内部（排版后 glyph 位置），首字符光标矩形依次右移
+            var leftEdge = bodyCells[0].GetCaretRect().Left;
+            var centerEdge = bodyCells[1].GetCaretRect().Left;
+            var rightEdge = bodyCells[2].GetCaretRect().Left;
+            Assert.That(leftEdge, Is.EqualTo(0f).Within(0.5f));
+            Assert.That(centerEdge, Is.GreaterThan(leftEdge + 5f));
+            Assert.That(rightEdge, Is.GreaterThan(centerEdge + 5f));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void TableColumnDefinitionWidthsSplitColumnsProportionally()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | A | B |
+                | --- | --- |
+                | 1 | 2 |
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var table = (MarkdownTableBlockElement)editor!.Blocks[0];
+
+            // 模拟 AST 显式相对列宽（Markdig grid 表格/手动构造场景）
+            var tableBlock = (Table)editor.Blocks[0].Block;
+            Assert.That(tableBlock.ColumnDefinitions, Has.Count.EqualTo(2));
+            tableBlock.ColumnDefinitions[0].Width = 0.25f;
+            tableBlock.ColumnDefinitions[1].Width = 0.75f;
+            editor.Relayout();
+            app.Pump();
+
+            var bodyCells = table.GetEditableParagraphs().Skip(2).ToArray();
+            var first = bodyCells[0];
+            var second = bodyCells[1];
+            Assert.That(first.Left, Is.EqualTo(6f).Within(0.01f));
+            Assert.That(second.Left, Is.EqualTo(86f).Within(0.1f));
+            Assert.That(first.Width, Is.EqualTo(68f).Within(0.1f)); // 80 - 2*CellPadding
+            Assert.That(second.Width, Is.EqualTo(228f).Within(0.1f)); // 240 - 2*CellPadding
+
+            using var picture = app.Window.CapturePicture();
+            Assert.That(picture.CullRect.Width, Is.EqualTo(320));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+}

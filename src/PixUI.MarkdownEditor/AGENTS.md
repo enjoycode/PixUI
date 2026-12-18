@@ -9,7 +9,7 @@
 - 工程 `PixUI.MarkdownEditor.csproj`：net10.0，`RootNamespace=PixUI`，但**所有代码的命名空间统一为 `PixUI.Markdown`**（file-scoped；勿写成 `PixUI.MarkdownEditor`）
 - 配色：绘制色集中于公开静态类 `MarkdownPalette`（宿主可覆写适配暗色主题）；文字颜色/字号仍走 `Theme`；代码高亮色由 TextMateSharp 主题决定
 - 依赖：项目引用 `PixUI`；NuGet `Markdig 1.6.0`（解析/序列化）、`TextMateSharp 3.0.0-preview.1` + `TextMateSharp.Grammars`（代码块高亮）
-- 使用方：`PixUI.Demo`（示例 `Resources/Demos/Other/DemoMarkdownEditor.cs`）、`PixUI.UnitTests`（`Markdown/MarkdownEditorTest.cs`；`Properties/AssemblyInfo.cs` 声明 `InternalsVisibleTo("PixUI.UnitTests")`，测试可直接访问 internal 成员）；已列入 `PixUI.sln`
+- 使用方：`PixUI.Demo`（示例 `Resources/Demos/Other/DemoMarkdownEditor.cs`）、`PixUI.UnitTests`（`Markdown/MarkdownEditor*Test.cs`，按主题拆分 9 个文件，见「测试」；`Properties/AssemblyInfo.cs` 声明 `InternalsVisibleTo("PixUI.UnitTests")`，测试可直接访问 internal 成员）；已列入 `PixUI.sln`
 
 ## 功能规格
 
@@ -170,14 +170,18 @@ PixUI.MarkdownEditor/
 
 ## 测试
 
-- 位置：`PixUI.UnitTests/Markdown/MarkdownEditorTest.cs`（NUnit，约 2800 行，覆盖输入/选区/表格/列表/代码块/撤销/粘贴/IME 定位）
+- 位置：`PixUI.UnitTests/Markdown/`，按主题拆分为 9 个文件（NUnit，共 81 个用例）：核心 `MarkdownEditorTest.cs` + `Toolbar`/`Heading`/`CodeBlock`/`Clipboard`/`List`/`Table`/`UndoRedo`/`TextInputRect` 八个主题文件；新增测试按主题归入对应文件
 - 模式：`HeadlessApplication.Run(() => editor, width, height)` 建无头窗口 → `app.Pump()` 驱动帧 → `app.Window.PointerDown/MovePointer/KeyDown/InputText` 模拟输入 → 断言 `editor.Markdown`/`Blocks`/`SelectionManager` → `app.Window.CapturePicture()` 渲染冒烟 → `app.Window.LastTextInputRect` 验证 IME 矩形
 - `SetUp` 中 `Render.Init(new SkiaRender())`（Backend 为空时）；每个用例 `finally { app.Dispose(); }`
-- 运行：IDE `test_run_start` 优先，兜底 `dotnet test PixUI.UnitTests`
+- 运行（**只跑相关测试验证**，不要全量跑）：IDE `test_run_start --paths`（改过的测试文件必须加进，否则可能跑旧构建）或 `--fullyQualifiedNames` 指定 → `test_run_state --sessionId` 取结果（`summary.allPassed`，失败用例含异常堆栈）；命令行兜底 `dotnet test PixUI.UnitTests\PixUI.UnitTests.csproj --filter "FullyQualifiedName~PixUI.UnitTests.Markdown.MarkdownEditor"`
+- 不要全量跑套件/全解决方案构建：全量套件有与改动无关的既有失败（`FontTest` 硬编码他人机器路径、`PathTest`/`JsonTest` 缺资源文件）；整解决方案构建 `PixUI.Demo.Mac`（缺 libskia.dylib）/`PixUI.Demo.Wasm`（源生成器异常）必然失败
+- 测试宿主依赖输出目录的原生 `tree-sitter.dll`/`tree-sitter-csharp.dll`（`PixUI.UnitTests.csproj` 未像 `PixUI.Demo.Win.csproj` 那样自动复制），缺失会直接崩溃；临时办法：从 `PixUI.CodeEditor.TreeSitter\libs\win-x64\` 复制到 `PixUI.UnitTests\bin\Debug\net11.0\`
+- 重构后测试数与预期不符：先查 csproj 是否残留 `<Compile Remove="...">` 把测试文件排除出编译，再 `--no-incremental` 强制重编
 
 ## 构建
 
-- IDE `build_solution_start` 优先，兜底 `dotnet build PixUI.sln`
+- 只构建受影响的项目（如 `dotnet build PixUI.MarkdownEditor\PixUI.MarkdownEditor.csproj`），**不要构建整个解决方案**（`Demo.Mac`/`Demo.Wasm` 必失败，见「测试」节）
+- IDE `build_solution_start`（构建整个解决方案，返回 `sessionId`）→ `build_solution_state --sessionId` 查状态与 `problems`；失败时先甄别是否 Demo.Mac/Wasm 既有问题
 
 ## 开发约定与易错点
 
