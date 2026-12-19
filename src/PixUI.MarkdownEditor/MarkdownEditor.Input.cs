@@ -13,6 +13,12 @@ public sealed partial class MarkdownEditor
 
     private void OnPointerDown(PointerEvent e)
     {
+        if (e.Buttons.HasFlag(PointerButtons.Right))
+        {
+            OnRightPointerDown(e);
+            return;
+        }
+
         if (e.Buttons != PointerButtons.Left) return;
         _lastPointerX = e.X;
         _lastPointerY = e.Y;

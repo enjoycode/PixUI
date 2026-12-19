@@ -1,3 +1,4 @@
+using Markdig.Extensions.Tables;
 using Markdig.Syntax;
 
 namespace PixUI.Markdown;
@@ -12,6 +13,7 @@ internal sealed class MarkdownEditOperation
         List<Block>? topLevelBefore,
         List<Block>? topLevelAfter,
         IReadOnlyList<MarkdownContainerChange> containerChanges,
+        IReadOnlyList<MarkdownTableColumnsChange> tableColumnChanges,
         IReadOnlyList<MarkdownRunsChange> runsChanges,
         IReadOnlyList<MarkdownTaskChange> taskChanges,
         MarkdownCaretSnapshot? caretBefore,
@@ -20,6 +22,7 @@ internal sealed class MarkdownEditOperation
         TopLevelBefore = topLevelBefore;
         TopLevelAfter = topLevelAfter;
         ContainerChanges = containerChanges;
+        TableColumnChanges = tableColumnChanges;
         RunsChanges = runsChanges;
         TaskChanges = taskChanges;
         CaretBefore = caretBefore;
@@ -33,6 +36,8 @@ internal sealed class MarkdownEditOperation
     internal List<Block>? TopLevelAfter { get; }
 
     internal IReadOnlyList<MarkdownContainerChange> ContainerChanges { get; }
+
+    internal IReadOnlyList<MarkdownTableColumnsChange> TableColumnChanges { get; }
 
     internal IReadOnlyList<MarkdownRunsChange> RunsChanges { get; }
 
@@ -51,6 +56,15 @@ internal sealed record MarkdownContainerChange(
     ContainerBlock Container,
     List<Block>? BeforeChildren,
     List<Block>? AfterChildren);
+
+/// <summary>
+/// 表格列定义变化（插入列会同时增删 ColumnDefinitions 项）；以 Table 引用定位，还原时整体替换列定义列表；
+/// 一侧为 null 表示该表格在对应状态中不存在
+/// </summary>
+internal sealed record MarkdownTableColumnsChange(
+    Table Table,
+    List<TableColumnDefinition>? Before,
+    List<TableColumnDefinition>? After);
 
 /// <summary>
 /// 段落的文本 run 变化；以段落 Block 引用定位（undo/redo 期间元素可能被重建，不能持有元素引用）

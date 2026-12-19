@@ -566,4 +566,190 @@ public sealed class MarkdownEditorTableTest
             app.Dispose();
         }
     }
+
+    [Test]
+    public void TableContextMenuInsertsColumnAndRowWithUndoRedo()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | Name | Value |
+                | --- | --- |
+                | First cell | Edit this cell |
+                """),
+            width: 360,
+            height: 240);
+
+        try
+        {
+            app.Pump();
+            var table = (MarkdownTableBlockElement)editor!.Blocks[0];
+
+            // 左键把光标放进第二行第一列单元格
+            var bodyParagraph = table.GetEditableParagraphs().ElementAt(2);
+            app.Window.PointerDown(10, bodyParagraph.Top + 8);
+            app.Pump();
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(bodyParagraph));
+
+            // 右键弹出菜单，点击「在右侧插入列」
+            app.Window.MovePointer(10, bodyParagraph.Top + 8);
+            app.Window.PointerDown(10, bodyParagraph.Top + 8, PointerButtons.Right);
+            app.Pump();
+            Assert.That(editor.IsTableContextMenuOpen, Is.True);
+            ClickMenuItem(app, editor.ActiveTableContextMenu!, 1);
+            app.Pump();
+
+            Assert.That(editor.IsTableContextMenuOpen, Is.False);
+            var astTable = (Table)editor.Blocks[0].Block;
+            Assert.That(astTable.ColumnDefinitions, Has.Count.EqualTo(3));
+            Assert.That(astTable.OfType<TableRow>().All(row => row.Count == 3), Is.True);
+            Assert.That(editor.Markdown, Does.Contain("First cell"));
+            // 光标留在原单元格（元素已重建，以 ParagraphBlock 引用定位）
+            Assert.That(editor.SelectionManager.ActiveParagraph?.Block, Is.SameAs(bodyParagraph.Block));
+
+            // 撤销：行单元格与列定义一并还原（列定义不还原会留下幽灵列）
+            app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Pump();
+            Assert.That(astTable.ColumnDefinitions, Has.Count.EqualTo(2));
+            Assert.That(astTable.OfType<TableRow>().All(row => row.Count == 2), Is.True);
+            Assert.That(editor.Markdown, Does.StartWith("| Name | Value |"));
+            Assert.That(editor.SelectionManager.ActiveParagraph?.Block, Is.SameAs(bodyParagraph.Block));
+
+            // 重做恢复三列
+            app.Window.KeyDown(Keys.Control | Keys.Y);
+            app.Pump();
+            Assert.That(astTable.ColumnDefinitions, Has.Count.EqualTo(3));
+
+            // 右键在下方插入行
+            // 插入列后表头行也多一个空单元格，按 ParagraphBlock 引用定位原正文单元格段落
+            var newBodyParagraph = editor.Blocks[0].GetEditableParagraphs()
+                .First(p => ReferenceEquals(p.Block, bodyParagraph.Block));
+            // 先把鼠标移出旧菜单区域，避免窗口走增量命中复用已销毁菜单的旧命中结果
+            app.Window.MovePointer(300, 220);
+            app.Window.MovePointer(10, newBodyParagraph.Top + 8);
+            app.Window.PointerDown(10, newBodyParagraph.Top + 8, PointerButtons.Right);
+            app.Pump();
+            Assert.That(editor.IsTableContextMenuOpen, Is.True);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(newBodyParagraph));
+            ClickMenuItem(app, editor.ActiveTableContextMenu!, 3);
+            app.Pump();
+
+            Assert.That(editor.IsTableContextMenuOpen, Is.False);
+            Assert.That(astTable.OfType<TableRow>().Count(), Is.EqualTo(3));
+            Assert.That(astTable.OfType<TableRow>().All(row => row.Count == 3), Is.True);
+            Assert.That(editor.SelectionManager.ActiveParagraph?.Block, Is.SameAs(newBodyParagraph.Block));
+
+            app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Pump();
+            Assert.That(astTable.OfType<TableRow>().Count(), Is.EqualTo(2));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void TableContextMenuInsertRowAboveDisabledInHeaderRow()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | Name | Value |
+                | --- | --- |
+                | First cell | Edit this cell |
+                """),
+            width: 360,
+            height: 240);
+
+        try
+        {
+            app.Pump();
+            var table = (MarkdownTableBlockElement)editor!.Blocks[0];
+
+            // 右键表头单元格：「在上方插入行」按 GFM 语法置灰
+            var headerParagraph = table.GetEditableParagraphs().ElementAt(0);
+            app.Window.MovePointer(10, headerParagraph.Top + 8);
+            app.Window.PointerDown(10, headerParagraph.Top + 8, PointerButtons.Right);
+            app.Pump();
+            Assert.That(editor.IsTableContextMenuOpen, Is.True);
+            Assert.That(editor.CanInsertTableRowAboveAtCaret, Is.False);
+
+            ClickMenuItem(app, editor.ActiveTableContextMenu!, 2);
+            app.Pump();
+            Assert.That(editor.IsTableContextMenuOpen, Is.False);
+            var astTable = (Table)editor.Blocks[0].Block;
+            Assert.That(astTable.OfType<TableRow>().Count(), Is.EqualTo(2));
+            Assert.That(editor.Markdown, Does.StartWith("| Name | Value |"));
+            Assert.That(editor.UndoStack.CanUndo, Is.False);
+
+            // 数据行的「在上方插入行」可用
+            var bodyParagraph = editor.Blocks[0].GetEditableParagraphs().ElementAt(2);
+            // 先把鼠标移出旧菜单区域，避免窗口走增量命中复用已销毁菜单的旧命中结果
+            app.Window.MovePointer(300, 220);
+            app.Window.MovePointer(10, bodyParagraph.Top + 8);
+            app.Window.PointerDown(10, bodyParagraph.Top + 8, PointerButtons.Right);
+            app.Pump();
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(bodyParagraph));
+            Assert.That(editor.CanInsertTableRowAboveAtCaret, Is.True);
+            ClickMenuItem(app, editor.ActiveTableContextMenu!, 2);
+            app.Pump();
+            Assert.That(astTable.OfType<TableRow>().Count(), Is.EqualTo(3));
+            Assert.That(((TableRow)astTable[1]).IsHeader, Is.False);
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void TableContextMenuNotShownOutsideTableCell()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | Name | Value |
+                | --- | --- |
+
+                plain paragraph
+                """),
+            width: 360,
+            height: 240);
+
+        try
+        {
+            app.Pump();
+
+            // 右键普通段落：不弹表格菜单
+            var paragraph = (MarkdownParagraphElement)editor!.Blocks[1];
+            app.Window.PointerDown(10, paragraph.Top + 8, PointerButtons.Right);
+            app.Pump();
+            Assert.That(editor.IsTableContextMenuOpen, Is.False);
+
+            // 右键表格外的空白处：不弹菜单
+            app.Window.PointerDown(10, 200, PointerButtons.Right);
+            app.Pump();
+            Assert.That(editor.IsTableContextMenuOpen, Is.False);
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    private static void ClickMenuItem(HeadlessApplication app, MarkdownTableContextMenu menu, int itemIndex)
+    {
+        var origin = menu.LocalToWindow(0, 0);
+        var x = origin.X + 10;
+        var y = origin.Y + MarkdownTableContextMenu.PaddingVertical +
+                itemIndex * MarkdownTableContextMenu.ItemHeight +
+                MarkdownTableContextMenu.ItemHeight / 2f;
+        app.Window.MovePointer(x, y);
+        app.Window.PointerDown(x, y);
+        app.Window.PointerUp(x, y);
+    }
 }

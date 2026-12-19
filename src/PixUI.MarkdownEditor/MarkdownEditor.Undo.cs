@@ -86,6 +86,22 @@ public sealed partial class MarkdownEditor
                     change.Container.Add(child);
             }
 
+            // 表格列定义不属于 ContainerBlock 子块，需单独还原（插入列时 ColumnDefinitions 同步增删）
+            foreach (var change in operation.TableColumnChanges)
+            {
+                change.Table.ColumnDefinitions.Clear();
+                var target = toBefore ? change.Before : change.After;
+                if (target != null)
+                {
+                    foreach (var definition in target)
+                        change.Table.ColumnDefinitions.Add(definition);
+                }
+
+                if (FindTopLevelElementBySubtree(change.Table) is { } owner &&
+                    !recreatedOwnerBlocks.Contains(owner.Block))
+                    recreatedOwnerBlocks.Add(owner.Block);
+            }
+
             var topLevel = toBefore ? operation.TopLevelBefore : operation.TopLevelAfter;
             if (topLevel != null)
             {

@@ -125,6 +125,31 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
             global::PixUI.Paint.Shared(Colors.Black));
     }
 
+    /// <summary>表格列数（与 Layout 的 _columnCount 同口径：列定义数与各行单元格数的最大值）</summary>
+    internal int ColumnCount => Math.Max(1, Math.Max(_table.ColumnDefinitions.Count,
+        _rows.Select(row => row.Cells.Count).DefaultIfEmpty().Max()));
+
+    /// <summary>段落 → 本表格内的单元格坐标（行, 列）；段落不属于本表格时返回 false</summary>
+    internal bool TryGetCellContext(
+        MarkdownParagraphElement paragraph, out int rowIndex, out int columnIndex)
+    {
+        for (var row = 0; row < _rows.Count; row++)
+        {
+            var cells = _rows[row].Cells;
+            for (var column = 0; column < cells.Count; column++)
+            {
+                if (!cells[column].Paragraphs.Contains(paragraph)) continue;
+                rowIndex = row;
+                columnIndex = column;
+                return true;
+            }
+        }
+
+        rowIndex = -1;
+        columnIndex = -1;
+        return false;
+    }
+
     public override MarkdownHitTestResult? HitTest(float x, float y) =>
         HitTestCellParagraph(x, y);
 

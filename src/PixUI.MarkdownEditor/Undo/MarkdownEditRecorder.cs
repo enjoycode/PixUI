@@ -1,3 +1,4 @@
+using Markdig.Extensions.Tables;
 using Markdig.Syntax;
 
 namespace PixUI.Markdown;
@@ -13,6 +14,7 @@ internal sealed class MarkdownEditRecorder
     private readonly List<Block> _scopeBlocks;
     private readonly List<Block> _topLevelBefore;
     private readonly Dictionary<ContainerBlock, List<Block>> _containersBefore;
+    private readonly Dictionary<Table, List<TableColumnDefinition>> _columnsBefore;
     private readonly Dictionary<Block, List<MarkdownParagraphElement.TextRun>> _runsBefore;
     private readonly Dictionary<Block, bool?> _tasksBefore;
     private readonly MarkdownCaretSnapshot? _caretBefore;
@@ -22,6 +24,7 @@ internal sealed class MarkdownEditRecorder
         List<Block> scopeBlocks,
         List<Block> topLevelBefore,
         Dictionary<ContainerBlock, List<Block>> containersBefore,
+        Dictionary<Table, List<TableColumnDefinition>> columnsBefore,
         Dictionary<Block, List<MarkdownParagraphElement.TextRun>> runsBefore,
         Dictionary<Block, bool?> tasksBefore,
         MarkdownCaretSnapshot? caretBefore)
@@ -30,6 +33,7 @@ internal sealed class MarkdownEditRecorder
         _scopeBlocks = scopeBlocks;
         _topLevelBefore = topLevelBefore;
         _containersBefore = containersBefore;
+        _columnsBefore = columnsBefore;
         _runsBefore = runsBefore;
         _tasksBefore = tasksBefore;
         _caretBefore = caretBefore;
@@ -41,10 +45,13 @@ internal sealed class MarkdownEditRecorder
         var topLevel = CaptureTopLevel(editor);
         var containers = new Dictionary<ContainerBlock, List<Block>>();
         CaptureContainers(scope, containers);
+        var columns = new Dictionary<Table, List<TableColumnDefinition>>();
+        CaptureTableColumns(scope, columns);
         var runs = new Dictionary<Block, List<MarkdownParagraphElement.TextRun>>();
         var tasks = new Dictionary<Block, bool?>();
         CaptureParagraphs(editor, scope, runs, tasks);
-        return new MarkdownEditRecorder(editor, scope, topLevel, containers, runs, tasks, editor.CaptureCaretSnapshot());
+        return new MarkdownEditRecorder(
+            editor, scope, topLevel, containers, columns, runs, tasks, editor.CaptureCaretSnapshot());
     }
 
     internal void Commit()
@@ -58,6 +65,8 @@ internal sealed class MarkdownEditRecorder
         var topLevelAfter = CaptureTopLevel(_editor);
         var containersAfter = new Dictionary<ContainerBlock, List<Block>>();
         CaptureContainers(afterScope, containersAfter);
+        var columnsAfter = new Dictionary<Table, List<TableColumnDefinition>>();
+        CaptureTableColumns(afterScope, columnsAfter);
         var runsAfter = new Dictionary<Block, List<MarkdownParagraphElement.TextRun>>();
         var tasksAfter = new Dictionary<Block, bool?>();
         CaptureParagraphs(_editor, afterScope, runsAfter, tasksAfter);
@@ -65,15 +74,18 @@ internal sealed class MarkdownEditRecorder
 
         var topLevelChanged = !SameBlocks(_topLevelBefore, topLevelAfter);
         var containerChanges = DiffContainers(_containersBefore, containersAfter);
+        var tableColumnChanges = DiffTableColumns(_columnsBefore, columnsAfter);
         var runsChanges = DiffRuns(_runsBefore, runsAfter);
         var taskChanges = DiffTasks(_tasksBefore, tasksAfter);
-        if (!topLevelChanged && containerChanges.Count == 0 && runsChanges.Count == 0 && taskChanges.Count == 0)
+        if (!topLevelChanged && containerChanges.Count == 0 && tableColumnChanges.Count == 0 &&
+            runsChanges.Count == 0 && taskChanges.Count == 0)
             return;
 
         _editor.UndoStack.Push(new MarkdownEditOperation(
             topLevelChanged ? _topLevelBefore : null,
             topLevelChanged ? topLevelAfter : null,
             containerChanges,
+            tableColumnChanges,
             runsChanges,
             taskChanges,
             _caretBefore,
@@ -98,6 +110,25 @@ internal sealed class MarkdownEditRecorder
             var block = queue.Dequeue();
             if (block is not ContainerBlock container) continue;
             result[container] = new List<Block>(container);
+            foreach (var child in container)
+            {
+                if (child is ContainerBlock)
+                    queue.Enqueue(child);
+            }
+        }
+    }
+
+    private static void CaptureTableColumns(
+        List<Block> scopeTopLevelBlocks,
+        Dictionary<Table, List<TableColumnDefinition>> result)
+    {
+        var queue = new Queue<Block>(scopeTopLevelBlocks);
+        while (queue.Count > 0)
+        {
+            var block = queue.Dequeue();
+            if (block is Table table)
+                result[table] = new List<TableColumnDefinition>(table.ColumnDefinitions);
+            if (block is not ContainerBlock container) continue;
             foreach (var child in container)
             {
                 if (child is ContainerBlock)
@@ -162,6 +193,45 @@ internal sealed class MarkdownEditRecorder
         {
             if (!before.ContainsKey(container))
                 changes.Add(new MarkdownContainerChange(container, null, afterChildren));
+        }
+
+        return changes;
+    }
+
+    private static bool SameColumns(
+        List<TableColumnDefinition> left, List<TableColumnDefinition> right)
+    {
+        if (left.Count != right.Count) return false;
+        for (var i = 0; i < left.Count; i++)
+        {
+            if (!ReferenceEquals(left[i], right[i])) return false;
+        }
+
+        return true;
+    }
+
+    private static List<MarkdownTableColumnsChange> DiffTableColumns(
+        Dictionary<Table, List<TableColumnDefinition>> before,
+        Dictionary<Table, List<TableColumnDefinition>> after)
+    {
+        var changes = new List<MarkdownTableColumnsChange>();
+        foreach (var (table, beforeColumns) in before)
+        {
+            if (after.TryGetValue(table, out var afterColumns))
+            {
+                if (!SameColumns(beforeColumns, afterColumns))
+                    changes.Add(new MarkdownTableColumnsChange(table, beforeColumns, afterColumns));
+            }
+            else
+            {
+                changes.Add(new MarkdownTableColumnsChange(table, beforeColumns, null));
+            }
+        }
+
+        foreach (var (table, afterColumns) in after)
+        {
+            if (!before.ContainsKey(table))
+                changes.Add(new MarkdownTableColumnsChange(table, null, afterColumns));
         }
 
         return changes;
