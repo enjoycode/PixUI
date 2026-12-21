@@ -66,7 +66,11 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
 
     public override void VisitChildren<TVisitor>(ref TVisitor visitor) { }
 
-    public string Markdown { get => SerializeDocument(); set => SetMarkdown(value); }
+    public string Markdown
+    {
+        get => SerializeDocument();
+        set => SetMarkdown(value);
+    }
 
     public MarkdownHitTestResult? HitTestBlock(float x, float y)
     {
@@ -187,17 +191,21 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
     {
         if (W <= 0 || H <= 0 || canvas.IsClipEmpty) return;
 
+        canvas.Save();
+        canvas.ClipRect(Rect.FromLTWH(0, 0, W, H));
+
         var offsetY = ScrollOffsetY;
         foreach (var block in _blocks)
         {
             var top = block.Top - offsetY;
             if (top >= H || top + block.Height <= 0) continue;
 
-            canvas.Save();
             canvas.Translate(0, top);
             block.Paint(canvas);
-            canvas.Restore();
+            canvas.Translate(0, -top);
         }
+
+        canvas.Restore();
     }
 
     internal void PaintOverlay(ICanvas canvas, MarkdownParagraphElement? activeParagraph, bool hasFocus)
