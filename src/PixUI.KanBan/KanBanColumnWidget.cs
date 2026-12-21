@@ -202,23 +202,29 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
     protected internal override void BeforePaint(ICanvas canvas, bool onlyTransform = false,
         IDirtyArea? dirtyArea = null)
     {
+        canvas.Save();
+        canvas.Translate(X, Y);
         if (!onlyTransform)
         {
-            canvas.Save();
-            canvas.Translate(X, Y);
-            canvas.ClipRect(Rect.FromLTWH(0, 0, W, H), ClipOp.Intersect, false);
-            dirtyArea?.ApplyClip(canvas);
+            //对齐ListView: 脏区与自身边界求交; RepaintChild.ApplyClip为no-op, 不能靠它承载脏裁剪
+            var selfBounds = Rect.FromLTWH(0, 0, W, H);
+            var clipRect = dirtyArea != null ? Rect.Intersect(dirtyArea.GetRect(), selfBounds) : selfBounds;
+            canvas.ClipRect(clipRect, ClipOp.Intersect, false);
         }
-        else
-        {
-            canvas.Translate(X, Y);
-        }
+
+        //滚动平移在两个模式都参与(同ListView.BeforePaint):
+        //否则以卡片为opaque的重绘链(RepaintWidget的BeforePaint(onlyTransform))会漏掉-ScrollOffsetY,
+        //卡片被按未滚动内容坐标重画, 叠到下方卡片上
+        canvas.Translate(0, -ScrollOffsetY);
     }
 
     protected internal override void AfterPaint(ICanvas canvas) => canvas.Restore();
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
     {
+        //背景与头部处于未滚动坐标: 先补偿回ScrollOffsetY, 卡片区稍后再减回
+        canvas.Translate(0, ScrollOffsetY);
+
         //列背景
         var rrect = BackgroundRadius.ToRRect(Rect.FromLTWH(0, 0, W, H));
         canvas.DrawRRect(rrect, Paint.Shared(BackgroundColor));

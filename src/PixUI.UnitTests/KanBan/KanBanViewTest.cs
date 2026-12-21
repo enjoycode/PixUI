@@ -118,4 +118,74 @@ public class KanBanViewTest
 
         app.Dispose();
     }
+
+    [Test]
+    public void VerticalScrollHoverRepaintStaysInScrolledViewport()
+    {
+        //回归: 竖向滚动后卡片hover移入/移出触发card.Repaint(), 走RepaintWidget的
+        //BeforePaint(onlyTransform)变换链; 列的BeforePaint若不带-ScrollOffsetY,
+        //卡片会被按未滚动内容坐标重画, 叠在下方卡片上(旧位置像素不清除)
+        var controller = new KanBanController<string>();
+        controller.Columns.Add(new KanBanColumn<string>("待办", new List<string> { "c0", "c1", "c2" }));
+
+        KanBanView<string>? view = null;
+        var app = HeadlessApplication.Run(
+            () =>
+            {
+                view = new KanBanView<string>(controller,
+                    card => new Container
+                    {
+                        Height = 200,
+                        FillColor = card switch
+                        {
+                            "c0" => new Color(0xFFFF0000),
+                            "c1" => new Color(0xFF00FF00),
+                            _ => new Color(0xFF0000FF),
+                        },
+                    });
+                return view;
+            },
+            width: 320,
+            height: 480);
+        app.Pump();
+
+        var column = view!.ColumnWidgets[0];
+        var consumed = column.OnScroll(0, 100);
+        Assert.That(consumed.Dy, Is.EqualTo(100f));
+        app.Pump();
+        
+        //窗口320x480, 列(10,10,280,460): 滚动100后c0/c1/c2视觉顶为-58/150/358,
+        //采样点(150,100)/(150,200)/(150,400)分别落在c0/c1/c2卡片内容内
+        var p0 = SamplePixel(app, 150, 100);
+        var p1 = SamplePixel(app, 150, 200);
+        var p2 = SamplePixel(app, 150, 400);
+        Assert.That(p0, Is.Not.EqualTo(p1));
+        Assert.That(p1, Is.Not.EqualTo(p2)); //采样点分属不同卡片, 证明采样几何有效
+
+        //模拟hover移入/移出: 两次卡片重绘后, 像素仍须落在滚动后的视口,
+        //不得出现错位置副本(旧缺陷下(150,400)会被按c1重画)
+        var card = column.CardWidgets[1];
+        card.Repaint();
+        app.Pump();
+        card.Repaint();
+        app.Pump();
+
+        Assert.That(SamplePixel(app, 150, 100), Is.EqualTo(p0));
+        Assert.That(SamplePixel(app, 150, 200), Is.EqualTo(p1)); //c1视觉区按原内容重画
+        Assert.That(SamplePixel(app, 150, 400), Is.EqualTo(p2)); //c1视觉区之外: 不得被错位置副本触及
+
+        app.Dispose();
+    }
+
+    //光栅化当前帧读取单像素(Bgra8888 premul uint32; 只跨帧比较相等, 不依赖颜色通道序)
+    private static uint SamplePixel(HeadlessApplication app, int x, int y)
+    {
+        using var picture = app.Window.CapturePicture();
+        using var image = (SKImage)Image.FromPicture(picture,
+            new SizeI((int)picture.CullRect.Width, (int)picture.CullRect.Height));
+        using var raster = image.ToRasterImage(true); //同SKImage.Encode路径: 非raster图peek不到像素
+        using var pixmap = raster.PeekPixels();
+        Assert.That(pixmap, Is.Not.Null);
+        return SkiaApi.sk_pixmap_get_pixel_color(pixmap!.Handle, x, y);
+    }
 }
