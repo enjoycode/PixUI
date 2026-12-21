@@ -93,4 +93,29 @@ public class KanBanViewTest
 
         app.Dispose();
     }
+
+    [Test]
+    public void ColumnScrollForwardsHorizontalToBoard()
+    {
+        var controller = BuildController();
+        KanBanView<string>? view = null;
+        var app = HeadlessApplication.Run(
+            () =>
+            {
+                view = new KanBanView<string>(controller, _ => new Container { Height = 30 });
+                return view;
+            },
+            width: 500,
+            height: 400);
+        app.Pump();
+
+        //总宽590, 最大滚动量90; 在列上横向滚动应转发给看板整体
+        var column = view!.ColumnWidgets[0];
+        var applied = column.OnScroll(600, 0);
+        Assert.That(applied.Dx, Is.EqualTo(90f));
+        Assert.That(applied.Dy, Is.EqualTo(0f));
+        Assert.That(view.ScrollOffsetX, Is.EqualTo(90f));
+
+        app.Dispose();
+    }
 }

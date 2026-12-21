@@ -10,7 +10,7 @@ internal sealed class KanBanCardWidget<TCard> : SingleChildWidget, IDraggable, I
 
     private static readonly BorderRadius BackgroundRadius = BorderRadius.All(Radius.Circular(4));
     private static readonly Color BackgroundColor = Colors.White;
-    private static readonly Color HoverBackgroundColor = new(0xFFF5F5F5);
+    private static readonly Color HoverBackgroundColor = new(0xFFE9F4FE);
 
     private readonly KanBanController<TCard> _controller;
     private readonly KanBanColumnWidget<TCard> _column;
@@ -200,9 +200,10 @@ internal sealed class KanBanCardWidget<TCard> : SingleChildWidget, IDraggable, I
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
     {
+        var roundRect = BackgroundRadius.ToRRect(Rect.FromLTWH(0, 0, W, H));
+
         //卡片背景（含 hover 高亮）
-        var rrect = BackgroundRadius.ToRRect(Rect.FromLTWH(0, 0, W, H));
-        canvas.DrawRRect(rrect, Paint.Shared(_isHover ? HoverBackgroundColor : BackgroundColor));
+        canvas.DrawRRect(roundRect, Paint.Shared(_isHover ? HoverBackgroundColor : BackgroundColor));
 
         base.OnPaint(canvas, area);
     }

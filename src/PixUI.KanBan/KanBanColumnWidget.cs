@@ -14,6 +14,7 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
     private static readonly Color BackgroundColor = new(0xFFF1F3F5);
 
     private readonly KanBanController<TCard> _controller;
+    private readonly KanBanView<TCard> _board;
     private readonly ScrollController _scrollController = new(ScrollDirection.Vertical);
     private readonly Text _titleText;
     private readonly Text _countText;
@@ -21,6 +22,7 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
 
     internal KanBanColumnWidget(KanBanView<TCard> board, KanBanColumn<TCard> column)
     {
+        _board = board;
         _controller = board.Controller;
         Column = column;
 
@@ -56,12 +58,28 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
 
     public Offset OnScroll(float dx, float dy)
     {
-        if (_cardWidgets.Count == 0) return Offset.Empty;
+        var consumedX = 0f;
+        var consumedY = 0f;
 
-        var offset = _scrollController.OnScroll(0, dy, 0, MaxScrollOffsetY);
-        if (!offset.IsEmpty)
-            Repaint();
-        return offset;
+        //本列仅消费垂直滚动（卡片区）
+        if (_cardWidgets.Count > 0)
+        {
+            var own = _scrollController.OnScroll(0, dy, 0, MaxScrollOffsetY);
+            if (!own.IsEmpty)
+                Repaint();
+            consumedY = own.Dy;
+            dy -= own.Dy;
+        }
+
+        //未消费的量（主要为水平方向）转发给看板，实现整体横向滚动
+        if (dx != 0 || dy != 0)
+        {
+            var forwarded = _board.OnScroll(dx, dy);
+            consumedX += forwarded.Dx;
+            consumedY += forwarded.Dy;
+        }
+
+        return new Offset(consumedX, consumedY);
     }
 
     #endregion
