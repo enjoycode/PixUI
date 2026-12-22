@@ -26,6 +26,7 @@ public sealed class ChatBoxController
     public Action<string>? OnSendMessage { get; set; }
     public Action? OnCancelSession { get; set; }
     public Action? OnAddFile { get; set; }
+    public Action? OnResetSession { get; set; }
 
     internal float TotalHeight => Messages.Count == 0 ? 0 : Messages[^1].Y + Messages[^1].H;
 
@@ -69,5 +70,14 @@ public sealed class ChatBoxController
         MaybeScrollToEnd?.Invoke(oldTotalHeight);
         RepaintAction?.Invoke(); //TODO: check is visible
         OnSendMessage?.Invoke(text);
+    }
+
+    // 重置会话：清空消息并回到顶部，再通知宿主新建会话
+    public void Reset()
+    {
+        Messages.Clear();
+        ScrollController.OffsetY = 0;
+        RepaintAction?.Invoke();
+        OnResetSession?.Invoke();
     }
 }

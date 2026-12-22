@@ -29,6 +29,12 @@ internal sealed class ChatInputView : View
                             new Button(icon: MaterialIcons.Add)
                                 { Fill = ButtonFill.Transparent, Shape = ButtonShape.Pills },
                             new Expanded(),
+                            new Button(icon: MaterialIcons.Refresh)
+                            {
+                                Fill = ButtonFill.Transparent, Shape = ButtonShape.Pills,
+                                Enabled = _controller.SessionRunning.ToComputed(r => !r), //运行中禁止重置，避免与本轮会话保存冲突
+                                OnTap = _ => OnResetButtonTap()
+                            },
                             new Button(icon: runIcon)
                             {
                                 Fill = ButtonFill.Transparent, Shape = ButtonShape.Pills,
@@ -51,6 +57,12 @@ internal sealed class ChatInputView : View
             _controller.OnCancelSession?.Invoke();
         else
             SendMessage();
+    }
+
+    private void OnResetButtonTap()
+    {
+        _input.Value = string.Empty;
+        _controller.Reset();
     }
 
     private void SendMessage()
