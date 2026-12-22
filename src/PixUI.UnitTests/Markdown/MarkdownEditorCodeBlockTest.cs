@@ -280,14 +280,15 @@ public sealed class MarkdownEditorCodeBlockTest
 
             var editorHeight = codeBlock.Height - MarkdownCodeBlockElement.HeaderHeight;
             var caret = session.GetCaretRect(MarkdownCodeBlockElement.HeaderHeight, codeBlock.Width, editorHeight);
-            Assert.That(caret.Right, Is.LessThanOrEqualTo(codeBlock.Width));
+            // 浮点累积误差：光标右缘可能轻微越出编辑区宽度（macOS 字体度量下实测 ~1e-4），允许 0.01px 容差
+            Assert.That(caret.Right, Is.LessThanOrEqualTo(codeBlock.Width + 0.01f));
             Assert.That(caret.Left, Is.GreaterThanOrEqualTo(0f));
 
             // 继续逐字输入，光标仍不越出右缘
             app.Window.InputText("b");
             app.Pump();
             caret = session.GetCaretRect(MarkdownCodeBlockElement.HeaderHeight, codeBlock.Width, editorHeight);
-            Assert.That(caret.Right, Is.LessThanOrEqualTo(codeBlock.Width));
+            Assert.That(caret.Right, Is.LessThanOrEqualTo(codeBlock.Width + 0.01f));
         }
         finally
         {
@@ -442,7 +443,7 @@ public sealed class MarkdownEditorCodeBlockTest
             Assert.That(codeBlock.CodeSource, Is.EqualTo("ubli"));
 
             // 全选后删除（覆盖 DeleteSelectionCore 的同一顺序约束）
-            app.Window.KeyDown(Keys.Control | Keys.A);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.A);
             app.Window.KeyDown(Keys.Back);
             app.Pump();
             Assert.That(codeBlock.CodeSource, Is.EqualTo(string.Empty));

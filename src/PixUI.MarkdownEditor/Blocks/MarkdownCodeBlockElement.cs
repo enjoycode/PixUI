@@ -173,13 +173,44 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
     internal MarkdownCodeKeyResult HandleEditKeyDown(KeyEvent e)
     {
         if (_session == null || !_session.IsActive) return MarkdownCodeKeyResult.NotHandled;
+        // 只读模式：吞掉会修改代码内容的按键（含剪切/粘贴/撤销重做组合），复制/全选/移动/选择键放行
+        if (IsReadonly && IsModifyingCodeKey(e)) return MarkdownCodeKeyResult.Content;
         return _session.HandleKeyDown(e);
     }
 
     internal bool HandleEditTextInput(string text)
     {
+        if (IsReadonly) return true; // 只读模式：吞掉输入，防止漏到段落插入
         if (_session == null || !_session.IsActive || _showPreview) return false;
         return _session.HandleTextInput(text);
+    }
+
+    private bool IsReadonly => _controller?.Editor.Readonly == true;
+
+    /// <summary>CodeEditSession 中会修改代码内容的按键：退格/删除/回车/Tab 及剪切/粘贴/撤销/重做组合键</summary>
+    private static bool IsModifyingCodeKey(KeyEvent e)
+    {
+        switch (e.KeyCode)
+        {
+            case Keys.Back:
+            case Keys.Delete:
+            case Keys.Return:
+            case Keys.Tab:
+                return true;
+        }
+
+        var modifyKey = UIApplication.Current.IsMacOS() ? Keys.Meta : Keys.Control;
+        if ((e.KeyData & modifyKey) == 0) return false;
+        switch (e.KeyCode)
+        {
+            case Keys.X:
+            case Keys.V:
+            case Keys.Y:
+            case Keys.Z:
+                return true;
+            default:
+                return false;
+        }
     }
 
     internal bool TryGetTextInputRect(out Rect rect)

@@ -156,6 +156,7 @@ public sealed partial class MarkdownEditor
         if (paragraph == null || FindTopLevelBlock(paragraph) is not MarkdownTableBlockElement) return;
 
         SelectionManager.BeginSelection(paragraph, hit.X, hit.Y);
+        if (Readonly) return; // 只读模式不弹菜单（菜单项均为修改操作）
         ShowTableContextMenu(e.X, e.Y);
     }
 

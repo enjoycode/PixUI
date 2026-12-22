@@ -49,7 +49,7 @@ public sealed partial class MarkdownEditor
                     Repaint();
                     break;
                 case MarkdownCodeBlockAction.SelectLanguage:
-                    ShowCodeLanguageMenu(codeBlock);
+                    if (!Readonly) ShowCodeLanguageMenu(codeBlock);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(action), action, null);
@@ -60,6 +60,8 @@ public sealed partial class MarkdownEditor
 
         if (hitResult.Target is MarkdownTaskCheckboxTarget checkbox)
         {
+            if (Readonly) return;
+
             RunTrackedEdit(() =>
             {
                 checkbox.Paragraph.ToggleTaskChecked();
@@ -164,7 +166,8 @@ public sealed partial class MarkdownEditor
                 !SelectionManager.IsSelecting &&
                 !SelectionManager.HasSelection)
                 SelectionManager.SetActiveParagraph(GetAllEditableParagraphs().FirstOrDefault());
-            e.Window.StartTextInput();
+            if (!Readonly)
+                e.Window.StartTextInput();
         }
         else
         {
@@ -176,6 +179,8 @@ public sealed partial class MarkdownEditor
 
     private void OnTextInput(string text)
     {
+        if (Readonly) return;
+
         if (_activeCodeBlock is { } codeBlock && codeBlock.HandleEditTextInput(text))
             return;
 
@@ -273,6 +278,8 @@ public sealed partial class MarkdownEditor
 
     private bool TryHandleUndoRedo(KeyEvent e)
     {
+        if (Readonly) return false;
+
         var modifyKey = UIApplication.Current.IsMacOS() ? Keys.Meta : Keys.Control;
         if ((e.KeyData & modifyKey) == 0) return false;
 
@@ -308,10 +315,11 @@ public sealed partial class MarkdownEditor
                 CopySelection();
                 return true;
             case Keys.X:
-                if (!SelectionManager.HasSelection) return false;
+                if (Readonly || !SelectionManager.HasSelection) return false;
                 CutSelection();
                 return true;
             case Keys.V:
+                if (Readonly) return false;
                 PasteFromClipboard();
                 return true;
             default:

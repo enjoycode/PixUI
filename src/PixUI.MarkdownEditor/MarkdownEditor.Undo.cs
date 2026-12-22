@@ -14,10 +14,13 @@ public sealed partial class MarkdownEditor
 
     /// <summary>
     /// 编辑事务。撤销快照的 runs/容器捕获仅限 scopeTopLevelBlocks 指定的顶层块子树（null 时按
-    /// 跨块选区范围或活动段落顶层块±1 邻块推导）；会修改多个/非相邻顶层块的入口必须显式传作用域
+    /// 跨块选区范围或活动段落顶层块±1 邻块推导）；会修改多个/非相邻顶层块的入口必须显式传作用域；
+    /// 只读模式（Readonly）下一律空操作并返回 false
     /// </summary>
     internal bool RunTrackedEdit(Func<bool> edit, IReadOnlyList<Block>? scopeTopLevelBlocks)
     {
+        if (Readonly) return false;
+
         var recorder = MarkdownEditRecorder.Capture(this, scopeTopLevelBlocks ?? ComputeDefaultEditScope());
         var result = edit();
         if (result)

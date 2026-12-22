@@ -13,7 +13,7 @@ internal sealed class SetHeadingCommand : MarkdownCommand
 
     public override MarkdownCommandId Id => MarkdownCommandId.SetHeading;
 
-    public override bool CanExecute() => Editor.CanSetHeadingForActiveParagraph();
+    protected override bool CanExecuteCore() => Editor.CanSetHeadingForActiveParagraph();
 
     public override void Execute() => Editor.SetHeading(_level);
 

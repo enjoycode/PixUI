@@ -34,17 +34,17 @@ public sealed class MarkdownEditorUndoRedoTest
             app.Pump();
             Assert.That(((MarkdownParagraphElement)editor.Blocks[0]).Text, Is.EqualTo("Hello world!"));
 
-            app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Z);
             app.Pump();
             Assert.That(((MarkdownParagraphElement)editor.Blocks[0]).Text, Is.EqualTo("Hello world"));
             Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(editor.Blocks[0]));
             Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo("Hello world".Length));
 
-            app.Window.KeyDown(Keys.Control | Keys.Y);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Y);
             app.Pump();
             Assert.That(((MarkdownParagraphElement)editor.Blocks[0]).Text, Is.EqualTo("Hello world!"));
 
-            app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Z);
             app.Pump();
             Assert.That(((MarkdownParagraphElement)editor.Blocks[0]).Text, Is.EqualTo("Hello world"));
         }
@@ -78,7 +78,7 @@ public sealed class MarkdownEditorUndoRedoTest
             Assert.That(((MarkdownParagraphElement)editor.Blocks[0]).Text, Is.EqualTo("Hello "));
             Assert.That(((MarkdownParagraphElement)editor.Blocks[1]).Text, Is.EqualTo("world again"));
 
-            app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Z);
             app.Pump();
             Assert.That(editor.Blocks, Has.Count.EqualTo(1));
             Assert.That(((MarkdownParagraphElement)editor.Blocks[0]).Text, Is.EqualTo("Hello world again"));
@@ -86,7 +86,7 @@ public sealed class MarkdownEditorUndoRedoTest
             Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(editor.Blocks[0]));
             Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo("Hello ".Length));
 
-            app.Window.KeyDown(Keys.Control | Keys.Y);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Y);
             app.Pump();
             Assert.That(editor.Blocks, Has.Count.EqualTo(2));
             Assert.That(((MarkdownParagraphElement)editor.Blocks[0]).Text, Is.EqualTo("Hello "));
@@ -119,14 +119,14 @@ public sealed class MarkdownEditorUndoRedoTest
             Assert.That(editor.Blocks, Has.Count.EqualTo(1));
             Assert.That(((MarkdownParagraphElement)editor.Blocks[0]).Text, Is.EqualTo("FirstSecond"));
 
-            app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Z);
             app.Pump();
             Assert.That(editor.Blocks, Has.Count.EqualTo(2));
             Assert.That(((MarkdownParagraphElement)editor.Blocks[0]).Text, Is.EqualTo("First"));
             Assert.That(((MarkdownParagraphElement)editor.Blocks[1]).Text, Is.EqualTo("Second"));
             Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(editor.Blocks[1]));
 
-            app.Window.KeyDown(Keys.Control | Keys.Y);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Y);
             app.Pump();
             Assert.That(editor.Blocks, Has.Count.EqualTo(1));
             Assert.That(((MarkdownParagraphElement)editor.Blocks[0]).Text, Is.EqualTo("FirstSecond"));
@@ -158,12 +158,12 @@ public sealed class MarkdownEditorUndoRedoTest
             Assert.That(editor.Blocks, Has.Count.EqualTo(2));
             Assert.That(((MarkdownParagraphElement)editor.Blocks[1]).Text, Is.Empty);
 
-            app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Z);
             app.Pump();
             Assert.That(editor.Blocks, Has.Count.EqualTo(1));
             Assert.That(((MarkdownParagraphElement)editor.Blocks[0]).Text, Is.EqualTo("content"));
 
-            app.Window.KeyDown(Keys.Control | Keys.Y);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Y);
             app.Pump();
             Assert.That(editor.Blocks, Has.Count.EqualTo(2));
         }
@@ -196,7 +196,7 @@ public sealed class MarkdownEditorUndoRedoTest
             Assert.That(editor.Blocks[0].GetEditableParagraphs().Select(p => p.Text),
                 Is.EqualTo(new[] { "first item", "", "second item" }));
 
-            app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Z);
             app.Pump();
             Assert.That(editor.Blocks, Has.Count.EqualTo(1));
             Assert.That(editor.Blocks[0].GetEditableParagraphs().Select(p => p.Text),
@@ -205,7 +205,7 @@ public sealed class MarkdownEditorUndoRedoTest
             Assert.That(editor.SelectionManager.ActiveParagraph!.Text, Is.EqualTo("second item"));
             Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(0));
 
-            app.Window.KeyDown(Keys.Control | Keys.Y);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Y);
             app.Pump();
             Assert.That(editor.Blocks[0].GetEditableParagraphs().Select(p => p.Text),
                 Is.EqualTo(new[] { "first item", "", "second item" }));
@@ -219,7 +219,7 @@ public sealed class MarkdownEditorUndoRedoTest
             Assert.That(editor.Blocks[0].GetEditableParagraphs().Select(p => p.Text),
                 Is.EqualTo(new[] { "first item", "second item" }));
 
-            app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Z);
             app.Pump();
             Assert.That(editor.Blocks[0].GetEditableParagraphs().Select(p => p.Text),
                 Is.EqualTo(new[] { "first item", "", "second item" }));
@@ -253,7 +253,7 @@ public sealed class MarkdownEditorUndoRedoTest
             Assert.That(editor.Blocks[0].GetEditableParagraphs().Select(p => p.Text),
                 Is.EqualTo(new[] { "ab", "n1" }));
 
-            app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Z);
             app.Pump();
             Assert.That(editor.Blocks[0].GetEditableParagraphs().Select(p => p.Text),
                 Is.EqualTo(new[] { "a", "b", "n1" }));
@@ -261,7 +261,7 @@ public sealed class MarkdownEditorUndoRedoTest
             Assert.That(editor.SelectionManager.ActiveParagraph!.Text, Is.EqualTo("b"));
             Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(0));
 
-            app.Window.KeyDown(Keys.Control | Keys.Y);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Y);
             app.Pump();
             Assert.That(editor.Blocks[0].GetEditableParagraphs().Select(p => p.Text),
                 Is.EqualTo(new[] { "ab", "n1" }));
@@ -295,7 +295,7 @@ public sealed class MarkdownEditorUndoRedoTest
             Assert.That(editor.UndoStack.UndoCount, Is.EqualTo(MarkdownUndoStack.MaxUndoDepth));
 
             for (var i = 0; i < MarkdownUndoStack.MaxUndoDepth; i++)
-                app.Window.KeyDown(Keys.Control | Keys.Z);
+                app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Z);
             app.Pump();
 
             Assert.That(editor.UndoStack.CanUndo, Is.False);

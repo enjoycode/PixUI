@@ -1,3 +1,5 @@
+using System.Linq;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using PixUI.Drawing.Skia;
 using PixUI.Platform.Headless;
@@ -329,6 +331,242 @@ public sealed class MarkdownEditorTest
 
             Assert.That(editor.Markdown, Does.Contain("^sup^"));
             Assert.That(editor.Markdown, Does.Contain("~~del~~"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ReadonlyBlocksTextInputAndTrackedEdits()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), "Hello world"),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            editor!.Readonly = true;
+            var markdownBefore = editor.Markdown;
+            var paragraph = (MarkdownParagraphElement)editor.Blocks[0];
+            app.Window.PointerDown(0, paragraph.Top + 8);
+            var modifyKey = MarkdownTestKeys.Modify;
+            app.Window.KeyDown(modifyKey | Keys.End);
+            app.Pump();
+
+            app.Window.InputText("X");
+            app.Window.KeyDown(Keys.Back);
+            app.Window.KeyDown(Keys.Delete);
+            app.Window.KeyDown(Keys.Return);
+            app.Window.KeyDown(modifyKey | Keys.Z);
+            app.Pump();
+
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            Assert.That(((MarkdownParagraphElement)editor.Blocks[0]).Text, Is.EqualTo("Hello world"));
+            Assert.That(editor.Markdown, Is.EqualTo(markdownBefore));
+
+            // 工具栏命令在只读下恒不可执行
+            Assert.That(editor.Controller.Commands.Find(MarkdownCommandId.Bold)!.CanExecute(), Is.False);
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task ReadonlyKeepsSelectionCopyWorking()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), "Hello world"),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            await Clipboard.WriteText("SENTINEL");
+            app.Pump();
+            editor!.Readonly = true;
+            var modifyKey = MarkdownTestKeys.Modify;
+            var paragraph = (MarkdownParagraphElement)editor.Blocks[0];
+            app.Window.PointerDown(0, paragraph.Top + 8);
+            app.Window.MovePointer(20, paragraph.Top + 8, PointerButtons.Left);
+            var selectedEnd = paragraph.SelectionEnd;
+            app.Window.PointerUp(20, paragraph.Top + 8);
+            app.Pump();
+            Assert.That(selectedEnd, Is.GreaterThan(0));
+
+            // 选区复制照常工作
+            app.Window.KeyDown(modifyKey | Keys.C);
+            app.Pump();
+            Assert.That(await Clipboard.ReadText(), Is.EqualTo("Hello world"[..selectedEnd]));
+
+            // 剪切/粘贴在只读下均为空操作：剪贴板与文档均不变
+            app.Window.KeyDown(modifyKey | Keys.X);
+            app.Window.KeyDown(modifyKey | Keys.V);
+            app.Pump();
+            Assert.That(await Clipboard.ReadText(), Is.EqualTo("Hello world"[..selectedEnd]));
+            Assert.That(((MarkdownParagraphElement)editor.Blocks[0]).Text, Is.EqualTo("Hello world"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task ReadonlyCodeBlockCopyButtonAndSelectionStillWork()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                ```javascript
+                console.log("copy me");
+                ```
+                """),
+            width: 360,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            editor!.Readonly = true;
+            var codeBlock = (MarkdownCodeBlockElement)editor.Blocks[0];
+
+            // Copy 按钮照常复制整块代码
+            app.Window.PointerDown(330, codeBlock.Top + 15);
+            app.Window.PointerUp(330, codeBlock.Top + 15);
+            Assert.That(await Clipboard.ReadText(), Is.EqualTo("console.log(\"copy me\");"));
+
+            // 代码区仍可进入编辑态选择/复制，但输入与修改类按键被吞掉
+            await Clipboard.WriteText("SENTINEL");
+            var editorY = codeBlock.Top + MarkdownCodeBlockElement.HeaderHeight + 8;
+            app.Window.PointerDown(20, editorY);
+            app.Window.PointerUp(20, editorY);
+            app.Pump();
+            Assert.That(codeBlock.Session!.IsActive, Is.True);
+
+            var modifyKey = MarkdownTestKeys.Modify;
+            app.Window.KeyDown(modifyKey | Keys.A);
+            app.Window.KeyDown(modifyKey | Keys.C);
+            app.Pump();
+            Assert.That(await Clipboard.ReadText(), Is.EqualTo("console.log(\"copy me\");"));
+
+            app.Window.InputText("X");
+            app.Window.KeyDown(Keys.Back);
+            app.Window.KeyDown(Keys.Delete);
+            app.Window.KeyDown(Keys.Return);
+            app.Window.KeyDown(modifyKey | Keys.Z);
+            app.Pump();
+            Assert.That(codeBlock.CodeSource, Is.EqualTo("console.log(\"copy me\");"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ReadonlyCheckboxClickDoesNotToggle()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - [ ] task item
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            editor!.Readonly = true;
+            var list = editor.Blocks[0];
+            var paragraph = list.GetEditableParagraphs().Single();
+
+            var checkbox = editor.LocalToWindow(8, paragraph.Top + 8);
+            app.Window.PointerDown(checkbox.X, checkbox.Y);
+            app.Window.PointerUp(checkbox.X, checkbox.Y);
+            app.Pump();
+
+            Assert.That(editor.Markdown, Does.Contain("[ ] task item"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ReadonlyCodeBlockLanguageMenuDoesNotOpen()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                ```javascript
+                var a = 1;
+                ```
+                """),
+            width: 360,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            editor!.Readonly = true;
+            var codeBlock = (MarkdownCodeBlockElement)editor.Blocks[0];
+
+            // 只读下点击语言标签不弹菜单，语言保持不变
+            var label = editor.LocalToWindow(16, codeBlock.Top + 15);
+            app.Window.PointerDown(label.X, label.Y);
+            app.Window.PointerUp(label.X, label.Y);
+            app.Pump();
+
+            Assert.That(editor.IsCodeLanguageMenuOpen, Is.False);
+            Assert.That(codeBlock.CurrentLanguage, Is.EqualTo("javascript"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ReadonlyTableContextMenuDoesNotOpen()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | Name | Value |
+                | --- | --- |
+                | First cell | Edit this cell |
+                """),
+            width: 360,
+            height: 240);
+
+        try
+        {
+            app.Pump();
+            editor!.Readonly = true;
+            var table = (MarkdownTableBlockElement)editor.Blocks[0];
+            var bodyParagraph = table.GetEditableParagraphs().ElementAt(2);
+
+            app.Window.MovePointer(10, bodyParagraph.Top + 8);
+            app.Window.PointerDown(10, bodyParagraph.Top + 8, PointerButtons.Right);
+            app.Pump();
+
+            // 只读下不弹菜单，但光标仍定位到点击处
+            Assert.That(editor.IsTableContextMenuOpen, Is.False);
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(bodyParagraph));
         }
         finally
         {

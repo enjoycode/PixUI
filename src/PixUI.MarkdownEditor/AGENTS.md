@@ -33,6 +33,8 @@
 
 ### 当前功能行为
 
+只读模式：`MarkdownEditor.Readonly` 为 true 时阻断一切修改文档的用户输入路径——文本输入、前进/后退删除、回车拆段、剪切/粘贴、撤销重做（`RunTrackedEdit` 统一空操作兜底）、任务复选框点击、代码块内容编辑（`IsModifyingCodeKey` 吞掉退格/删除/回车/Tab 与剪切/粘贴/撤销重做组合键，全选/复制/移动/选择键放行，仍可进入编辑态选中部分代码复制）、代码块语言菜单与表格右键菜单不弹出、工具栏命令 `CanExecute` 恒为 false；保留光标定位、拖动选择、滚动、mermaid 预览切换与全部复制能力（选区 `Ctrl+C`、代码块内选择复制、Copy 按钮）；获焦不启动 IME；`Markdown` setter 不受影响；切为只读时自动退出代码块编辑态并关闭弹出菜单。
+
 选区支持复制/剪切/粘贴（`Ctrl+C`/`Ctrl+X`/`Ctrl+V`，macOS 为 `Cmd` 组合键）：复制将选区按原 markdown 文本写入剪贴板——整块与部分选区均按 Markdown 序列化，保留加粗/斜体/删除线/代码/链接等行内格式与标题/表格/列表/代码围栏等块级结构（格式被选区边界截断时对选中部分独立包裹）；粘贴将剪贴板文本按 markdown 解析后分档插入——解析为单个纯段落时在光标处内联合并并保留行内格式，含块级语法时在顶层段落的光标处拆分为两段并插入块序列（光标在段首或段尾时分别插在前面/后面），光标位于表格单元格或列表项内时插在所属顶层块之后、不破坏容器结构，无活动段落时按插入锚点定位；剪切为复制加删除选区；三者均记录为单个撤销事务，粘贴遇到不支持的块类型（如 HTML 块）时为空操作。
 
 `MarkdownEditor` 组件用于验证块级 Markdown 的所见即所得编辑：普通段落及表格单元格中的段落均支持点击定位、拖动选择、文本输入/删除、加粗/斜体/删除线；段落之间支持跨块拖动选择，其他块类型按整块选择，删除时移除选中的块并合并相邻段落。在段落任意位置按回车会拆分为两个段落块，并在相同容器中将光标定位到后半段开头。在段落开头按回退键会与前一段合并（表格中仅限同一单元格）。左右键可在相邻可编辑段落边界间移动，上下键可在段落行间移动并跨越块边界进入相邻段落或表格单元格。表格第一单元格左移和最后单元格右移时，会停在表格头/尾边界，并显示贯穿表格高度的光标；在表格头/尾边界按回车会在表格外侧新建段落块，再次移动可进入相邻段落。`Ctrl+Home`/`Ctrl+End`（macOS 为 `Meta+Home`/`Meta+End`）可跳转到当前单元格段落内容的开头/结尾。独立的 `MarkdownSelectionManager` 管理当前段落、焦点和 Overlay 光标/选区。IME 候选框随光标定位：获焦及光标/选区/文本变化后，将光标矩形换算为窗口坐标传给 `Window.SetTextInputRect`，候选框与原生光标随之跟随（表格边界光标则定位到表格头/尾边缘）。工具栏由调用方按需组合：创建 `MarkdownEditorController` 注入 `MarkdownEditor`（`new MarkdownEditor(controller, ...)`），再以 `new MarkdownEditorToolbar(controller)` 创建工具栏并自行布局；工具栏最左侧为标题级别下拉按钮（正文/H1-H6），下拉选择后将当前顶层段落块转换为相应的标题块，选“正文”转回普通段落、重选相同级别无操作、表格单元格与列表项内的块不可转换，按钮标签随活动段落实时联动；按钮均为图标按钮，文本格式化（加粗、斜体、删除线）与插入（表格、代码块、任务列表、段落）两组之间以竖线分隔；点击按钮后编辑器自动恢复焦点。块级元素不继承 Widget；`MarkdownEditor` 作为输入与绘制宿主。
@@ -175,6 +177,7 @@ PixUI.MarkdownEditor/
 
 - 位置：`PixUI.UnitTests/Markdown/`，按主题拆分为 10 个文件（NUnit）：核心 `MarkdownEditorTest.cs` + `Toolbar`/`Heading`/`CodeBlock`/`Clipboard`/`List`/`Table`/`UndoRedo`/`TextInputRect`/`Scroll` 九个主题文件；新增测试按主题归入对应文件
 - 模式：`HeadlessApplication.Run(() => editor, width, height)` 建无头窗口 → `app.Pump()` 驱动帧 → `app.Window.PointerDown/MovePointer/KeyDown/InputText` 模拟输入 → 断言 `editor.Markdown`/`Blocks`/`SelectionManager` → `app.Window.CapturePicture()` 渲染冒烟 → `app.Window.LastTextInputRect` 验证 IME 矩形
+- 快捷键修饰键一律用 `MarkdownTestKeys.Modify`（macOS=Meta、其余=Control，与编辑器 `IsMacOS()` 判定一致）：硬编码 `Keys.Control` 会导致编辑器在 macOS 上忽略剪贴板/撤销重做/全选快捷键
 - `SetUp` 中 `Render.Init(new SkiaRender())`（Backend 为空时）；每个用例 `finally { app.Dispose(); }`
 - 运行（**只跑相关测试验证**，不要全量跑）：IDE `test_run_start --paths`（改过的测试文件必须加进，否则可能跑旧构建）或 `--fullyQualifiedNames` 指定 → `test_run_state --sessionId` 取结果（`summary.allPassed`，失败用例含异常堆栈）；命令行兜底 `dotnet test PixUI.UnitTests\PixUI.UnitTests.csproj --filter "FullyQualifiedName~PixUI.UnitTests.Markdown.MarkdownEditor"`
 - 不要全量跑套件/全解决方案构建：全量套件有与改动无关的既有失败（`FontTest` 硬编码他人机器路径、`PathTest`/`JsonTest` 缺资源文件）；整解决方案构建 `PixUI.Demo.Mac`（缺 libskia.dylib）/`PixUI.Demo.Wasm`（源生成器异常）必然失败

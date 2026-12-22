@@ -78,15 +78,18 @@ public sealed class MarkdownEditorTableTest
             Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(nextParagraph.Text.Length));
 
             var nextY = nextParagraph.Top + 8;
-            app.Window.PointerDown(10, nextY);
-            app.Window.MovePointer(90, nextY, PointerButtons.Left);
-            app.Window.PointerUp(90, nextY);
+            // 拖拽端点锚定段落几何：硬编码像素会随平台字体度量漂移（macOS 下字符 n 更窄），
+            // 导致选区起点落到第二个字符；Left+1 必为字符 0，Left+100 超出文本末端且仍在同一单元格内
+            app.Window.PointerDown(nextParagraph.Left + 1, nextY);
+            app.Window.MovePointer(nextParagraph.Left + 100, nextY, PointerButtons.Left);
+            app.Window.PointerUp(nextParagraph.Left + 100, nextY);
             editor.ToggleBold();
             app.Pump();
             Assert.That(editor.Markdown, Does.Contain("**next**"));
 
-            app.Window.PointerDown(10, nextY);
-            app.Window.PointerUp(10, nextY);
+            // 点击段落起点（Left+1 为字符 0），段首退格才会与上一段合并
+            app.Window.PointerDown(nextParagraph.Left + 1, nextY);
+            app.Window.PointerUp(nextParagraph.Left + 1, nextY);
             app.Window.KeyDown(Keys.Back);
             app.Pump();
             Assert.That(table.GetEditableParagraphs().Count(), Is.EqualTo(4));
@@ -609,7 +612,7 @@ public sealed class MarkdownEditorTableTest
             Assert.That(editor.SelectionManager.ActiveParagraph?.Block, Is.SameAs(bodyParagraph.Block));
 
             // 撤销：行单元格与列定义一并还原（列定义不还原会留下幽灵列）
-            app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Z);
             app.Pump();
             Assert.That(astTable.ColumnDefinitions, Has.Count.EqualTo(2));
             Assert.That(astTable.OfType<TableRow>().All(row => row.Count == 2), Is.True);
@@ -617,7 +620,7 @@ public sealed class MarkdownEditorTableTest
             Assert.That(editor.SelectionManager.ActiveParagraph?.Block, Is.SameAs(bodyParagraph.Block));
 
             // 重做恢复三列
-            app.Window.KeyDown(Keys.Control | Keys.Y);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Y);
             app.Pump();
             Assert.That(astTable.ColumnDefinitions, Has.Count.EqualTo(3));
 
@@ -640,7 +643,7 @@ public sealed class MarkdownEditorTableTest
             Assert.That(astTable.OfType<TableRow>().All(row => row.Count == 3), Is.True);
             Assert.That(editor.SelectionManager.ActiveParagraph?.Block, Is.SameAs(newBodyParagraph.Block));
 
-            app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Z);
             app.Pump();
             Assert.That(astTable.OfType<TableRow>().Count(), Is.EqualTo(2));
         }

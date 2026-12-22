@@ -858,7 +858,7 @@ public sealed class MarkdownEditorListTest
             Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(landing));
             Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(landing.Text.Length));
 
-            app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Z);
             app.Pump();
 
             Assert.That(editor.Blocks, Has.Count.EqualTo(2));
@@ -950,11 +950,11 @@ public sealed class MarkdownEditorListTest
             app.Pump();
             Assert.That(editor.Markdown, Does.Match(@"\[[xX]\] task item"));
 
-            app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Z);
             app.Pump();
             Assert.That(editor.Markdown, Does.Contain("[ ] task item"));
 
-            app.Window.KeyDown(Keys.Control | Keys.Y);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Y);
             app.Pump();
             Assert.That(editor.Markdown, Does.Match(@"\[[xX]\] task item"));
         }

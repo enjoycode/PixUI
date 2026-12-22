@@ -66,7 +66,7 @@ public sealed class MarkdownEditorClipboardTest
             app.Pump();
 
             Assert.That(selectedEnd, Is.GreaterThan(0));
-            app.Window.KeyDown(Keys.Control | Keys.C);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.C);
             app.Pump();
 
             Assert.That(await Clipboard.ReadText(), Is.EqualTo("Hello world"[..selectedEnd]));
@@ -98,7 +98,7 @@ public sealed class MarkdownEditorClipboardTest
             app.Pump();
 
             Assert.That(selectedEnd, Is.GreaterThan(0));
-            app.Window.KeyDown(Keys.Control | Keys.C);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.C);
             app.Pump();
 
             var text = paragraph.Text;
@@ -138,7 +138,7 @@ public sealed class MarkdownEditorClipboardTest
             app.Pump();
 
             Assert.That(selectedEnd, Is.GreaterThan(0));
-            app.Window.KeyDown(Keys.Control | Keys.C);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.C);
             app.Pump();
 
             var expectedCopied = selectedEnd <= 2
@@ -151,7 +151,7 @@ public sealed class MarkdownEditorClipboardTest
             app.Window.PointerUp(0, second.Top + 8);
             app.Pump();
 
-            app.Window.KeyDown(Keys.Control | Keys.V);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.V);
             app.Pump();
 
             var expectedPasted = selectedEnd <= 2
@@ -185,7 +185,7 @@ public sealed class MarkdownEditorClipboardTest
 
             Assert.That(paragraph.SelectionStart, Is.EqualTo(0));
             Assert.That(paragraph.SelectionEnd, Is.EqualTo(paragraph.Text.Length));
-            app.Window.KeyDown(Keys.Control | Keys.C);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.C);
             app.Pump();
 
             Assert.That(await Clipboard.ReadText(), Is.EqualTo("Hello **world**"));
@@ -225,7 +225,7 @@ public sealed class MarkdownEditorClipboardTest
 
             Assert.That(editor.SelectionManager.HasSelection, Is.True);
             Assert.That(thirdEnd, Is.GreaterThan(0));
-            app.Window.KeyDown(Keys.Control | Keys.C);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.C);
             app.Pump();
 
             Assert.That(await Clipboard.ReadText(),
@@ -256,7 +256,7 @@ public sealed class MarkdownEditorClipboardTest
             app.Pump();
 
             Assert.That(editor.SelectionManager.HasSelection, Is.False);
-            app.Window.KeyDown(Keys.Control | Keys.C);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.C);
             app.Pump();
 
             Assert.That(await Clipboard.ReadText(), Is.EqualTo("SENTINEL"));
@@ -287,7 +287,7 @@ public sealed class MarkdownEditorClipboardTest
             app.Window.PointerUp(20, paragraph.Top + 8);
             app.Pump();
 
-            app.Window.KeyDown(Keys.Control | Keys.X);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.X);
             app.Pump();
 
             Assert.That(await Clipboard.ReadText(), Is.EqualTo("Hello world"[..selectedEnd]));
@@ -320,7 +320,7 @@ public sealed class MarkdownEditorClipboardTest
             app.Pump();
 
             Assert.That(paragraph.CaretPosition, Is.EqualTo(paragraph.Text.Length));
-            app.Window.KeyDown(Keys.Control | Keys.V);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.V);
             app.Pump();
 
             Assert.That(paragraph.Text, Is.EqualTo("Hello worldbold"));
@@ -354,7 +354,7 @@ public sealed class MarkdownEditorClipboardTest
             app.Pump();
 
             Assert.That(paragraph.CaretPosition, Is.EqualTo(3));
-            app.Window.KeyDown(Keys.Control | Keys.V);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.V);
             app.Pump();
 
             Assert.That(editor.Blocks, Has.Count.EqualTo(3));
@@ -390,7 +390,7 @@ public sealed class MarkdownEditorClipboardTest
             app.Window.PointerUp(20, paragraph.Top + 8);
             app.Pump();
 
-            app.Window.KeyDown(Keys.Control | Keys.V);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.V);
             app.Pump();
 
             Assert.That(paragraph.Text, Is.EqualTo("XY" + "Hello world"[selectedEnd..]));
@@ -427,7 +427,7 @@ public sealed class MarkdownEditorClipboardTest
             app.Pump();
 
             Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(cellParagraph));
-            app.Window.KeyDown(Keys.Control | Keys.V);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.V);
             app.Pump();
 
             Assert.That(editor.Blocks, Has.Count.EqualTo(3));
@@ -458,15 +458,15 @@ public sealed class MarkdownEditorClipboardTest
             var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
             app.Window.PointerDown(0, paragraph.Top + 8);
             app.Window.KeyDown(Keys.End);
-            app.Window.KeyDown(Keys.Control | Keys.V);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.V);
             app.Pump();
             Assert.That(paragraph.Text, Is.EqualTo("Hello world!"));
 
-            app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Z);
             app.Pump();
             Assert.That(paragraph.Text, Is.EqualTo("Hello world"));
 
-            app.Window.KeyDown(Keys.Control | Keys.Y);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Y);
             app.Pump();
             Assert.That(paragraph.Text, Is.EqualTo("Hello world!"));
         }

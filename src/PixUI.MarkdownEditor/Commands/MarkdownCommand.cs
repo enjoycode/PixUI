@@ -20,7 +20,10 @@ internal abstract class MarkdownCommand
 
     public abstract MarkdownCommandId Id { get; }
 
-    public virtual bool CanExecute() => true;
+    /// <summary>只读模式下恒为 false（工具栏按钮点击无效）；派生类覆写 CanExecuteCore 表达自身前置条件</summary>
+    public bool CanExecute() => !Editor.Readonly && CanExecuteCore();
+
+    protected virtual bool CanExecuteCore() => true;
 
     public abstract void Execute();
 }

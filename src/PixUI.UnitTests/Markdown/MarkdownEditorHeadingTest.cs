@@ -79,13 +79,13 @@ public sealed class MarkdownEditorHeadingTest
             Assert.That(editor.Blocks[0].Block, Is.TypeOf<ParagraphBlock>());
             Assert.That(editor.Markdown, Does.StartWith("format me"));
 
-            app.Window.KeyDown(Keys.Control | Keys.Z);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Z);
             app.Pump();
             Assert.That(editor.Blocks[0].Block, Is.TypeOf<HeadingBlock>());
             Assert.That(((HeadingBlock)editor.Blocks[0].Block).Level, Is.EqualTo(2));
             Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(9));
 
-            app.Window.KeyDown(Keys.Control | Keys.Y);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Y);
             app.Pump();
             Assert.That(editor.Blocks[0].Block, Is.TypeOf<ParagraphBlock>());
         }

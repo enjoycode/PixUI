@@ -27,6 +27,7 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
     private readonly MarkdownUndoStack _undoStack = new();
     private MarkdownCodeBlockElement? _activeCodeBlock;
     private bool _codeSelectionDragging;
+    private bool _readonly;
     private float _lastPointerX = float.NaN;
     private float _lastPointerY = float.NaN;
 
@@ -70,6 +71,28 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
     {
         get => SerializeDocument();
         set => SetMarkdown(value);
+    }
+
+    /// <summary>
+    /// 只读模式：阻断一切修改文档的用户输入路径（文本输入/删除/回车拆段/剪切/粘贴/撤销重做/
+    /// 任务复选框/代码块内容编辑与语言切换/表格右键菜单；工具栏命令 CanExecute 恒为 false，
+    /// RunTrackedEdit 统一空操作）；保留光标定位、拖动选择、滚动、mermaid 预览切换与全部复制
+    /// 能力（选区复制、代码块内选择复制、代码块 Copy 按钮）；获焦不启动 IME；Markdown setter
+    /// 不受影响。切为只读时自动退出代码块编辑态并关闭弹出菜单。
+    /// </summary>
+    public bool Readonly
+    {
+        get => _readonly;
+        set
+        {
+            if (_readonly == value) return;
+            _readonly = value;
+            if (!_readonly) return;
+            DeactivateActiveCodeBlock();
+            CloseCodeLanguageMenu();
+            CloseTableContextMenu();
+            if (IsMounted) RepaintSelectionOverlay();
+        }
     }
 
     public MarkdownHitTestResult? HitTestBlock(float x, float y)
