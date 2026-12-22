@@ -177,6 +177,59 @@ public class KanBanViewTest
         app.Dispose();
     }
 
+    [Test]
+    public void CardTapForwardsToOnCardTap()
+    {
+        //整卡点击: 卡片订阅 MouseRegion.PointerTap 并转发 controller.OnCardTap(携带被点卡片)，hover 显示手型光标
+        var controller = BuildController();
+        string? tapped = null;
+        controller.OnCardTap = c => tapped = c;
+
+        KanBanView<string>? view = null;
+        var app = HeadlessApplication.Run(
+            () =>
+            {
+                view = new KanBanView<string>(controller, _ => new Container { Height = 30 });
+                return view;
+            },
+            width: 500,
+            height: 400);
+        app.Pump();
+
+        var card = view!.ColumnWidgets[0].CardWidgets[0];
+        //Cursor 为委托类型，NUnit 会把委托 actual 当惰性代码执行(为 null 时直接抛ArgNull)，故断言其布尔形态
+        Assert.That(card.MouseRegion.Cursor is not null, Is.True);
+        card.MouseRegion.RaisePointerTap(new PointerEvent(PointerButtons.Left, 0, 0, 0, 0));
+        Assert.That(tapped, Is.EqualTo("a"));
+
+        app.Dispose();
+    }
+
+    [Test]
+    public void NoOnCardTapHook_KeepsDefaultCursorAndIgnoresTap()
+    {
+        //未设置点击钩子: 不显示手型光标，激发 PointerTap 也不应抛异常
+        var controller = BuildController();
+
+        KanBanView<string>? view = null;
+        var app = HeadlessApplication.Run(
+            () =>
+            {
+                view = new KanBanView<string>(controller, _ => new Container { Height = 30 });
+                return view;
+            },
+            width: 500,
+            height: 400);
+        app.Pump();
+
+        var card = view!.ColumnWidgets[0].CardWidgets[0];
+        Assert.That(card.MouseRegion.Cursor is null, Is.True);
+        //无钩子未订阅PointerTap: 直接激发不应抛异常(抛出即测试失败)
+        card.MouseRegion.RaisePointerTap(new PointerEvent(PointerButtons.Left, 0, 0, 0, 0));
+
+        app.Dispose();
+    }
+
     //光栅化当前帧读取单像素(Bgra8888 premul uint32; 只跨帧比较相等, 不依赖颜色通道序)
     private static uint SamplePixel(HeadlessApplication app, int x, int y)
     {

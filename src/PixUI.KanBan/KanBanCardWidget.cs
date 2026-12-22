@@ -1,7 +1,7 @@
 namespace PixUI.KanBan;
 
 /// <summary>
-/// 看板卡片：承载用户卡片内容，支持拖动与插入位置提示
+/// 看板卡片：承载用户卡片内容，支持拖动、插入位置提示与点击(经 controller.OnCardTap，hover 显示手型光标)
 /// </summary>
 internal sealed class KanBanCardWidget<TCard> : SingleChildWidget, IDraggable, IDroppable
 {
@@ -22,8 +22,10 @@ internal sealed class KanBanCardWidget<TCard> : SingleChildWidget, IDraggable, I
         _column = column;
         Card = card;
 
-        MouseRegion = new MouseRegion(null, false);
+        MouseRegion = new MouseRegion(controller.OnCardTap == null ? null : () => Cursors.Hand, false);
         MouseRegion.HoverChanged += OnHoverChanged;
+        if (controller.OnCardTap != null)
+            MouseRegion.PointerTap += _ => controller.OnCardTap(Card);
 
         Child = controller.CardBuilder!(card);
     }

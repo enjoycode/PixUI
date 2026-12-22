@@ -15,6 +15,11 @@ public sealed class KanBanController<TCard>
 
     internal KanBanView<TCard>? View { get; set; }
 
+    /// <summary>
+    /// 卡片被点击时触发(按下与抬起间未发生拖拽即视为点击；发生真实拖拽后点击会被抑制)
+    /// </summary>
+    public Action<TCard>? OnCardTap { get; set; }
+
     #region ====DragDrop====
 
     /// <summary>
