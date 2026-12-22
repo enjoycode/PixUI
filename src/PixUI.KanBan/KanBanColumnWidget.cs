@@ -14,13 +14,20 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
 
     //列比看板底暗一档，形成下沉层级(参照 Atlassian elevation 规范：看板列用 sunken 面)
     //internal: 卡片重绘自身时以此为铺底色(见 KanBanCardWidget.OnPaint)
-    internal static readonly Color BackgroundColor = new(0xFFE9ECEF);
+    internal static readonly Color BackgroundColor = new(0xFFE4E7EA);
+
+    //拖拽悬停时轻微提亮(交互反馈)，离开/落点即恢复
+    private static readonly Color DragOverBackgroundColor =
+        Color.Lerp(BackgroundColor, Colors.White, 0.4) ?? BackgroundColor;
+
     private const float CountBadgeHeight = 18;
     private const float CountBadgePaddingH = 6;
     private static readonly BorderRadius CountBadgeRadius = BorderRadius.All(Radius.Circular(CountBadgeHeight / 2));
-    private static readonly Color CountBadgeColor = new(0xFFDEE2E6);
+    private static readonly Color CountBadgeColor = new(0xFFD9DEE3);
     private static readonly Color CountTextColor = new(0xFF495057);
     private static readonly Color EmptyTextColor = new(0xFF868E96);
+    private const float AccentDotDiameter = 8;
+    private const float AccentDotGap = 6;
 
     private readonly KanBanController<TCard> _controller;
     private readonly KanBanView<TCard> _board;
@@ -29,6 +36,7 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
     private readonly Text _countText;
     private readonly Text _emptyText;
     private readonly List<KanBanCardWidget<TCard>> _cardWidgets = new();
+    private bool _dragOver;
 
     internal KanBanColumnWidget(KanBanView<TCard> board, KanBanColumn<TCard> column)
     {
@@ -99,8 +107,19 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
 
     public bool AllowDrop(DragEvent dragEvent) => _controller.AllowDrop;
 
+    /// <summary>
+    /// 设置/清除拖拽悬停高亮(列内卡片悬停其上时也会调用；仅状态变化时 Repaint)
+    /// </summary>
+    internal void SetDragOver(bool value)
+    {
+        if (_dragOver == value) return;
+        _dragOver = value;
+        Repaint();
+    }
+
     public void OnDragOver(DragEvent dragEvent, Point local)
     {
+        SetDragOver(false); //本轮默认不高亮，成为合法落点才点亮
         if (dragEvent.TransferItem is not KanBanCardWidget<TCard> sourceWidget)
         {
             dragEvent.DropEffect = DropEffect.None;
@@ -119,12 +138,14 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
 
         dragEvent.DropEffect = DropEffect.Move;
         dragEvent.DropHintImage = BuildAppendHintImage();
+        SetDragOver(true);
     }
 
-    public void OnDragLeave(DragEvent dragEvent) { }
+    public void OnDragLeave(DragEvent dragEvent) => SetDragOver(false);
 
     public void OnDrop(DragEvent dragEvent, Point local)
     {
+        SetDragOver(false); //DragDropManager 拖拽结束不调 OnDragLeave，需在此复位
         if (dragEvent.TransferItem is KanBanCardWidget<TCard> sourceWidget)
             _controller.MoveCard(sourceWidget.Card, Column, Column.Cards.Count);
     }
@@ -200,8 +221,10 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
         var innerWidth = maxSize.Width - 2 * InnerPadding;
 
         //标题头固定，不随卡片滚动
-        _titleText.PerformLayout(innerWidth, HeaderHeight);
-        _titleText.SetLayoutLocation(InnerPadding, (HeaderHeight - _titleText.H) / 2);
+        //有状态色点时标题右移让位
+        var dotSpace = Column.AccentColor != null ? AccentDotDiameter + AccentDotGap : 0f;
+        _titleText.PerformLayout(innerWidth - dotSpace, HeaderHeight);
+        _titleText.SetLayoutLocation(InnerPadding + dotSpace, (HeaderHeight - _titleText.H) / 2);
 
         _countText.PerformLayout(innerWidth, HeaderHeight);
         //计数文字置于徽章内：左右各让出 CountBadgePaddingH
@@ -258,7 +281,14 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
 
         //列背景
         var rrect = BackgroundRadius.ToRRect(Rect.FromLTWH(0, 0, W, H));
-        canvas.DrawRRect(rrect, Paint.Shared(BackgroundColor));
+        canvas.DrawRRect(rrect, Paint.Shared(_dragOver ? DragOverBackgroundColor : BackgroundColor));
+
+        //列头状态色点(可选)
+        if (Column.AccentColor is { } accent)
+        {
+            var dotR = AccentDotDiameter / 2f;
+            canvas.DrawCircle(InnerPadding + dotR, HeaderHeight / 2f, dotR, Paint.Shared(accent));
+        }
 
         //计数徽章底(文字随后随标题头一起绘制)
         var badgeRect = Rect.FromLTWH(_countText.X - CountBadgePaddingH, (HeaderHeight - CountBadgeHeight) / 2,

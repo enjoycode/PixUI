@@ -18,6 +18,11 @@ public sealed class KanBanColumn<TCard>
     public string Title { get; set; }
 
     /// <summary>
+    /// 列头状态色点(可选；null 不绘制)
+    /// </summary>
+    public Color? AccentColor { get; set; }
+
+    /// <summary>
     /// 列中的卡片数据
     /// </summary>
     public IList<TCard> Cards { get; }

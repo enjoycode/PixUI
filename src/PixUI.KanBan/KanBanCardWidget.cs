@@ -61,6 +61,8 @@ internal sealed class KanBanCardWidget<TCard> : SingleChildWidget, IDraggable, I
 
     public void OnDragOver(DragEvent dragEvent, Point local)
     {
+        //本轮默认不高亮，成为合法落点才点亮所在列(SetDragOver 内部去重)
+        _column.SetDragOver(false);
         if (dragEvent.TransferItem is not KanBanCardWidget<TCard> sourceWidget)
         {
             dragEvent.DropEffect = DropEffect.None;
@@ -112,14 +114,16 @@ internal sealed class KanBanCardWidget<TCard> : SingleChildWidget, IDraggable, I
 
         dragEvent.DropEffect = DropEffect.Move;
         dragEvent.DropHintImage = BuildDropHintImage(dragEvent.DropPosition);
+        _column.SetDragOver(true);
     }
 
-    public void OnDragLeave(DragEvent dragEvent) { }
+    public void OnDragLeave(DragEvent dragEvent) => _column.SetDragOver(false);
 
     public void OnDrop(DragEvent dragEvent, Point local)
     {
         if (dragEvent.TransferItem is not KanBanCardWidget<TCard> sourceWidget) return;
 
+        _column.SetDragOver(false); //DragDropManager 拖拽结束不调 OnDragLeave，需在此复位
         var cards = _column.Column.Cards;
         var myIndex = cards.IndexOf(Card);
         if (myIndex < 0) return;

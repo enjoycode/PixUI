@@ -22,4 +22,5 @@ Child = new KanBanView<TaskItem>(controller, card => new Text(card.Title));
 - 列内排序：悬停目标卡片上/下半部分别显示插入提示线，落点插入到该卡片前/后
 - 跨列移动：放置到目标卡片上按落点插入；放置到列空白处追加到列尾
 - `AllowDrag`/`AllowDrop` 开关与 `OnAllowDrag`/`OnAllowDrop` 钩子控制拖动与放置行为
+- 列头状态色点（`KanBanColumn.AccentColor`，可选）与拖拽悬停时的列高亮反馈
 - `MoveCard`/`RemoveCard` 编程式操作数据；整体替换 `Columns` 后调用 `Refresh()` 重建
