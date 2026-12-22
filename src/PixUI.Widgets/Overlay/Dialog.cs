@@ -251,13 +251,20 @@ public abstract class Dialog : Popup
 
             Child = new Row()
             {
-                Height = 25,
+                Height = 40,
                 Children =
                 {
-                    new Container { Width = 35 }, //TODO: SizeBox
+                    new Container { Width = Button.DefaultHeight }, //与关闭按钮同宽,使标题视觉居中
                     new Expanded
                     {
-                        Child = new Center { Child = new Text(_owner.Title) }
+                        Child = new Center
+                        {
+                            Child = new Text(_owner.Title)
+                            {
+                                FontSize = 16,
+                                FontWeight = FontWeight.SemiBold,
+                            }
+                        }
                     },
                     new Button(null, MaterialIcons.Close)
                     {
@@ -294,7 +301,7 @@ public abstract class Dialog : Popup
         public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
         {
             var rect = Rect.FromLTWH(0, 0, W, H);
-            var paint = Paint.Shared(Colors.LightGray);
+            var paint = Paint.Shared(new Color(0xFFF5F7FA)); //浅色标题带,macOS风格
             canvas.DrawRect(rect, paint);
 
             base.OnPaint(canvas, area);
