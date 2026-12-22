@@ -41,6 +41,7 @@ internal sealed class ChatMessagesView : Widget, IScrollable, IMouseRegion
     private void MaybeScrollToEnd(float oldTotalHeight)
     {
         if (_controller.Messages.Count == 0) return;
+        if (H <= 0) return; //未布局时不跟随滚动，避免布局完成后错位(如批量历史回放)
 
         var scrollController = _controller.ScrollController;
         var oldMaxOffsetY = Math.Max(0, oldTotalHeight - H);

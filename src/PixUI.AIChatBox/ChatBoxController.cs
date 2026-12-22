@@ -18,6 +18,8 @@ public sealed class ChatBoxController
     public readonly State<bool> SessionRunning = false;
     internal readonly List<ChatMessage> Messages = [];
     internal float Width { get; set; }
+    // 消息区宽度是否就绪(已完成首次布局)：历史回放等依赖布局尺寸的批量渲染的前置条件
+    public bool IsWidthReady => Width > 0;
     internal readonly MarkdownPipeline MarkdownPipeline;
 
     internal Action<float>? MaybeScrollToEnd { get; set; }
@@ -27,6 +29,7 @@ public sealed class ChatBoxController
     public Action? OnCancelSession { get; set; }
     public Action? OnAddFile { get; set; }
     public Action? OnResetSession { get; set; }
+    public Action? OnShowSessionHistory { get; set; }
 
     internal float TotalHeight => Messages.Count == 0 ? 0 : Messages[^1].Y + Messages[^1].H;
 
@@ -64,20 +67,32 @@ public sealed class ChatBoxController
     public void SendUserMessage(string text /*TODO: 附件*/)
     {
         var oldTotalHeight = TotalHeight;
-        var msg = new UserMessage(text, this);
-        msg.Y = Messages.Count > 0 ? Messages[^1].Y + Messages[^1].H + SPACING : 0;
-        Messages.Add(msg);
+        AppendUserMessage(text);
         MaybeScrollToEnd?.Invoke(oldTotalHeight);
-        RepaintAction?.Invoke(); //TODO: check is visible
         OnSendMessage?.Invoke(text);
     }
 
-    // 重置会话：清空消息并回到顶部，再通知宿主新建会话
-    public void Reset()
+    // 追加用户消息到消息区(不触发OnSendMessage)：历史回放用
+    public void AppendUserMessage(string text)
+    {
+        var msg = new UserMessage(text, this);
+        msg.Y = Messages.Count > 0 ? Messages[^1].Y + Messages[^1].H + SPACING : 0;
+        Messages.Add(msg);
+        RepaintAction?.Invoke(); //TODO: check is visible
+    }
+
+    // 清空消息区并回到顶部(不触发宿主回调)
+    public void ClearMessages()
     {
         Messages.Clear();
         ScrollController.OffsetY = 0;
         RepaintAction?.Invoke();
+    }
+
+    // 重置会话：清空消息区，再通知宿主新建会话
+    public void Reset()
+    {
+        ClearMessages();
         OnResetSession?.Invoke();
     }
 }
