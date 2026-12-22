@@ -249,7 +249,9 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
             y += widget.H + CardSpacing;
         }
 
-        CardsContentHeight = _cardWidgets.Count == 0 ? 0 : y - CardSpacing - HeaderHeight;
+        //内容高度含末卡之后的尾部间距：滚到底时最后一张卡片距列底留出 CardSpacing，
+        //其阴影晕圈(约4px)有处安放，不被列底裁出硬边
+        CardsContentHeight = _cardWidgets.Count == 0 ? 0 : y - HeaderHeight;
         _scrollController.Clamp(0, MaxScrollOffsetY);
     }
 
@@ -281,19 +283,27 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
 
         //列背景
         var rrect = BackgroundRadius.ToRRect(Rect.FromLTWH(0, 0, W, H));
-        canvas.DrawRRect(rrect, Paint.Shared(_dragOver ? DragOverBackgroundColor : BackgroundColor));
+        //圆角绘制须显式开抗锯齿(Skia默认关闭): 否则背景弧线边缘像素不被逐帧刷新,
+        //卡片阴影的AA裁剪带会在此累积出黑点
+        var bgPaint = Paint.Shared(_dragOver ? DragOverBackgroundColor : BackgroundColor);
+        bgPaint.IsAntialias = true;
+        canvas.DrawRRect(rrect, bgPaint);
 
         //列头状态色点(可选)
         if (Column.AccentColor is { } accent)
         {
             var dotR = AccentDotDiameter / 2f;
-            canvas.DrawCircle(InnerPadding + dotR, HeaderHeight / 2f, dotR, Paint.Shared(accent));
+            var dotPaint = Paint.Shared(accent);
+            dotPaint.IsAntialias = true;
+            canvas.DrawCircle(InnerPadding + dotR, HeaderHeight / 2f, dotR, dotPaint);
         }
 
         //计数徽章底(文字随后随标题头一起绘制)
         var badgeRect = Rect.FromLTWH(_countText.X - CountBadgePaddingH, (HeaderHeight - CountBadgeHeight) / 2,
             _countText.W + CountBadgePaddingH * 2, CountBadgeHeight);
-        canvas.DrawRRect(CountBadgeRadius.ToRRect(badgeRect), Paint.Shared(CountBadgeColor));
+        var badgePaint = Paint.Shared(CountBadgeColor);
+        badgePaint.IsAntialias = true;
+        canvas.DrawRRect(CountBadgeRadius.ToRRect(badgeRect), badgePaint);
 
         if (area is RepaintChild repaintChild)
         {
@@ -309,6 +319,12 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
 
         //卡片区（裁剪 + 垂直滚动）
         canvas.Save();
+        //与列轮廓一致的圆角裁剪：防止卡片阴影画进背景圆角外的角缺口——
+        //那里既不被列背景也不被卡片铺底清除，垂直滚动时会逐帧叠加成黑斑
+        using var clipBuilder = PathBuilder.Create();
+        clipBuilder.AddRoundRect(BackgroundRadius.ToRRect(Rect.FromLTWH(0, 0, W, H)));
+        using var clipPath = clipBuilder.Detach();
+        canvas.ClipPath(clipPath, ClipOp.Intersect, true);
         canvas.ClipRect(Rect.FromLTWH(0, HeaderHeight, W, H - HeaderHeight), ClipOp.Intersect, false);
         canvas.Translate(0, -ScrollOffsetY);
 

@@ -142,7 +142,9 @@ internal sealed class KanBanCardWidget<TCard> : SingleChildWidget, IDraggable, I
 
         var rrect = BackgroundRadius.ToRRect(Rect.FromLTWH(0, 0, W, H));
         PaintShadow(canvas, rrect);
-        canvas.DrawRRect(rrect, Paint.Shared(BackgroundColor));
+        var fillPaint = Paint.Shared(BackgroundColor);
+        fillPaint.IsAntialias = true; //圆角抗锯齿
+        canvas.DrawRRect(rrect, fillPaint);
 
         var child = Child;
         if (child != null)
@@ -222,7 +224,9 @@ internal sealed class KanBanCardWidget<TCard> : SingleChildWidget, IDraggable, I
         PaintShadow(canvas, roundRect);
 
         //卡片背景（含 hover 高亮）
-        canvas.DrawRRect(roundRect, Paint.Shared(_isHover ? HoverBackgroundColor : BackgroundColor));
+        var fillPaint = Paint.Shared(_isHover ? HoverBackgroundColor : BackgroundColor);
+        fillPaint.IsAntialias = true; //圆角抗锯齿
+        canvas.DrawRRect(roundRect, fillPaint);
 
         base.OnPaint(canvas, area);
     }
