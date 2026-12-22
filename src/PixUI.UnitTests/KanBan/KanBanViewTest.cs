@@ -42,14 +42,14 @@ public class KanBanViewTest
         Assert.That(view!.W, Is.EqualTo(500f));
         Assert.That(view.H, Is.EqualTo(400f));
 
-        //两列水平排布: 宽280, 间距10, 内边距10
+        //两列水平排布: 宽280, 间距12, 内边距10
         var columns = view.ColumnWidgets;
         Assert.That(columns.Count, Is.EqualTo(2));
         Assert.That(columns[0].X, Is.EqualTo(10f));
         Assert.That(columns[0].Y, Is.EqualTo(10f));
         Assert.That(columns[0].W, Is.EqualTo(280f));
         Assert.That(columns[0].H, Is.EqualTo(380f));
-        Assert.That(columns[1].X, Is.EqualTo(300f));
+        Assert.That(columns[1].X, Is.EqualTo(302f));
         Assert.That(columns[1].Y, Is.EqualTo(10f));
 
         //卡片在列内布局: 首张卡片自标题头下方开始, 卡片间距8
@@ -82,10 +82,10 @@ public class KanBanViewTest
             height: 400);
         app.Pump();
 
-        //总宽 10*2 + 280*2 + 10 = 590, 最大滚动量 590 - 500 = 90
+        //总宽 10*2 + 280*2 + 12 = 592, 最大滚动量 592 - 500 = 92
         var applied = view!.OnScroll(600, 0);
-        Assert.That(applied.Dx, Is.EqualTo(90f));
-        Assert.That(view.ScrollOffsetX, Is.EqualTo(90f));
+        Assert.That(applied.Dx, Is.EqualTo(92f));
+        Assert.That(view.ScrollOffsetX, Is.EqualTo(92f));
 
         app.Pump();
         using var picture = app.Window.CapturePicture();
@@ -109,12 +109,12 @@ public class KanBanViewTest
             height: 400);
         app.Pump();
 
-        //总宽590, 最大滚动量90; 在列上横向滚动应转发给看板整体
+        //总宽592, 最大滚动量92; 在列上横向滚动应转发给看板整体
         var column = view!.ColumnWidgets[0];
         var applied = column.OnScroll(600, 0);
-        Assert.That(applied.Dx, Is.EqualTo(90f));
+        Assert.That(applied.Dx, Is.EqualTo(92f));
         Assert.That(applied.Dy, Is.EqualTo(0f));
-        Assert.That(view.ScrollOffsetX, Is.EqualTo(90f));
+        Assert.That(view.ScrollOffsetX, Is.EqualTo(92f));
 
         app.Dispose();
     }
@@ -153,7 +153,7 @@ public class KanBanViewTest
         var consumed = column.OnScroll(0, 100);
         Assert.That(consumed.Dy, Is.EqualTo(100f));
         app.Pump();
-        
+
         //窗口320x480, 列(10,10,280,460): 滚动100后c0/c1/c2视觉顶为-58/150/358,
         //采样点(150,100)/(150,200)/(150,400)分别落在c0/c1/c2卡片内容内
         var p0 = SamplePixel(app, 150, 100);

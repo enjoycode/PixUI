@@ -10,14 +10,24 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
     internal const float InnerPadding = 8;
     private const float HintThickness = 3;
 
-    private static readonly BorderRadius BackgroundRadius = BorderRadius.All(Radius.Circular(6));
-    private static readonly Color BackgroundColor = new(0xFFF1F3F5);
+    private static readonly BorderRadius BackgroundRadius = BorderRadius.All(Radius.Circular(8));
+
+    //列比看板底暗一档，形成下沉层级(参照 Atlassian elevation 规范：看板列用 sunken 面)
+    //internal: 卡片重绘自身时以此为铺底色(见 KanBanCardWidget.OnPaint)
+    internal static readonly Color BackgroundColor = new(0xFFE9ECEF);
+    private const float CountBadgeHeight = 18;
+    private const float CountBadgePaddingH = 6;
+    private static readonly BorderRadius CountBadgeRadius = BorderRadius.All(Radius.Circular(CountBadgeHeight / 2));
+    private static readonly Color CountBadgeColor = new(0xFFDEE2E6);
+    private static readonly Color CountTextColor = new(0xFF495057);
+    private static readonly Color EmptyTextColor = new(0xFF868E96);
 
     private readonly KanBanController<TCard> _controller;
     private readonly KanBanView<TCard> _board;
     private readonly ScrollController _scrollController = new(ScrollDirection.Vertical);
     private readonly Text _titleText;
     private readonly Text _countText;
+    private readonly Text _emptyText;
     private readonly List<KanBanCardWidget<TCard>> _cardWidgets = new();
 
     internal KanBanColumnWidget(KanBanView<TCard> board, KanBanColumn<TCard> column)
@@ -28,10 +38,11 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
 
         MouseRegion = new MouseRegion(null, false);
 
-        _titleText = new Text(column.Title) { FontSize = 14 };
+        _titleText = new Text(column.Title) { FontSize = 14, FontWeight = FontWeight.Medium };
         _titleText.Parent = this;
-        _countText = new Text(column.Cards.Count.ToString()) { FontSize = 12, TextColor = Colors.Gray };
+        _countText = new Text(column.Cards.Count.ToString()) { FontSize = 12, TextColor = CountTextColor };
         _countText.Parent = this;
+        _emptyText = new Text("暂无卡片") { FontSize = 12, TextColor = EmptyTextColor };
 
         RebuildCards();
     }
@@ -151,6 +162,15 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
             _cardWidgets.Add(widget);
         }
 
+        //空状态文字随列是否有卡片挂载/卸载
+        if (_cardWidgets.Count == 0)
+        {
+            if (_emptyText.Parent == null)
+                _emptyText.Parent = this;
+        }
+        else
+            _emptyText.Parent = null;
+
         _countText.Text = Column.Cards.Count.ToString();
         Relayout();
         Repaint();
@@ -166,6 +186,7 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
     {
         if (visitor.Visit(_titleText)) return;
         if (visitor.Visit(_countText)) return;
+        if (_cardWidgets.Count == 0 && visitor.Visit(_emptyText)) return;
         foreach (var widget in _cardWidgets)
         {
             if (visitor.Visit(widget)) break;
@@ -183,8 +204,18 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
         _titleText.SetLayoutLocation(InnerPadding, (HeaderHeight - _titleText.H) / 2);
 
         _countText.PerformLayout(innerWidth, HeaderHeight);
-        _countText.SetLayoutLocation(maxSize.Width - InnerPadding - _countText.W,
+        //计数文字置于徽章内：左右各让出 CountBadgePaddingH
+        _countText.SetLayoutLocation(maxSize.Width - InnerPadding - CountBadgePaddingH - _countText.W,
             (HeaderHeight - _countText.H) / 2);
+
+        //空状态提示：卡片区居中(固定坐标，不随卡片滚动)
+        if (_cardWidgets.Count == 0)
+        {
+            var cardAreaHeight = maxSize.Height - HeaderHeight;
+            _emptyText.PerformLayout(innerWidth, cardAreaHeight);
+            _emptyText.SetLayoutLocation(InnerPadding + (innerWidth - _emptyText.W) / 2,
+                HeaderHeight + (cardAreaHeight - _emptyText.H) / 2);
+        }
 
         //卡片按内容坐标布局，卡片区独立滚动
         var y = HeaderHeight;
@@ -229,6 +260,11 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
         var rrect = BackgroundRadius.ToRRect(Rect.FromLTWH(0, 0, W, H));
         canvas.DrawRRect(rrect, Paint.Shared(BackgroundColor));
 
+        //计数徽章底(文字随后随标题头一起绘制)
+        var badgeRect = Rect.FromLTWH(_countText.X - CountBadgePaddingH, (HeaderHeight - CountBadgeHeight) / 2,
+            _countText.W + CountBadgePaddingH * 2, CountBadgeHeight);
+        canvas.DrawRRect(CountBadgeRadius.ToRRect(badgeRect), Paint.Shared(CountBadgeColor));
+
         if (area is RepaintChild repaintChild)
         {
             repaintChild.Repaint(canvas);
@@ -238,6 +274,8 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
         //标题头（固定）
         PaintChild(_titleText, canvas, area);
         PaintChild(_countText, canvas, area);
+        if (_cardWidgets.Count == 0)
+            PaintChild(_emptyText, canvas, area);
 
         //卡片区（裁剪 + 垂直滚动）
         canvas.Save();

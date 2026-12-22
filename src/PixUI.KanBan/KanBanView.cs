@@ -11,7 +11,7 @@ public sealed class KanBanView<TCard> : Widget, IScrollable
     private readonly List<KanBanColumnWidget<TCard>> _columnWidgets = new();
 
     private float _columnWidth = 280;
-    private float _columnSpacing = 10;
+    private float _columnSpacing = 12;
     private float _padding = 10;
 
     public KanBanView(KanBanController<TCard> controller, Func<TCard, Widget> cardBuilder)

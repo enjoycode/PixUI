@@ -8,9 +8,14 @@ internal sealed class KanBanCardWidget<TCard> : SingleChildWidget, IDraggable, I
     private const float InnerPadding = 10;
     private const float HintThickness = 3;
 
-    private static readonly BorderRadius BackgroundRadius = BorderRadius.All(Radius.Circular(4));
+    private static readonly BorderRadius BackgroundRadius = BorderRadius.All(Radius.Circular(6));
     private static readonly Color BackgroundColor = Colors.White;
     private static readonly Color HoverBackgroundColor = new(0xFFE9F4FE);
+
+    //抬起卡片的轻柔阴影(画法同 Switch 滑钮阴影)
+    private const float ShadowOffsetY = 1f;
+    private const float ShadowBlurRadius = 3f;
+    private static readonly Color ShadowColor = new(0x1F000000);
 
     private readonly KanBanController<TCard> _controller;
     private readonly KanBanColumnWidget<TCard> _column;
@@ -132,6 +137,7 @@ internal sealed class KanBanCardWidget<TCard> : SingleChildWidget, IDraggable, I
         canvas.Scale(scale, scale);
 
         var rrect = BackgroundRadius.ToRRect(Rect.FromLTWH(0, 0, W, H));
+        PaintShadow(canvas, rrect);
         canvas.DrawRRect(rrect, Paint.Shared(BackgroundColor));
 
         var child = Child;
@@ -204,10 +210,32 @@ internal sealed class KanBanCardWidget<TCard> : SingleChildWidget, IDraggable, I
     {
         var roundRect = BackgroundRadius.ToRRect(Rect.FromLTWH(0, 0, W, H));
 
+        //以列底色铺满自身边界: 卡片IsOpaque使上级重绘从卡片自身开始, 脏区仅含卡片边界,
+        //圆角缺口处的半透明阴影像素不会被上级清除, 不铺底则每次重绘叠加一层渐成黑角
+        canvas.DrawRect(Rect.FromLTWH(0, 0, W, H), Paint.Shared(KanBanColumnWidget<TCard>.BackgroundColor));
+
+        //抬起阴影：先画偏移模糊形，卡片面随后覆盖
+        PaintShadow(canvas, roundRect);
+
         //卡片背景（含 hover 高亮）
         canvas.DrawRRect(roundRect, Paint.Shared(_isHover ? HoverBackgroundColor : BackgroundColor));
 
         base.OnPaint(canvas, area);
+    }
+
+    /// <summary>
+    /// 画轻柔阴影：形状下移后模糊，卡片面覆盖中部，仅余外圈晕影。
+    /// mask filter 需驻留至 paint 释放之后，避免被提前GC回收产生悬空引用
+    /// </summary>
+    private static void PaintShadow(ICanvas canvas, RRect rrect)
+    {
+        rrect.Shift(0, ShadowOffsetY);
+        var mask = MaskFilter.CreateBlur(BlurStyle.Normal, MaskFilter.ConvertRadiusToSigma(ShadowBlurRadius));
+        using var paint = Paint.Create();
+        paint.Color = ShadowColor;
+        paint.MaskFilter = mask;
+        canvas.DrawRRect(rrect, paint);
+        rrect.Shift(0, -ShadowOffsetY);
     }
 
     #endregion
