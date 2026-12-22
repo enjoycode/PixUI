@@ -90,6 +90,16 @@ public sealed class Splitter : Widget
         init => _barDistance = value;
     }
 
+    /// <summary>
+    /// Panel1可拖动到的最小尺寸(沿布局轴)，默认0
+    /// </summary>
+    public float MinPanel1Size { get; init; } = 0f;
+
+    /// <summary>
+    /// Panel2可拖动到的最小尺寸(沿布局轴)，默认0
+    /// </summary>
+    public float MinPanel2Size { get; init; } = 0f;
+
     public float SplitterSize { get; init; } = 3f;
 
     public Color SplitterColor
@@ -144,7 +154,22 @@ public sealed class Splitter : Widget
                 _barDistance += offset.Dy;
         }
 
+        ClampBarDistance(Orientation == Axis.Horizontal ? W : H);
         Relayout();
+    }
+
+    /// <summary>
+    /// 将_barDistance换算为分隔条位置(即Panel1沿布局轴的尺寸)，钳制到最小尺寸约束后回写，防止其超出合法范围
+    /// </summary>
+    private void ClampBarDistance(float total)
+    {
+        if (float.IsNaN(_barDistance) || total <= SplitterSize)
+            return;
+        var max = Math.Max(0f, total - SplitterSize); //分隔条位置上限
+        var min = Math.Max(0f, Math.Min(Math.Min(MinPanel1Size, max), max - MinPanel2Size));
+        var position = Fixed == FixedPanel.Panel2 ? total - _barDistance - SplitterSize : _barDistance;
+        position = Math.Clamp(position, min, max);
+        _barDistance = Fixed == FixedPanel.Panel2 ? total - position - SplitterSize : position;
     }
 
     public override void VisitChildren<TVisitor>(ref TVisitor visitor)
@@ -193,6 +218,10 @@ public sealed class Splitter : Widget
                     _barDistance += (W - oldW) / 2;
             }
 
+            ClampBarDistance(W);
+            if (!float.IsNaN(_barDistance))
+                distance = Fixed == FixedPanel.Panel2 ? W - _barDistance - SplitterSize : _barDistance;
+
             if (Panel1!.AvailableSize.Width != distance || Panel1.AvailableSize.Height != H)
                 Panel1.PerformLayout(new(distance, H));
             if (_bar.W != SplitterSize || _bar.H != H)
@@ -218,6 +247,10 @@ public sealed class Splitter : Widget
                 if (!float.IsNaN(_barDistance))
                     _barDistance += (H - oldH) / 2;
             }
+
+            ClampBarDistance(H);
+            if (!float.IsNaN(_barDistance))
+                distance = Fixed == FixedPanel.Panel2 ? H - _barDistance - SplitterSize : _barDistance;
 
             if (Panel1!.AvailableSize.Width != W || Panel1.AvailableSize.Height != distance)
                 Panel1.PerformLayout(new(W, distance));
