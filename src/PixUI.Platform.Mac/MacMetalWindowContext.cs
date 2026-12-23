@@ -7,7 +7,7 @@ public sealed class MacMetalWindowContext : MetalWindowContext
 {
     private readonly NSView _mainView;
 
-    public MacMetalWindowContext(NSView mainView, NativeWindow nativeWindow, DisplayParams displayParams) 
+    public MacMetalWindowContext(NSView mainView, NativeWindow nativeWindow, DisplayParams displayParams)
         : base(nativeWindow, displayParams)
     {
         _mainView = mainView;
@@ -29,11 +29,8 @@ public sealed class MacMetalWindowContext : MetalWindowContext
 
         Width = (int)backingSize.Width;
         Height = (int)backingSize.Height;
-
-        //Reset cached offscreen canvas
-        OffscreenCanvas?.Dispose();
-        OffscreenCanvas?.Surface?.Dispose();
-        OffscreenCanvas = null;
+        
+        MaybeBuildOffscreenSurface();
     }
 
     protected override bool OnInitializeContext()
