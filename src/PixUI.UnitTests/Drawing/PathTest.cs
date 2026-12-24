@@ -48,21 +48,6 @@ public class PathTest
     }
 
     [Test]
-    public void IsClosedTest()
-    {
-        using var path1Builder = PathBuilder.Create();
-        path1Builder.MoveTo(1, 1);
-        path1Builder.LineTo(2, 2);
-        using var path1 = path1Builder.Detach();
-        Assert.False(path1.IsClosed());
-
-        using var path2Builder = PathBuilder.Create();
-        path2Builder.AddRect(Rect.FromLTWH(0, 0, 10, 10));
-        using var path2 = path2Builder.Detach();
-        Assert.True(path2.IsClosed());
-    }
-
-    [Test]
     public void OutlineContainsTest()
     {
         using var path1Builder = PathBuilder.Create();

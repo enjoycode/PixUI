@@ -139,12 +139,6 @@ public unsafe class SKPath : SKObject, ISKSkipObjectRegistration, IPath
         }
     }
 
-    public bool IsClosed()
-    {
-        //暂简单判断最后一个
-        return SkiaApi.sk_path_is_last_contour_closed(Handle);
-    }
-
     public bool TryGetLastPoint(out Point point)
     {
         Point res;

@@ -128,10 +128,6 @@ unsafe partial class SkiaApi
     [return: MarshalAs(UnmanagedType.I1)]
     internal static partial bool sk_path_is_convex(sk_path_t cpath);
 
-    [LibraryImport(SKIA)]
-    [return: MarshalAs(UnmanagedType.I1)]
-    internal static partial bool sk_path_is_last_contour_closed(sk_path_t cpath);
-
     // bool sk_path_is_line(sk_path_t* cpath, sk_point_t[2] line = 2)
 
     [LibraryImport(SKIA)]
