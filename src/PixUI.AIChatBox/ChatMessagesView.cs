@@ -76,6 +76,10 @@ internal sealed class ChatMessagesView : Widget, IScrollable, IMouseRegion
                 child.OnLayout(_controller.Width);
                 offsetY += child.H;
             }
+
+            //宽度变化后消息高度重排, TotalHeight随之改变, 需将滚动偏移收紧到新的最大偏移范围内
+            var maxOffsetY = Math.Max(0, _controller.TotalHeight - H);
+            _controller.ScrollController.Clamp(0, maxOffsetY);
         }
     }
 
