@@ -389,7 +389,7 @@ public sealed class MarkdownEditorTest
 
         try
         {
-            await app.Window.ClipboardWriteText("SENTINEL");
+            await app.Window.Clipboard.WriteText("SENTINEL");
             app.Pump();
             editor!.Readonly = true;
             var modifyKey = MarkdownTestKeys.Modify;
@@ -404,13 +404,13 @@ public sealed class MarkdownEditorTest
             // 选区复制照常工作
             app.Window.KeyDown(modifyKey | Keys.C);
             app.Pump();
-            Assert.That(await app.Window.ClipboardReadText(), Is.EqualTo("Hello world"[..selectedEnd]));
+            Assert.That(await app.Window.Clipboard.ReadText(), Is.EqualTo("Hello world"[..selectedEnd]));
 
             // 剪切/粘贴在只读下均为空操作：剪贴板与文档均不变
             app.Window.KeyDown(modifyKey | Keys.X);
             app.Window.KeyDown(modifyKey | Keys.V);
             app.Pump();
-            Assert.That(await app.Window.ClipboardReadText(), Is.EqualTo("Hello world"[..selectedEnd]));
+            Assert.That(await app.Window.Clipboard.ReadText(), Is.EqualTo("Hello world"[..selectedEnd]));
             Assert.That(((MarkdownParagraphElement)editor.Blocks[0]).Text, Is.EqualTo("Hello world"));
         }
         finally
@@ -442,10 +442,10 @@ public sealed class MarkdownEditorTest
             // Copy 按钮照常复制整块代码
             app.Window.PointerDown(330, codeBlock.Top + 15);
             app.Window.PointerUp(330, codeBlock.Top + 15);
-            Assert.That(await app.Window.ClipboardReadText(), Is.EqualTo("console.log(\"copy me\");"));
+            Assert.That(await app.Window.Clipboard.ReadText(), Is.EqualTo("console.log(\"copy me\");"));
 
             // 代码区仍可进入编辑态选择/复制，但输入与修改类按键被吞掉
-            await app.Window.ClipboardWriteText("SENTINEL");
+            await app.Window.Clipboard.WriteText("SENTINEL");
             var editorY = codeBlock.Top + MarkdownCodeBlockElement.HeaderHeight + 8;
             app.Window.PointerDown(20, editorY);
             app.Window.PointerUp(20, editorY);
@@ -456,7 +456,7 @@ public sealed class MarkdownEditorTest
             app.Window.KeyDown(modifyKey | Keys.A);
             app.Window.KeyDown(modifyKey | Keys.C);
             app.Pump();
-            Assert.That(await app.Window.ClipboardReadText(), Is.EqualTo("console.log(\"copy me\");"));
+            Assert.That(await app.Window.Clipboard.ReadText(), Is.EqualTo("console.log(\"copy me\");"));
 
             app.Window.InputText("X");
             app.Window.KeyDown(Keys.Back);

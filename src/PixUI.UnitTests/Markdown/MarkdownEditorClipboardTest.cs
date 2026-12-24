@@ -37,7 +37,7 @@ public sealed class MarkdownEditorClipboardTest
             app.Window.PointerDown(330, codeBlock.Top + 15);
             app.Window.PointerUp(330, codeBlock.Top + 15);
 
-            Assert.That(await app.Window.ClipboardReadText(), Is.EqualTo("console.log(\"copy me\");"));
+            Assert.That(await app.Window.Clipboard.ReadText(), Is.EqualTo("console.log(\"copy me\");"));
         }
         finally
         {
@@ -56,7 +56,7 @@ public sealed class MarkdownEditorClipboardTest
 
         try
         {
-            await app.Window.ClipboardWriteText("SENTINEL");
+            await app.Window.Clipboard.WriteText("SENTINEL");
             app.Pump();
             var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
             app.Window.PointerDown(0, paragraph.Top + 8);
@@ -69,7 +69,7 @@ public sealed class MarkdownEditorClipboardTest
             app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.C);
             app.Pump();
 
-            Assert.That(await app.Window.ClipboardReadText(), Is.EqualTo("Hello world"[..selectedEnd]));
+            Assert.That(await app.Window.Clipboard.ReadText(), Is.EqualTo("Hello world"[..selectedEnd]));
         }
         finally
         {
@@ -88,7 +88,7 @@ public sealed class MarkdownEditorClipboardTest
 
         try
         {
-            await app.Window.ClipboardWriteText("SENTINEL");
+            await app.Window.Clipboard.WriteText("SENTINEL");
             app.Pump();
             var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
             app.Window.PointerDown(0, paragraph.Top + 8);
@@ -105,7 +105,7 @@ public sealed class MarkdownEditorClipboardTest
             var expected = selectedEnd <= 4
                 ? "**" + text[..selectedEnd] + "**"
                 : "**bold**" + text[4..selectedEnd];
-            Assert.That(await app.Window.ClipboardReadText(), Is.EqualTo(expected));
+            Assert.That(await app.Window.Clipboard.ReadText(), Is.EqualTo(expected));
         }
         finally
         {
@@ -144,7 +144,7 @@ public sealed class MarkdownEditorClipboardTest
             var expectedCopied = selectedEnd <= 2
                 ? "**" + "ab"[..selectedEnd] + "**"
                 : "**ab**c";
-            Assert.That(await app.Window.ClipboardReadText(), Is.EqualTo(expectedCopied));
+            Assert.That(await app.Window.Clipboard.ReadText(), Is.EqualTo(expectedCopied));
 
             var second = (MarkdownParagraphElement)editor.Blocks[1];
             app.Window.PointerDown(0, second.Top + 8);
@@ -188,7 +188,7 @@ public sealed class MarkdownEditorClipboardTest
             app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.C);
             app.Pump();
 
-            Assert.That(await app.Window.ClipboardReadText(), Is.EqualTo("Hello **world**"));
+            Assert.That(await app.Window.Clipboard.ReadText(), Is.EqualTo("Hello **world**"));
         }
         finally
         {
@@ -228,7 +228,7 @@ public sealed class MarkdownEditorClipboardTest
             app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.C);
             app.Pump();
 
-            Assert.That(await app.Window.ClipboardReadText(),
+            Assert.That(await app.Window.Clipboard.ReadText(),
                 Is.EqualTo("first para\n\nsecond para\n\n" + third.Text[..thirdEnd]));
         }
         finally
@@ -248,7 +248,7 @@ public sealed class MarkdownEditorClipboardTest
 
         try
         {
-            await app.Window.ClipboardWriteText("SENTINEL");
+            await app.Window.Clipboard.WriteText("SENTINEL");
             app.Pump();
             var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
             app.Window.PointerDown(0, paragraph.Top + 8);
@@ -259,7 +259,7 @@ public sealed class MarkdownEditorClipboardTest
             app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.C);
             app.Pump();
 
-            Assert.That(await app.Window.ClipboardReadText(), Is.EqualTo("SENTINEL"));
+            Assert.That(await app.Window.Clipboard.ReadText(), Is.EqualTo("SENTINEL"));
         }
         finally
         {
@@ -278,7 +278,7 @@ public sealed class MarkdownEditorClipboardTest
 
         try
         {
-            await app.Window.ClipboardWriteText("SENTINEL");
+            await app.Window.Clipboard.WriteText("SENTINEL");
             app.Pump();
             var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
             app.Window.PointerDown(0, paragraph.Top + 8);
@@ -290,7 +290,7 @@ public sealed class MarkdownEditorClipboardTest
             app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.X);
             app.Pump();
 
-            Assert.That(await app.Window.ClipboardReadText(), Is.EqualTo("Hello world"[..selectedEnd]));
+            Assert.That(await app.Window.Clipboard.ReadText(), Is.EqualTo("Hello world"[..selectedEnd]));
             Assert.That(paragraph.Text, Is.EqualTo("Hello world"[selectedEnd..]));
             Assert.That(editor.SelectionManager.HasSelection, Is.False);
             Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(0));
@@ -312,7 +312,7 @@ public sealed class MarkdownEditorClipboardTest
 
         try
         {
-            await app.Window.ClipboardWriteText("**bold**");
+            await app.Window.Clipboard.WriteText("**bold**");
             app.Pump();
             var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
             app.Window.PointerDown(0, paragraph.Top + 8);
@@ -344,7 +344,7 @@ public sealed class MarkdownEditorClipboardTest
 
         try
         {
-            await app.Window.ClipboardWriteText("## Title");
+            await app.Window.Clipboard.WriteText("## Title");
             app.Pump();
             var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
             app.Window.PointerDown(0, paragraph.Top + 8);
@@ -381,7 +381,7 @@ public sealed class MarkdownEditorClipboardTest
 
         try
         {
-            await app.Window.ClipboardWriteText("XY");
+            await app.Window.Clipboard.WriteText("XY");
             app.Pump();
             var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
             app.Window.PointerDown(0, paragraph.Top + 8);
@@ -418,7 +418,7 @@ public sealed class MarkdownEditorClipboardTest
 
         try
         {
-            await app.Window.ClipboardWriteText("para one\n\npara two");
+            await app.Window.Clipboard.WriteText("para one\n\npara two");
             app.Pump();
             var table = editor!.Blocks[0];
             var cellParagraph = table.GetEditableParagraphs().ElementAt(2);
@@ -453,7 +453,7 @@ public sealed class MarkdownEditorClipboardTest
 
         try
         {
-            await app.Window.ClipboardWriteText("!");
+            await app.Window.Clipboard.WriteText("!");
             app.Pump();
             var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
             app.Window.PointerDown(0, paragraph.Top + 8);

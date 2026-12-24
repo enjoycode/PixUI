@@ -255,7 +255,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
     private void CopySelection()
     {
         if (_selectionStart == _selectionEnd) return;
-        Window.ClipboardWriteText(GetSelectedText());
+        Window.Clipboard.WriteText(GetSelectedText());
     }
 
     private void CutSelection()
@@ -276,7 +276,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
         if (IsReadonly) return;
 
         var win = Window; //await前捕获所属窗口（ReadText经win.App路由）
-        var text = await win.ClipboardReadText();
+        var text = await win.Clipboard.ReadText();
         if (string.IsNullOrEmpty(text) || IsReadonly) return;
 
         var oldText = Text.Value ?? string.Empty;
@@ -371,7 +371,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
     {
         const float caretWidth = 2;
         var caret = Rect.FromLTWH(GetCaretLeft(), 0, caretWidth, H);
-        
+
         //手动限定到可视区域，避免滚动时绘制到输入框外部
         var viewport = Rect.FromLTWH(_scrollController.OffsetX, 0, W, H);
         return Rect.Intersect(caret, viewport);
@@ -443,6 +443,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
             Repaint();
             UpdateTextInputRect();
         }
+
         return offset;
     }
 

@@ -28,7 +28,7 @@ internal static class MarkdownClipboard
     {
         try
         {
-            await win.ClipboardWriteText(text);
+            await win.Clipboard.WriteText(text);
         }
         catch (Exception ex)
         {
@@ -41,7 +41,7 @@ internal static class MarkdownClipboard
         string? text;
         try
         {
-            text = await win.ClipboardReadText();
+            text = await win.Clipboard.ReadText();
         }
         catch (Exception ex)
         {

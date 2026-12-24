@@ -29,21 +29,21 @@ public sealed class ProviderRoutingTest
         appB.SetProviders(clipboard: clipB);
         try
         {
-            await appA.Window.ClipboardWriteText("via-A");
+            await appA.Window.Clipboard.WriteText("via-A");
             Assert.That(clipA.Written, Is.EqualTo("via-A"));
             Assert.That(clipB.Written, Is.Null); // 不串扰
 
-            Assert.That(await appA.Window.ClipboardReadText(), Is.EqualTo("via-A"));
-            Assert.That(await appB.Window.ClipboardReadText(), Is.Null);
+            Assert.That(await appA.Window.Clipboard.ReadText(), Is.EqualTo("via-A"));
+            Assert.That(await appB.Window.Clipboard.ReadText(), Is.Null);
 
             //Widget.Window：同路由（仍达 appA 的 provider）
-            await rootA.Window.ClipboardWriteText("via-root");
+            await rootA.Window.Clipboard.WriteText("via-root");
             Assert.That(clipA.Written, Is.EqualTo("via-root"));
-            Assert.That(await rootA.Window.ClipboardReadText(), Is.EqualTo("via-root"));
+            Assert.That(await rootA.Window.Clipboard.ReadText(), Is.EqualTo("via-root"));
 
             // 无所属窗口：优雅跳过（不抛异常、不落数据）
-            Assert.That(await ((UIWindow?)null).ClipboardReadText(), Is.Null);
-            await ((UIWindow?)null).ClipboardWriteText("dropped");
+            Assert.That(await ((UIWindow?)null).Clipboard.ReadText(), Is.Null);
+            await ((UIWindow?)null).Clipboard.WriteText("dropped");
             Assert.That(clipA.Written, Is.EqualTo("via-root"));
         }
         finally
@@ -179,7 +179,5 @@ public sealed class ProviderRoutingTest
         public void SetCursor(Cursor cursor) => Applied.Add(cursor);
     }
 
-    private sealed class TestCursor : Cursor
-    {
-    }
+    private sealed class TestCursor : Cursor { }
 }
