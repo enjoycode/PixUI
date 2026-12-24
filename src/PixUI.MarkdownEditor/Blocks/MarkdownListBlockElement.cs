@@ -323,7 +323,7 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
             return;
         }
 
-        var markerY = item.Top + Math.Max(4, ((firstParagraph?.Height ?? Theme.FontSize + 6) - 10) / 2);
+        var markerY = item.Top + Math.Max(4, ((firstParagraph?.FirstLineHeight ?? Theme.FontSize + 6) - 10) / 2);
         if (layout.Block.IsOrdered)
         {
             var label = $"{GetOrderedNumber(layout, itemIndex)}{GetOrderedDelimiter(layout)}";
@@ -339,7 +339,7 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
     private static Rect GetTaskCheckboxRect(ListItemLayout item, float indent)
     {
         var firstParagraph = item.Paragraphs.FirstOrDefault();
-        var markerY = item.Top + Math.Max(4, ((firstParagraph?.Height ?? Theme.FontSize + 6) - 10) / 2);
+        var markerY = item.Top + Math.Max(4, ((firstParagraph?.FirstLineHeight ?? Theme.FontSize + 6) - 10) / 2);
         return Rect.FromLTWH(indent + 3, markerY, 10, 10);
     }
 

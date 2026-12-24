@@ -42,6 +42,11 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     public int SelectionEnd => _selectionEnd;
     internal float Left { get; set; }
 
+    /// <summary>排版后首行高度(未排版或无行时回退总高)。
+    /// 供列表标记等按首行对齐使用：总Height含全部换行行的高度，多行条目直接用它会让标记漂到段落中部</summary>
+    internal float FirstLineHeight =>
+        _paragraph is { Lines: > 0 } ? (float)_paragraph.GetLineMetricsAt(0).Height : Height;
+
     /// <summary>
     /// 段落内各行水平对齐（表格按列 ColumnDefinitions.Alignment 写入；默认左对齐，
     /// 变化时重建排版，命中/光标矩形随对齐位置自动正确）
