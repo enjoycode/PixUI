@@ -60,7 +60,7 @@ public sealed class ToolTipService : IDisposable
     internal void RegisterToolTipProvider(Widget owner)
     {
         if (!_disposed && owner.IsMounted && owner is ITooltipProvider &&
-            ReferenceEquals(owner.Root?.Window, _window))
+            ReferenceEquals(owner.Window, _window))
             _registeredProviders.Add(owner);
     }
 
@@ -83,7 +83,7 @@ public sealed class ToolTipService : IDisposable
             throw new ArgumentException("The tooltip candidate is uninitialized.", nameof(candidate));
         if (owner is not IMouseRegion)
             throw new ArgumentException("The tooltip owner must implement IMouseRegion.", nameof(owner));
-        if (!owner.IsMounted || !ReferenceEquals(owner.Root?.Window, _window))
+        if (!owner.IsMounted || !ReferenceEquals(owner.Window, _window))
             throw new InvalidOperationException("The tooltip owner must be mounted in this window.");
 
         if (candidate.Content.Parent != null &&
@@ -221,7 +221,7 @@ public sealed class ToolTipService : IDisposable
 
         _showTimer = new Timer(_ =>
         {
-            UIApplication.Current.BeginInvoke(() => ShowPending(generation));
+            _window.App.BeginInvoke(() => ShowPending(generation));
         }, null, delay, Timeout.InfiniteTimeSpan);
     }
 
@@ -233,7 +233,7 @@ public sealed class ToolTipService : IDisposable
         if (_pending is not { } candidate)
             return;
 
-        if (!candidate.Owner.IsMounted || !ReferenceEquals(candidate.Owner.Root?.Window, _window))
+        if (!candidate.Owner.IsMounted || !ReferenceEquals(candidate.Owner.Window, _window))
         {
             CancelPending();
             return;
@@ -262,7 +262,7 @@ public sealed class ToolTipService : IDisposable
 
         _closeTimer = new Timer(_ =>
         {
-            UIApplication.Current.BeginInvoke(() =>
+            _window.App.BeginInvoke(() =>
             {
                 if (!_disposed && generation == _closeGeneration)
                     HideActive();

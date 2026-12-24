@@ -6,6 +6,7 @@ namespace PixUI.Live.Design;
 internal sealed class BindPropertyStateDialog : Dialog
 {
     public BindPropertyStateDialog(DesignElement element, LivePropertyMeta propertyMeta)
+        : base(element.Window)
     {
         Title.Value = "Bind Property To State";
         Width = 350;
@@ -43,7 +44,7 @@ internal sealed class BindPropertyStateDialog : Dialog
         }
         catch (Exception e)
         {
-            Notification.Error($"获取状态列表异常: {e.Message}");
+            Window.NotifyError( $"获取状态列表异常: {e.Message}");
         }
 
         return new Container
@@ -62,7 +63,7 @@ internal sealed class BindPropertyStateDialog : Dialog
             var selected = _dgController.CurrentRow;
             if (selected == null)
             {
-                Notification.Error("请先选择状态进行绑定");
+                Window.NotifyError( "请先选择状态进行绑定");
                 return new ValueTask<bool>(true);
             }
 

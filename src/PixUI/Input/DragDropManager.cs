@@ -129,7 +129,7 @@ public static class DragDropManager
     private static void ShowDecorator()
     {
         if (_dragging == null) return;
-        _overlay = ((Widget)_dragging).Overlay;
+        _overlay = ((Widget)_dragging).Window?.Overlay;
         _overlay?.Show(Decorator);
     }
 

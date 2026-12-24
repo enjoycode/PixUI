@@ -7,10 +7,10 @@ public abstract partial class Popup : Widget, IEventHook, ISizable
 {
     protected Popup(Overlay overlay)
     {
-        Owner = overlay;
+        Overlay = overlay;
     }
 
-    internal readonly Overlay Owner;
+    internal readonly Overlay Overlay;
     protected internal readonly FocusManager FocusManager = new();
     protected virtual bool IsDialog => false;
     private PopupTransitionWrap? _transition;
@@ -63,10 +63,13 @@ public abstract partial class Popup : Widget, IEventHook, ISizable
     /// <summary>
     /// 简化方法显示Popup
     /// </summary>
-    public static Popup Show(Widget child, Widget? relativeTo = null,
+    public static Popup Show(Widget child, Widget relativeTo,
         Offset? relativeOffset = null, PopupTransitionBuilder? transitionBuilder = null)
     {
-        var popup = new SingleChildPopup(child);
+        //定位 Overlay；锚点未挂载时抛带说明异常
+        var overlay = relativeTo.Window?.Overlay ?? throw new InvalidOperationException(
+            "Popup.Show requires a mounted anchor widget (explicit window anchor)");
+        var popup = new SingleChildPopup(child, overlay);
         popup.Show(relativeTo, relativeOffset, transitionBuilder);
         return popup;
     }
@@ -80,8 +83,8 @@ public abstract partial class Popup : Widget, IEventHook, ISizable
         Offset? origin = null;
         var winX = 0f;
         var winY = 0f;
-        var winWidth = Owner.Window.Width;
-        var winHeight = Owner.Window.Height;
+        var winWidth = Overlay.Owner.Width;
+        var winHeight = Overlay.Owner.Height;
 
         if (relativeTo != null)
         {
@@ -116,7 +119,7 @@ public abstract partial class Popup : Widget, IEventHook, ISizable
         if (transitionBuilder != null)
         {
             _proxy ??= new PopupProxy(this);
-            _transition = new PopupTransitionWrap(Owner, IsDialog, _proxy, origin, transitionBuilder);
+            _transition = new PopupTransitionWrap(Overlay, IsDialog, _proxy, origin, transitionBuilder);
             _transition.Forward();
             target = _transition;
         }
@@ -126,27 +129,27 @@ public abstract partial class Popup : Widget, IEventHook, ISizable
         else if (IsDialog)
             target.SetLayoutLocation((winWidth - W) / 2f, (winHeight - H) / 2f);
 
-        Owner.Window.EventHookManager.Add(this);
-        Owner.Window.FocusManagerStack.Push(FocusManager);
-        Owner.Show(target);
+        Overlay.Owner.EventHookManager.Add(this);
+        Overlay.Owner.FocusManagerStack.Push(FocusManager);
+        Overlay.Show(target);
     }
 
     public void Hide( /*TODO:TransitionBuilder*/)
     {
-        Owner.Window.EventHookManager.Remove(this);
-        Owner.Window.FocusManagerStack.Remove(FocusManager);
+        Overlay.Owner.EventHookManager.Remove(this);
+        Overlay.Owner.FocusManagerStack.Remove(FocusManager);
         if (_transition != null)
         {
             _transition.Reverse();
         }
         else if (_proxy != null)
         {
-            Owner.Remove(_proxy);
+            Overlay.Remove(_proxy);
             _proxy = null;
         }
         else
         {
-            Owner.Remove(this);
+            Overlay.Remove(this);
         }
     }
 
@@ -182,12 +185,12 @@ internal sealed class PopupTransitionWrap : SingleChildWidget
     {
         if (status == AnimationStatus.Completed)
         {
-            _overlay.Window.NewHitTestForPopup(); //打开后强制重新HitTest,考虑优化
+            _overlay.Owner.NewHitTestForPopup(); //打开后强制重新HitTest,考虑优化
         }
         else if (status == AnimationStatus.Dismissed)
         {
             _overlay.Remove(this);
-            _overlay.Window.NewHitTestForPopup(); //关闭后强制重新HitTest,考虑优化
+            _overlay.Owner.NewHitTestForPopup(); //关闭后强制重新HitTest,考虑优化
         }
     }
 
@@ -222,7 +225,7 @@ internal sealed class PopupProxy : Widget
         _popup.Parent = this;
 
         //直接布局方便计算显示位置，后续不用再计算
-        popup.PerformLayout(new(popup.Owner.Window.Width, popup.Owner.Window.Height));
+        popup.PerformLayout(new(popup.Overlay.Owner.Width, popup.Overlay.Owner.Height));
     }
 
     private readonly Popup _popup;

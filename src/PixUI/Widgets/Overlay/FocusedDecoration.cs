@@ -37,7 +37,7 @@ public sealed class FocusedDecoration : IDisposable //TODO:改为范型<T> where
         if (e.IsFocused)
         {
             _decorator = new FocusedDecorator(this);
-            Widget.Overlay?.Show(_decorator);
+            Widget.Window?.Overlay?.Show(_decorator);
         }
         else
         {

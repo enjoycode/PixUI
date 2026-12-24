@@ -84,7 +84,7 @@ public sealed class MonthView : Widget, IMouseRegion
         var oldHitDay = _hitDay;
         _hitDay = HitTestForDay(e.X, e.Y);
 
-        Cursor.Current = _hitDay != 0 ? Cursors.Hand : Cursors.Arrow;
+        if (Window?.Cursors is { } cursors) cursors.SetCursor(_hitDay != 0 ? cursors.Hand : cursors.Arrow);
 
         if (_hitDay != oldHitDay)
             Repaint();
@@ -95,7 +95,7 @@ public sealed class MonthView : Widget, IMouseRegion
         if (!isHover && _hitDay != 0)
         {
             _hitDay = 0;
-            Cursor.Current = Cursors.Arrow;
+            if (Window?.Cursors is { } cursors) cursors.SetCursor(cursors.Arrow);
             Repaint();
         }
     }

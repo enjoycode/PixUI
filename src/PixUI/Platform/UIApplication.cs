@@ -7,9 +7,20 @@ public abstract class UIApplication
 {
     public readonly Thread UIThread = Thread.CurrentThread;
 
-    protected UIWindow MainWindow = null!; //目前仅支持单一Window
+    private UIWindow _mainWindow = null!;
 
-    public static UIApplication Current { get; protected set; } = null!;
+    /// <summary>
+    /// 主窗口(目前仅支持单一Window)：赋值时建立窗口→应用反向引用(UIWindow.App)
+    /// </summary>
+    protected UIWindow MainWindow
+    {
+        get => _mainWindow;
+        set
+        {
+            _mainWindow = value;
+            if (value is not null) value.App = this;
+        }
+    }
 
     #region ====Platform Providers====
 

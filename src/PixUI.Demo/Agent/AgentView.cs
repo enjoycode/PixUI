@@ -147,7 +147,7 @@ internal sealed class AgentView : View
                     else if (content is FunctionResultContent functionResultContent)
                     {
                         if (functionResultContent.Exception != null)
-                            Notification.Error(functionResultContent.Exception.Message);
+                            Window.NotifyError( functionResultContent.Exception.Message);
                     }
                     else
                     {
@@ -158,7 +158,7 @@ internal sealed class AgentView : View
         }
         catch (Exception e)
         {
-            Notification.Error($"会话异常: {e.Message}");
+            Window.NotifyError( $"会话异常: {e.Message}");
         }
         finally
         {

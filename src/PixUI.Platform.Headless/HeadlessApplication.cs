@@ -12,19 +12,36 @@ public sealed class HeadlessApplication : UIApplication
 
     public HeadlessWindow Window { get; private set; } = null!;
 
-    public override IPlatformCursors CursorsProvider { get; } = new HeadlessCursors();
-    public override IPlatformClipboard ClipboardProvider { get; } = new HeadlessClipboard();
-    public override IPlatformFileDialog FileDialogProvider { get; } = new HeadlessFileDialog();
+    private IPlatformCursors _cursorsProvider = new HeadlessCursors();
+    private IPlatformClipboard _clipboardProvider = new HeadlessClipboard();
+    private IPlatformFileDialog _fileDialogProvider = new HeadlessFileDialog();
+
+    public override IPlatformCursors CursorsProvider => _cursorsProvider;
+    public override IPlatformClipboard ClipboardProvider => _clipboardProvider;
+    public override IPlatformFileDialog FileDialogProvider => _fileDialogProvider;
+
+    /// <summary>
+    /// 宿主注入真实 provider（剪贴板/文件对话框/光标），未注入的保持内存桩
+    /// </summary>
+    public void SetProviders(IPlatformCursors? cursors = null, IPlatformClipboard? clipboard = null,
+        IPlatformFileDialog? fileDialog = null)
+    {
+        if (cursors is not null) _cursorsProvider = cursors;
+        if (clipboard is not null) _clipboardProvider = clipboard;
+        if (fileDialog is not null) _fileDialogProvider = fileDialog;
+    }
 
     public static HeadlessApplication Run(Func<Widget> rootBuilder, float width = 800, float height = 600,
         float scaleFactor = 1)
     {
         var app = new HeadlessApplication();
-        Current = app;
+        //无头应用由宿主驱动：不写全局状态、不安装 ambient 上下文；
+        //与宿主应用同进程并存，失效/服务经窗口反向引用直达所属应用
 
         var window = new HeadlessWindow(rootBuilder(), width, height, scaleFactor);
         app.Window = window;
         app.MainWindow = window;
+        window.FirstShow(); //首秀在窗口App反向引用建立后进行：OnFirstShow的失效通知经win.App直达本应用
         return app;
     }
 

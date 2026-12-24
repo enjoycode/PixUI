@@ -19,14 +19,14 @@ public class RouteView : DynamicView //Don't sealed this class
     {
         base.OnMounted();
 
-        var historyManager = Root!.Window.RouteHistoryManager;
+        var historyManager = Window!.RouteHistoryManager;
         //尝试向HistoryManager添加第一条记录
         if (historyManager.IsEmpty)
         {
             var path = historyManager.AssignedPath ?? "/";
             var entry = new RouteHistoryEntry(path);
             historyManager.PushEntry(entry);
-            UIApplication.Current.ReplaceWebHistory(path, 0);
+            Window!.App.ReplaceWebHistory(path, 0);
 #if __WEB__
             Navigator.ReplaceWebHistory(path, 0);
 #endif

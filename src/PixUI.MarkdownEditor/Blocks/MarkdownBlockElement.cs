@@ -5,7 +5,10 @@ namespace PixUI.Markdown;
 
 public abstract class MarkdownBlockElement : IDisposable
 {
-    protected MarkdownBlockElement(Block block) { Block = block ?? throw new ArgumentNullException(nameof(block)); }
+    protected MarkdownBlockElement(Block block)
+    {
+        Block = block ?? throw new ArgumentNullException(nameof(block));
+    }
 
     public Block Block { get; }
     public float Width { get; protected set; }
@@ -49,7 +52,10 @@ public abstract class MarkdownBlockElement : IDisposable
     public abstract MarkdownHitTestResult? HitTest(float x, float y);
     public abstract void Dispose();
 
-    public virtual IEnumerable<MarkdownParagraphElement> GetEditableParagraphs() { yield break; }
+    public virtual IEnumerable<MarkdownParagraphElement> GetEditableParagraphs()
+    {
+        yield break;
+    }
 
     public virtual void PaintOverlay(ICanvas canvas, MarkdownParagraphElement? activeParagraph, bool hasFocus) { }
 
@@ -88,16 +94,19 @@ public readonly struct MarkdownHitTestResult
     public float Y { get; }
     public object? Target { get; }
 
-    public Cursor? HoverCursor => Target switch
+    public Cursor? HoverCursor(IPlatformCursors cursors) => Target switch
     {
-        MarkdownTaskCheckboxTarget or MarkdownCodeBlockAction => Cursors.Hand,
+        MarkdownTaskCheckboxTarget or MarkdownCodeBlockAction => cursors.Hand,
         _ => null
     };
 }
 
 internal sealed class MarkdownTaskCheckboxTarget
 {
-    public MarkdownTaskCheckboxTarget(MarkdownParagraphElement paragraph) { Paragraph = paragraph; }
+    public MarkdownTaskCheckboxTarget(MarkdownParagraphElement paragraph)
+    {
+        Paragraph = paragraph;
+    }
 
     public MarkdownParagraphElement Paragraph { get; }
 }

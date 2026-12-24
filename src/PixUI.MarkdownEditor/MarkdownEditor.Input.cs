@@ -142,14 +142,15 @@ public sealed partial class MarkdownEditor
         SelectionManager.EndSelection();
     }
 
-    private Cursor GetHoverCursor() => _hoverCursor ?? Cursors.IBeam;
+    private Cursor GetHoverCursor() => _hoverCursor ?? Window!.Cursors.IBeam;
 
     private void UpdateHoverCursor(MarkdownHitTestResult? hit)
     {
-        var cursor = hit?.HoverCursor ?? Cursors.IBeam;
+        var cursors = Window!.Cursors; //命中路径必已挂载
+        var cursor = hit?.HoverCursor(cursors) ?? cursors.IBeam;
         if (ReferenceEquals(_hoverCursor, cursor)) return;
         _hoverCursor = cursor;
-        Cursor.Current = cursor;
+        cursors.SetCursor(cursor);
     }
 
     private void OnHoverChanged(bool hover)
@@ -280,7 +281,7 @@ public sealed partial class MarkdownEditor
     {
         if (Readonly) return false;
 
-        var modifyKey = UIApplication.Current.IsMacOS() ? Keys.Meta : Keys.Control;
+        var modifyKey = Window!.App.IsMacOS() ? Keys.Meta : Keys.Control;
         if ((e.KeyData & modifyKey) == 0) return false;
 
         switch (e.KeyCode)
@@ -304,7 +305,7 @@ public sealed partial class MarkdownEditor
 
     private bool TryHandleClipboardKeys(KeyEvent e)
     {
-        var modifyKey = UIApplication.Current.IsMacOS() ? Keys.Meta : Keys.Control;
+        var modifyKey = Window!.App.IsMacOS() ? Keys.Meta : Keys.Control;
         if ((e.KeyData & modifyKey) == 0) return false;
         if ((e.KeyData & (Keys.Shift | Keys.Alt)) != 0) return false;
 
@@ -330,7 +331,7 @@ public sealed partial class MarkdownEditor
     private void ShowCodeLanguageMenu(MarkdownCodeBlockElement codeBlock)
     {
         CloseCodeLanguageMenu();
-        var overlay = Overlay;
+        var overlay = Window?.Overlay;
         if (overlay == null) return;
 
         var labelRect = codeBlock.LanguageButtonRect;

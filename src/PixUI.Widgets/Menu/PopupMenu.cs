@@ -93,7 +93,7 @@ internal sealed class PopupMenu : Widget
         pathBuilder.AddRoundRect(rrect);
         using var path = pathBuilder.Detach();
 
-        canvas.DrawShadow(path, Colors.Black, 5, false, Root!.Window.ScaleFactor);
+        canvas.DrawShadow(path, Colors.Black, 5, false, Window!.ScaleFactor);
         var paint = PixUI.Paint.Shared(_controller.BackgroundColor);
         canvas.DrawRRect(rrect, paint);
 

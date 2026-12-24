@@ -27,7 +27,7 @@ internal sealed class ToolbarButton : ToolbarItemWidget, IMouseRegion
         _command = command;
         _strikeThrough = strikeThrough;
         _label = BuildLabel(glyph, fontWeight, fontSlant);
-        _mouseRegion = new MouseRegion(() => Cursors.Hand);
+        _mouseRegion = new MouseRegion(() => Window!.Cursors.Hand);
         _mouseRegion.PointerDown += OnPointerDown;
         _mouseRegion.HoverChanged += OnHoverChanged;
     }
@@ -37,7 +37,7 @@ internal sealed class ToolbarButton : ToolbarItemWidget, IMouseRegion
     {
         _command = command;
         _vectorIcon = vectorIcon;
-        _mouseRegion = new MouseRegion(() => Cursors.Hand);
+        _mouseRegion = new MouseRegion(() => Window!.Cursors.Hand);
         _mouseRegion.PointerDown += OnPointerDown;
         _mouseRegion.HoverChanged += OnHoverChanged;
     }

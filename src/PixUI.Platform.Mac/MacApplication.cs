@@ -22,7 +22,7 @@ public sealed class MacApplication : UIApplication
     {
         // create and run application
         var app = new MacApplication();
-        Current = app;
+        UISynchronizationContext.Install(app); // 安装UI线程ambient上下文(绑定app实例)
         app.RunInternal(child());
     }
 
@@ -39,8 +39,8 @@ public sealed class MacApplication : UIApplication
         // Create root & native window
         var window = new MacWindow(child);
         // window.InitWindow();
+        MainWindow = window; //先建立窗口App反向引用：Attach内OnFirstShow的失效通知经win.App直达本应用
         window.Attach(NativeWindow.BackendType.Metal);
-        MainWindow = window;
 
         // Run EventLoop
         nsApp.Run();

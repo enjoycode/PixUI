@@ -115,7 +115,7 @@ internal sealed class TreeNodeRow<T> : Widget, IDraggable, IDroppable
         if (_label != null)
             width += _label.W + padding * 2;
 
-        var scale = Root!.Window.ScaleFactor;
+        var scale = Window!.ScaleFactor;
         var rect = Rect.FromLTWH(0, 0, width * scale, H * scale);
         using var recorder = PictureRecorder.Create();
         using var canvas = recorder.BeginRecording(rect);
@@ -152,7 +152,7 @@ internal sealed class TreeNodeRow<T> : Widget, IDraggable, IDroppable
         var width = Controller.TreeView!.W + scrollX;
         var height = Controller.NodeHeight;
 
-        var scale = Root!.Window.ScaleFactor;
+        var scale = Window!.ScaleFactor;
         var rect = Rect.FromLTWH(0, 0, width * scale, height * scale);
         using var recorder = PictureRecorder.Create();
         using var canvas = recorder.BeginRecording(rect);

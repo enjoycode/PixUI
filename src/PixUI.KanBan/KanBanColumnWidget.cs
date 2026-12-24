@@ -152,7 +152,7 @@ internal sealed class KanBanColumnWidget<TCard> : Widget, IDroppable, IScrollabl
 
     private IImage BuildAppendHintImage()
     {
-        var scale = Root!.Window.ScaleFactor;
+        var scale = Window!.ScaleFactor;
         var y = _cardWidgets.Count == 0
             ? HeaderHeight
             : _cardWidgets[^1].Y + _cardWidgets[^1].H - ScrollOffsetY;

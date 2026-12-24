@@ -79,7 +79,7 @@ public sealed partial class ColorPicker : InputBase<EditableText>
         }
         else
         {
-            Notification.Warn("Color hex格式错误");
+            Window.NotifyWarn( "Color hex格式错误");
             OnValueChanged(null); //restore it
         }
     }
@@ -97,7 +97,7 @@ public sealed partial class ColorPicker : InputBase<EditableText>
         if (_showing) return;
         _showing = true;
         var state = new RxProxy<Color>(() => NullableColor.Value ?? PixUI.Color.Empty, v => NullableColor = v);
-        _popup = new ColorPickerPopup(Overlay!, state, HidePopup);
+        _popup = new ColorPickerPopup(Window?.Overlay!, state, HidePopup);
         _popup.Show(this, new Offset(-4, 0), Popup.DefaultTransitionBuilder);
     }
 

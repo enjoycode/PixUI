@@ -71,7 +71,7 @@ internal sealed class SelectionAdorner : DesignAdorner, ISelectionAdorner
         else if (LeftCenter.Contains(pt))
         {
             _anchorLocation = ResizeAnchorLocation.LeftCenter;
-            cursor = Cursors.ResizeLR;
+            cursor = AdornerCursors?.ResizeLR ?? cursor;
         }
         else if (LeftBottom.Contains(pt))
         {
@@ -84,7 +84,7 @@ internal sealed class SelectionAdorner : DesignAdorner, ISelectionAdorner
         else if (RightCenter.Contains(pt))
         {
             _anchorLocation = ResizeAnchorLocation.RightCenter;
-            cursor = Cursors.ResizeLR;
+            cursor = AdornerCursors?.ResizeLR ?? cursor;
         }
         else if (RightBottom.Contains(pt))
         {
@@ -93,12 +93,12 @@ internal sealed class SelectionAdorner : DesignAdorner, ISelectionAdorner
         else if (TopCenter.Contains(pt))
         {
             _anchorLocation = ResizeAnchorLocation.TopCenter;
-            cursor = Cursors.ResizeUD;
+            cursor = AdornerCursors?.ResizeUD ?? cursor;
         }
         else if (BottomCenter.Contains(pt))
         {
             _anchorLocation = ResizeAnchorLocation.BottomCenter;
-            cursor = Cursors.ResizeUD;
+            cursor = AdornerCursors?.ResizeUD ?? cursor;
         }
         else
         {

@@ -17,14 +17,15 @@ public sealed class IconEditor : ValueEditorBase
 
     private void OnTap(PointerEvent _)
     {
-        var dlg = new IconDialog(_state);
+        var dlg = new IconDialog(Window, _state);
         dlg.Show();
     }
 }
 
 public sealed class IconDialog : Dialog
 {
-    public IconDialog(State<IconData?> state)
+    public IconDialog(UIWindow? window, State<IconData?> state)
+        : base(window)
     {
         Title.Value = "Icons Picker";
         Width = 450;
@@ -194,7 +195,7 @@ internal sealed class IconItem : Widget, IMouseRegion
     {
         _glyph = new IconGlyph(data, 30);
 
-        MouseRegion = new MouseRegion(() => Cursors.Hand);
+        MouseRegion = new MouseRegion(() => Window!.Cursors.Hand);
         MouseRegion.HoverChanged += OnHoverChanged;
     }
 

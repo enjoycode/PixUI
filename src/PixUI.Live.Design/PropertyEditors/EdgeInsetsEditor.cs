@@ -58,7 +58,7 @@ public sealed class EdgeInsetsEditor : ValueEditorBase
         }
         catch (Exception)
         {
-            Notification.Warn("EdgeInsets格式错误");
+            Window.NotifyWarn( "EdgeInsets格式错误");
             OnValueChanged(_state); //restore it
         }
     }

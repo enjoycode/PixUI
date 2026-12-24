@@ -1,14 +1,5 @@
 namespace PixUI.Platform;
 
-public static class FileDialog
-{
-    public static Task<OpenFileResult[]> OpenFileAsync(OpenFileOptions options) =>
-        UIApplication.Current.FileDialogProvider.OpenFileAsync(options);
-
-    public static Task SaveFileAsync(SaveFileOptions options) =>
-        UIApplication.Current.FileDialogProvider.SaveFileAsync(options);
-}
-
 public interface IPlatformFileDialog
 {
     Task<OpenFileResult[]> OpenFileAsync(OpenFileOptions options);
@@ -50,4 +41,25 @@ public readonly struct SaveFileOptions
     /// 待写入文件的输入流
     /// </summary>
     public Stream FileStream { get; init; } = Stream.Null;
+}
+
+/// <summary>
+/// 文件对话框展示入口——UIWindow 接收者；widget 调用点经 Widget.Window（未挂载为 null）。
+/// 窗口为 null/未挂接时优雅跳过（Open 返回空结果、Save 直接完成）。
+/// </summary>
+public static class FileDialogExtensions
+{
+    #region ====UIWindow? 接收者（显式窗口）====
+
+    public static Task<OpenFileResult[]> OpenFileAsync(this UIWindow? window, OpenFileOptions options)
+        => window?.App is { } app
+            ? app.FileDialogProvider.OpenFileAsync(options)
+            : Task.FromResult(Array.Empty<OpenFileResult>());
+
+    public static Task SaveFileAsync(this UIWindow? window, SaveFileOptions options)
+        => window?.App is { } app
+            ? app.FileDialogProvider.SaveFileAsync(options)
+            : Task.CompletedTask;
+
+    #endregion
 }

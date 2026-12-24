@@ -10,7 +10,7 @@ public partial class JSExports
         WasmApplication.InitArgs(glHandle, width, height, pixelRatio);
 
     [JSExport]
-    internal static void OnInvalidate() => ((WasmApplication)UIApplication.Current).RunInvalidateRequest();
+    internal static void OnInvalidate() => WasmApplication.CurrentApp?.RunInvalidateRequest();
 
     [JSExport]
     internal static void OnMouseDown(int button, float x, float y, float dx, float dy)

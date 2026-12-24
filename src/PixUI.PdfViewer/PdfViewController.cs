@@ -47,7 +47,7 @@ public sealed class PdfViewController
 
         if (_pagesCache[pageIndex] == null)
         {
-            var windowRatio = UIWindow.Current.ScaleFactor;
+            var windowRatio = _view?.Window?.ScaleFactor ?? 1.0f;
             Task.Run(async () =>
             {
                 ISurface surface = null!;
@@ -70,7 +70,7 @@ public sealed class PdfViewController
                     return target;
                 }).ConfigureAwait(false);
 
-                UIApplication.Current.BeginInvoke(() =>
+                _view?.Window?.App?.BeginInvoke(() =>
                 {
                     _pagesCache[pageIndex] = surface.Snapshot();
                     surface.Dispose();

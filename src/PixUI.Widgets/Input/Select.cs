@@ -120,7 +120,7 @@ public abstract class SelectBase<T> : InputBase<TextBase>
                 return new Text(_labelGetter != null ? _labelGetter(data) : data?.ToString() ?? "")
                     { TextColor = color };
             });
-        _listPopup = new ListPopup<T>(Overlay!, optionBuilder, W + 8, Theme.FontSize + 8);
+        _listPopup = new ListPopup<T>(Window?.Overlay!, optionBuilder, W + 8, Theme.FontSize + 8);
         _listPopup.DataSource = new List<T>(Options);
         _listPopup.AutoFitInWindowWidth = true;
         //初始化选中的

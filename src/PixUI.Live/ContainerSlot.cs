@@ -86,7 +86,7 @@ public sealed class ContainerSlot
         }
         catch (Exception ex)
         {
-            Notification.Error(ex.Message);
+            parent.Window.NotifyError( ex.Message);
             return false;
         }
     }
@@ -132,7 +132,7 @@ public sealed class ContainerSlot
         }
         catch (Exception ex)
         {
-            Notification.Error(ex.Message);
+            parent.Window.NotifyError( ex.Message);
             return false;
         }
     }
@@ -179,7 +179,7 @@ public sealed class ContainerSlot
         }
         catch (Exception e)
         {
-            Notification.Error(e.Message);
+            parent.Window.NotifyError( e.Message);
             return false;
         }
     }
@@ -232,7 +232,7 @@ public sealed class ContainerSlot
         }
         catch (Exception ex)
         {
-            Notification.Error(ex.Message);
+            parent.Window.NotifyError( ex.Message);
             return false;
         }
     }
@@ -277,7 +277,7 @@ public sealed class ContainerSlot
         }
         catch (Exception ex)
         {
-            Notification.Error(ex.Message);
+            parent.Window.NotifyError( ex.Message);
             return false;
         }
     }
@@ -318,7 +318,7 @@ public sealed class ContainerSlot
         }
         catch (Exception ex)
         {
-            Notification.Error(ex.Message);
+            parent.Window.NotifyError( ex.Message);
             return false;
         }
     }

@@ -19,7 +19,7 @@ public sealed class SplitterBar : Widget, IMouseRegion
 
     public Color Color { get; set; } = Colors.Gray;
 
-    private Cursor GetCursor() => Orientation == Axis.Horizontal ? Cursors.ResizeLR : Cursors.ResizeUD;
+    private Cursor GetCursor() => Orientation == Axis.Horizontal ? Window!.Cursors.ResizeLR : Window!.Cursors.ResizeUD;
 
     private void OnPointerMove(PointerEvent e)
     {

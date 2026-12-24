@@ -7,6 +7,7 @@ namespace PixUI.Live.Design;
 internal sealed class NewStateDialog : Dialog
 {
     public NewStateDialog(DesignController designController)
+        : base(designController.DesignCanvas?.Window)
     {
         Width = 300;
         Height = 210;
@@ -43,7 +44,7 @@ internal sealed class NewStateDialog : Dialog
         //检查名称是否已存在
         if (_designController.StatesController.DataSource!.Any(s => s.Name == Name))
         {
-            Notification.Error("状态名称已存在");
+            Window.NotifyError( "状态名称已存在");
             return new ValueTask<bool>(true);
         }
 

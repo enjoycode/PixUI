@@ -23,7 +23,7 @@ public sealed class HoverDecoration
     public void Show()
     {
         _decorator = new HoverDecorator(this);
-        Widget.Overlay?.Show(_decorator);
+        Widget.Window?.Overlay?.Show(_decorator);
     }
 
     public void Hide()
@@ -76,7 +76,7 @@ internal sealed class HoverDecorator : FlowDecorator<Widget>
         {
             canvas.Save();
             canvas.ClipPath(path, ClipOp.Difference, false);
-            canvas.DrawShadow(path, Colors.Black, _owner.Elevation, false, Root!.Window.ScaleFactor);
+            canvas.DrawShadow(path, Colors.Black, _owner.Elevation, false, Window!.ScaleFactor);
             canvas.Restore();
         }
 

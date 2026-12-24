@@ -24,7 +24,7 @@ public sealed class ToolboxService
         //通知Adorners开始画新建框
         _surface.Adorners.BeginCreation(x, y, SelectedItem.IsConnection);
 
-        Cursor.Current = Cursors.Arrow; //TODO: cross cursor
+        if (_surface.Window?.Cursors is { } cursors) cursors.SetCursor(cursors.Arrow); //TODO: cross cursor
     }
 
     internal void OnMouseMove(int x, int y)
@@ -79,7 +79,7 @@ public sealed class ToolboxService
         //选中新建的
         _surface.SelectionService.SelectItem(newItem);
 
-        Cursor.Current = Cursors.Arrow;
+        if (_surface.Window?.Cursors is { } cursors) cursors.SetCursor(cursors.Arrow);
         Toolbox?.ClearSelectedItem();
     }
 }

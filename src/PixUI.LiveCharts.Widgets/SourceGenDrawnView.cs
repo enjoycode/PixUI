@@ -22,7 +22,7 @@ public abstract partial class SourceGenDrawnView : Widget
     public void InvokeOnUIThread(Action action)
     {
         if (!IsMounted) return;
-        UIApplication.Current.BeginInvoke(action);
+        Window!.App.BeginInvoke(action);
     }
 
     #region ====Widget Overrides====

@@ -189,7 +189,7 @@ public sealed class DesignController
 
     #region ====ContextMenu====
 
-    internal void ShowContextMenu()
+    internal void ShowContextMenu(Widget owner)
     {
         var list = new List<MenuItem>();
         list.Add(MenuItem.Item("Select Parent", MaterialIcons.SwipeUp, () => new SelectParentCommand().Run(this)));
@@ -198,7 +198,7 @@ public sealed class DesignController
             () => new MoveChildCommand(MoveChildAction.Forward).Run(this)));
         list.Add(MenuItem.Item("Move Backward", MaterialIcons.MoveDown,
             () => new MoveChildCommand(MoveChildAction.Backward).Run(this)));
-        ContextMenu.Show(list.ToArray());
+        owner.Window.ShowContextMenu(list.ToArray());
     }
 
     #endregion

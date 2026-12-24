@@ -13,6 +13,11 @@ public class DesignAdorner
     }
 
     /// <summary>
+    /// 属主画布所在窗口的光标服务；未挂载时为 null
+    /// </summary>
+    protected IPlatformCursors? AdornerCursors => Owner.Target.Window?.Cursors;
+
+    /// <summary>
     /// Point已转为控件坐标系
     /// </summary>
     protected internal virtual bool HitTest(Point pt, ref Cursor? cursor) => false;

@@ -10,7 +10,7 @@ internal sealed class MenuItemWidget : Widget, IMouseRegion
 
         BuildChildren(inPopup);
 
-        MouseRegion = new MouseRegion(() => Cursors.Hand);
+        MouseRegion = new MouseRegion(() => Window!.Cursors.Hand);
         MouseRegion.HoverChanged += _OnHoverChanged;
         MouseRegion.PointerUp += _OnPointerUp;
     }

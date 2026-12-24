@@ -43,6 +43,11 @@ public sealed class WebApplication : UIApplication
     internal static HttpClient HttpClient = null!;
     internal static WebWindow Window { get; private set; } = null!;
 
+    /// <summary>
+    /// 平台引导直持引用（单实例平台——浏览器进程级）：供 JS 导出回调（OnInvalidate）直取
+    /// </summary>
+    internal static WebApplication? CurrentApp { get; private set; }
+
     #region ====Platform Providers====
 
     public override IPlatformCursors CursorsProvider { get; } = new WebCursors();
@@ -64,7 +69,8 @@ public sealed class WebApplication : UIApplication
     public static void Run(Func<Widget> rootBuilder, RunInfo runInfo)
     {
         var app = new WebApplication(runInfo.IsMacOS);
-        Current = app;
+        CurrentApp = app;
+        UISynchronizationContext.Install(app); // 安装UI线程ambient上下文(绑定app实例；单线程平台，BeginInvoke内联执行)
 
         //创建WebWindow
 #if SK_GRAPHITE

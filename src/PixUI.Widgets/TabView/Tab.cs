@@ -6,7 +6,7 @@ public sealed class Tab : SingleChildWidget, IMouseRegion
 {
     internal Tab()
     {
-        MouseRegion = new MouseRegion(() => Cursors.Hand, false);
+        MouseRegion = new MouseRegion(() => Window!.Cursors.Hand, false);
         MouseRegion.HoverChanged += _OnHoverChanged;
 
         IsSelected.AddListener(this, Repaint); //TODO:待TabBar实现指示器后移除

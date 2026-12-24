@@ -27,7 +27,7 @@ internal sealed class ToolbarHeadingDropDown : ToolbarItemWidget, IMouseRegion
     public ToolbarHeadingDropDown(MarkdownEditorController controller) : base(controller)
     {
         _controller = controller;
-        _mouseRegion = new MouseRegion(() => Cursors.Hand);
+        _mouseRegion = new MouseRegion(() => Window!.Cursors.Hand);
         _mouseRegion.PointerDown += OnPointerDown;
         _mouseRegion.HoverChanged += OnHoverChanged;
 
@@ -116,7 +116,7 @@ internal sealed class ToolbarHeadingDropDown : ToolbarItemWidget, IMouseRegion
             return;
         }
 
-        var overlay = _controller.Editor.Overlay;
+        var overlay = _controller.Editor.Window?.Overlay;
         if (overlay == null) return;
 
         _menu = new ToolbarHeadingMenu(overlay, this, _controller.Commands.SetHeading, CloseMenu);

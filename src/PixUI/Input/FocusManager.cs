@@ -214,7 +214,7 @@ internal sealed class FocusManagerStack
         var lastManager = _stack[^1];
         if (lastManager.FocusedWidget is IFocusable { FocusNode.ForTextInput: true })
         {
-            var window = lastManager.FocusedWidget.Root?.Window;
+            var window = lastManager.FocusedWidget.Window;
             window?.StartTextInput();
         }
     }

@@ -209,12 +209,16 @@ public sealed class HitTestResult
 
         for (var i = _path.Count - 1; i >= exitTo; i--)
         {
-            _path[i].Widget.MouseRegion.RaiseHoverChanged(false);
+            var region = _path[i].Widget;
+            region.MouseRegion.RaiseHoverChanged(region as Widget, false); //传所属widget供光标路由
         }
 
         //退出嵌套的MouseRegion的子级，需要恢复上级的Cursor
         if (exitTo > 0)
-            _path[exitTo - 1].Widget.MouseRegion.RestoreHoverCursor();
+        {
+            var parentRegion = _path[exitTo - 1].Widget;
+            parentRegion.MouseRegion.RestoreHoverCursor(parentRegion as Widget);
+        }
     }
 
     /// <summary>
@@ -237,7 +241,8 @@ public sealed class HitTestResult
 
         for (var i = enterFrom; i < _path.Count; i++)
         {
-            _path[i].Widget.MouseRegion.RaiseHoverChanged(true);
+            var region = _path[i].Widget;
+            region.MouseRegion.RaiseHoverChanged(region as Widget, true);
         }
     }
 

@@ -4,14 +4,15 @@ public sealed class Overlay : Widget, IRootWidget
 {
     internal Overlay(UIWindow window)
     {
-        Window = window;
+        Owner = window;
         IsMounted = true;
         _children = new WidgetList<Widget>(this);
     }
 
     private readonly WidgetList<Widget> _children;
 
-    public UIWindow Window { get; }
+    /// <summary>本 Overlay 所属窗口（构造即定、非空；IRootWidget.Owner 的直接实现——Overlay 自身即树根）</summary>
+    public UIWindow Owner { get; }
     internal bool HasEntry => _children.Count > 0;
 
     public Widget? FindEntry(Predicate<Widget> predicate) =>
@@ -24,7 +25,7 @@ public sealed class Overlay : Widget, IRootWidget
         if (_children.Contains(entry)) return;
 
         _children.Add(entry);
-        entry.PerformLayout(new(Window.Width, Window.Height));
+        entry.PerformLayout(new(Owner.Width, Owner.Height));
 
         Repaint();
     }

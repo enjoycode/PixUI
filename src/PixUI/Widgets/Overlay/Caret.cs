@@ -34,7 +34,7 @@ public sealed class Caret
     {
         _isHidden = false;
         _decorator ??= new CaretDecorator(this);
-        _widget.Overlay?.Show(_decorator);
+        _widget.Window?.Overlay?.Show(_decorator);
     }
 
     public void Hide()
@@ -50,8 +50,11 @@ public sealed class Caret
         Show();
         _timer?.Dispose();
         var blinkTime = TimeSpan.FromMilliseconds(530);
-        _timer = new Timer(s => { UIApplication.Current.BeginInvoke(() => IsHidden = !IsHidden); }, null,
-            blinkTime, blinkTime);
+        _timer = new Timer(s =>
+        {
+            var app = _widget.Window?.App;
+            if (app is not null) app.BeginInvoke(() => IsHidden = !IsHidden);
+        }, null, blinkTime, blinkTime);
     }
 
     public void StopBlinking()

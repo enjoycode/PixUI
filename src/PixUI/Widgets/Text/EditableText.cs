@@ -5,7 +5,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
 {
     public EditableText()
     {
-        MouseRegion = new MouseRegion(() => Cursors.IBeam);
+        MouseRegion = new MouseRegion(() => Window!.Cursors.IBeam);
         MouseRegion.PointerDown += _OnPointerDown;
         MouseRegion.PointerMove += _OnPointerMove;
 
@@ -72,9 +72,9 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
     private void OnReadonlyChanged(State? _)
     {
         if (IsReadonly)
-            Root?.Window.StopTextInput();
+            Window?.StopTextInput();
         else
-            Root?.Window.StartTextInput();
+            Window?.StartTextInput();
     }
 
     private void _OnFocusChanged(FocusChangedEvent e)
@@ -232,7 +232,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
 
     private bool TryHandleClipboardShortcut(KeyEvent keyEvent)
     {
-        var modifier = UIApplication.Current.IsMacOS() ? Keys.Meta : Keys.Control;
+        var modifier = Window!.App.IsMacOS() ? Keys.Meta : Keys.Control;
         var expectedKeyData = modifier | keyEvent.KeyCode;
         if (keyEvent.KeyData != expectedKeyData) return false;
 
@@ -255,7 +255,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
     private void CopySelection()
     {
         if (_selectionStart == _selectionEnd) return;
-        Clipboard.WriteText(GetSelectedText());
+        Window.ClipboardWriteText(GetSelectedText());
     }
 
     private void CutSelection()
@@ -275,7 +275,8 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
     {
         if (IsReadonly) return;
 
-        var text = await Clipboard.ReadText();
+        var win = Window; //await前捕获所属窗口（ReadText经win.App路由）
+        var text = await win.ClipboardReadText();
         if (string.IsNullOrEmpty(text) || IsReadonly) return;
 
         var oldText = Text.Value ?? string.Empty;
@@ -380,7 +381,7 @@ public sealed partial class EditableText : TextBase, IMouseRegion, IFocusable, I
     {
         if (!Focused.Value || IsReadonly) return;
 
-        window ??= Root?.Window;
+        window ??= Window;
         if (window == null) return;
 
         const float caretWidth = 2;

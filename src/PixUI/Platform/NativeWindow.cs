@@ -6,7 +6,8 @@ public abstract class NativeWindow : UIWindow
     protected DisplayParams RequestedDisplayParams;
     protected NativeWindowContext? WindowContext;
 
-    protected NativeWindow(Widget child) : base(child) { }
+    protected NativeWindow(Widget child) : base(child)
+    { }
 
     public override float Width => WindowContext?.Width / ScaleFactor ?? 0;
     public override float Height => WindowContext?.Height / ScaleFactor ?? 0;

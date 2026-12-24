@@ -13,16 +13,20 @@ public abstract class UIWindow
         Overlay = new Overlay(this);
         RootWidget = new Root(this, child);
         ToolTipService = new ToolTipService(this);
-
-        Current = this; //TODO:暂单窗体
     }
 
     #region ====Fields & Properties====
 
     /// <summary>
-    /// 当前激活的窗体
+    /// 所属应用：由UIApplication.MainWindow赋值时建立反向引用（setter仅PixUI核心内部写入）；
+    /// 供失效/服务路由直达所属应用
     /// </summary>
-    public static UIWindow Current { get; private set; } = null!; //TODO: 暂单窗体
+    public UIApplication App { get; internal set; } = null!;
+
+    /// <summary>
+    /// 光标服务：经所属应用转发（多应用隔离，无头部件不触主应用系统光标）
+    /// </summary>
+    public IPlatformCursors Cursors => App.CursorsProvider;
 
     protected readonly Root RootWidget;
     public readonly Overlay Overlay;
@@ -74,7 +78,7 @@ public abstract class UIWindow
     {
         get
         {
-            _routeHistoryManager ??= new RouteHistoryManager();
+            _routeHistoryManager ??= new RouteHistoryManager(this);
             return _routeHistoryManager;
         }
     }
@@ -86,8 +90,8 @@ public abstract class UIWindow
     public void NavigateTo(string fullPath)
     {
         var index = RouteHistoryManager.Push(fullPath);
-        //同步浏览器历史
-        UIApplication.Current.PushWebHistory(fullPath, index);
+        //同步浏览器历史(经本窗口所属应用)
+        App.PushWebHistory(fullPath, index);
     }
 
     #endregion

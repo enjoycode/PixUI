@@ -37,14 +37,14 @@ public sealed class ScrollBarDecorator<T> : FlowDecorator<T> where T : Widget, I
 
     public void Show()
     {
-        _overlay = _target.Overlay;
+        _overlay = _target.Window?.Overlay;
         _overlay?.Show(this);
     }
 
     public void Hide(bool force)
     {
         //如果新命中的是ScrollBar则不关闭
-        var newHit = _overlay?.Window.LastHitWidget;
+        var newHit = _overlay?.Owner.LastHitWidget;
         if (!force && ((_vBarVisible && _vBar == newHit) || (_hBarVisible && _hBar == newHit))) return;
 
         _overlay?.Remove(this);
@@ -55,7 +55,7 @@ public sealed class ScrollBarDecorator<T> : FlowDecorator<T> where T : Widget, I
         if (isHover) return;
         if (_target.ShowScrollBar != ScrollBarVisibility.Hover) return;
 
-        var newHit = _overlay?.Window.LastHitWidget;
+        var newHit = _overlay?.Owner.LastHitWidget;
         if (newHit == null)
         {
             _overlay?.Remove(this);
@@ -103,7 +103,7 @@ public sealed class ScrollBarDecorator<T> : FlowDecorator<T> where T : Widget, I
     {
         //TODO:新版skia直接使用Matrix4
         _totalTransform = canvas.GetTotalMatrix();
-        var winScale = _overlay!.Window.ScaleFactor;
+        var winScale = _overlay!.Owner.ScaleFactor;
         if (winScale != 1)
         {
             var scale = Matrix3.CreateScale(1 / winScale, 1 / winScale);

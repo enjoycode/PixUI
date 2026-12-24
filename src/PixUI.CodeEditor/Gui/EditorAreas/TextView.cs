@@ -167,7 +167,7 @@ internal sealed class TextView : EditorArea //TODO: rename to TextArea
             {
                 var contextMenus = contextMenuBuilder(TextEditor);
                 if (contextMenus.Length > 0)
-                    ContextMenu.Show(contextMenus);
+                    TextEditor.Controller.Widget.Window.ShowContextMenu(contextMenus);
             }
         }
     }

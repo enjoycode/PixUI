@@ -10,9 +10,9 @@ internal sealed class DraggingDecorator : Widget
 
         var e = DragDropManager.DragEvent;
         // draw drag hint image
-        var winX = Root!.Window.LastMouseX;
-        var winY = Root!.Window.LastMouseY;
-        var scale = Root!.Window.ScaleFactor;
+        var winX = Window!.LastMouseX;
+        var winY = Window.LastMouseY;
+        var scale = Window.ScaleFactor;
         var dest = Rect.FromLTWH(winX, winY, e.DragHintImage.Width / scale, e.DragHintImage.Height / scale);
         canvas.DrawImage(e.DragHintImage, dest);
 

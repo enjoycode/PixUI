@@ -5,10 +5,17 @@ namespace PixUI;
 
 public abstract class Dialog : Popup
 {
-    protected Dialog(Overlay? overlay = null) : base(overlay ?? UIWindow.Current.Overlay)
+    /// <summary>
+    /// 对话框归属指定窗口的 Overlay；window 为 null（未挂载/无宿主窗口）时抛带说明异常。
+    /// </summary>
+    protected Dialog(UIWindow? window) : base(ResolveOverlay(window))
     {
         //注意不在这里构建WidgetTree,参照以下OnMounted时的说明
     }
+
+    private static Overlay ResolveOverlay(UIWindow? window) =>
+        window?.Overlay ?? throw new InvalidOperationException(
+            "Dialog requires an explicit window anchor (unmounted or no host window)");
 
     private Card? _child;
     private Widget? _body;
@@ -67,94 +74,6 @@ public abstract class Dialog : Popup
 
     #region ====Show & Close====
 
-    public static Dialog Show(string title, Func<Dialog, Widget> bodyBuilder,
-        Func<Dialog, Widget>? footerBuilder = null, Size? size = null)
-    {
-        var dlg = new WrapDialog(title, bodyBuilder, footerBuilder, size);
-        dlg.Show();
-        return dlg;
-    }
-
-    public static Task<DialogResult> ShowAsync(string title, Func<Dialog, Widget> bodyBuilder,
-        Func<Dialog, Widget>? footerBuilder = null, Size? size = null)
-    {
-        var dlg = new WrapDialog(title, bodyBuilder, footerBuilder, size);
-        return dlg.ShowAsync();
-    }
-
-    /// <summary>
-    /// 显示确认操作的对话框
-    /// </summary>
-    public static Task<DialogResult> ShowConfirmAsync(string title, string message, Size? size = null)
-    {
-        return ShowAsync(title,
-            _ => new Center()
-            {
-                Child = new Row()
-                {
-                    Children =
-                    [
-                        new Icon(MaterialIcons.Help) { Size = 25, Color = Colors.Red },
-                        new Text(message) { TextColor = Colors.Red }
-                    ]
-                }
-            },
-            dlg => new Container
-            {
-                Height = Button.DefaultHeight + 20 + 20,
-                Padding = EdgeInsets.All(20),
-                Child = new Row(VerticalAlignment.Middle, 20)
-                {
-                    Children =
-                    {
-                        new Expanded(),
-                        new Button(nameof(DialogResult.No)) { Width = 80, OnTap = _ => dlg.Close(DialogResult.No) },
-                        new Button(nameof(DialogResult.Yes)) { Width = 80, OnTap = _ => dlg.Close(DialogResult.Yes) }
-                    }
-                }
-            },
-            size ?? new(280, 180)
-        );
-    }
-
-    /// <summary>
-    /// 显示简单文本输入框的对话框
-    /// </summary>
-    public static Task<DialogResult> ShowTextInputAsync(string title, string label, State<string> value,
-        Size? size = null)
-    {
-        return ShowAsync(title,
-            _ => new Container()
-            {
-                Padding = EdgeInsets.Only(20, 20, 20, 0),
-                Child = new Row()
-                {
-                    Children =
-                    [
-                        new Text(label),
-                        new TextInput(value),
-                    ]
-                }
-            },
-            dlg => new Container
-            {
-                Height = Button.DefaultHeight + 20 + 20,
-                Padding = EdgeInsets.All(20),
-                Child = new Row(VerticalAlignment.Middle, 20)
-                {
-                    Children =
-                    {
-                        new Expanded(),
-                        new Button(nameof(DialogResult.Cancel))
-                            { Width = 80, OnTap = _ => dlg.Close(DialogResult.Cancel) },
-                        new Button(nameof(DialogResult.OK)) { Width = 80, OnTap = _ => dlg.Close(DialogResult.OK) }
-                    }
-                }
-            },
-            size ?? new(280, 180)
-        );
-    }
-
     /// <summary>
     /// 显示不等待关闭
     /// </summary>
@@ -173,8 +92,8 @@ public abstract class Dialog : Popup
         if (_body != null)
         {
             var focusable = FocusManager.FindFocusableForward(_body, null);
-            if (focusable != null && Overlay != null)
-                FocusManager.Focus(focusable, Overlay.Window);
+            if (focusable != null)
+                FocusManager.Focus(focusable, Overlay.Owner);
         }
     }
 
@@ -245,7 +164,7 @@ public abstract class Dialog : Popup
         public DialogTitle(Dialog owner)
         {
             _owner = owner;
-            MouseRegion = new MouseRegion(() => Cursors.Hand, false);
+            MouseRegion = new MouseRegion(() => Window!.Cursors.Hand, false);
             MouseRegion.PointerMove += OnPointerMove;
             MouseRegion.PointerUp += OnPointerUp;
 
@@ -294,7 +213,7 @@ public abstract class Dialog : Popup
             if (e.Buttons == PointerButtons.Left && _isDragging)
             {
                 _isDragging = false;
-                _owner.Root?.Window.NewHitTestForPopup(); //暂简单强制重新HitTest
+                _owner.Window?.NewHitTestForPopup(); //暂简单强制重新HitTest
             }
         }
 
@@ -307,4 +226,110 @@ public abstract class Dialog : Popup
             base.OnPaint(canvas, area);
         }
     }
+}
+
+/// <summary>
+/// Dialog 展示入口——UIWindow 接收者；widget 调用点经 Widget.Window（未挂载为 null）。
+/// 窗口未挂载或为 null 时抛带说明异常（与 Dialog 构造契约一致）。
+/// </summary>
+public static class DialogExtensions
+{
+    #region ====UIWindow? 接收者（显式窗口）====
+
+    /// <summary>
+    /// 显示对话框不等待关闭
+    /// </summary>
+    public static Dialog ShowDialog(this UIWindow? window, string title, Func<Dialog, Widget> bodyBuilder,
+        Func<Dialog, Widget>? footerBuilder = null, Size? size = null)
+    {
+        var dlg = new WrapDialog(window, title, bodyBuilder, footerBuilder, size);
+        dlg.Show();
+        return dlg;
+    }
+
+    /// <summary>
+    /// 显示对话框并等待关闭
+    /// </summary>
+    public static Task<DialogResult> ShowDialogAsync(this UIWindow? window, string title,
+        Func<Dialog, Widget> bodyBuilder, Func<Dialog, Widget>? footerBuilder = null, Size? size = null)
+    {
+        var dlg = new WrapDialog(window, title, bodyBuilder, footerBuilder, size);
+        return dlg.ShowAsync();
+    }
+
+    /// <summary>
+    /// 显示确认操作的对话框
+    /// </summary>
+    public static Task<DialogResult> ShowConfirmDialogAsync(this UIWindow? window, string title, string message,
+        Size? size = null)
+    {
+        return window.ShowDialogAsync(title,
+            _ => new Center()
+            {
+                Child = new Row()
+                {
+                    Children =
+                    [
+                        new Icon(MaterialIcons.Help) { Size = 25, Color = Colors.Red },
+                        new Text(message) { TextColor = Colors.Red }
+                    ]
+                }
+            },
+            dlg => new Container
+            {
+                Height = Button.DefaultHeight + 20 + 20,
+                Padding = EdgeInsets.All(20),
+                Child = new Row(VerticalAlignment.Middle, 20)
+                {
+                    Children =
+                    {
+                        new Expanded(),
+                        new Button(nameof(DialogResult.No)) { Width = 80, OnTap = _ => dlg.Close(DialogResult.No) },
+                        new Button(nameof(DialogResult.Yes)) { Width = 80, OnTap = _ => dlg.Close(DialogResult.Yes) }
+                    }
+                }
+            },
+            size ?? new(280, 180)
+        );
+    }
+
+    /// <summary>
+    /// 显示简单文本输入框的对话框
+    /// </summary>
+    public static Task<DialogResult> ShowTextInputDialogAsync(this UIWindow? window, string title, string label,
+        State<string> value, Size? size = null)
+    {
+        return window.ShowDialogAsync(title,
+            _ => new Container()
+            {
+                Padding = EdgeInsets.Only(20, 20, 20, 0),
+                Child = new Row()
+                {
+                    Children =
+                    [
+                        new Text(label),
+                        new TextInput(value),
+                    ]
+                }
+            },
+            dlg => new Container
+            {
+                Height = Button.DefaultHeight + 20 + 20,
+                Padding = EdgeInsets.All(20),
+                Child = new Row(VerticalAlignment.Middle, 20)
+                {
+                    Children =
+                    {
+                        new Expanded(),
+                        new Button(nameof(DialogResult.Cancel))
+                            { Width = 80, OnTap = _ => dlg.Close(DialogResult.Cancel) },
+                        new Button(nameof(DialogResult.OK)) { Width = 80, OnTap = _ => dlg.Close(DialogResult.OK) }
+                    }
+                }
+            },
+            size ?? new(280, 180)
+        );
+    }
+
+    #endregion
 }

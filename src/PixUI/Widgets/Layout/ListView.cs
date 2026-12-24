@@ -153,7 +153,7 @@ public sealed class ListViewController<T> : WidgetController<ListViewBase<T>>
                 : toChild.Y - offsetY;
             var offset = ((IScrollable)Widget).OnScroll(0, deltaY);
             if (!offset.IsEmpty)
-                Widget.Root!.Window.AfterScrollDone(Widget, offset);
+                Widget.Window!.AfterScrollDone(Widget, offset);
         }
         else
         {
@@ -167,7 +167,7 @@ public sealed class ListViewController<T> : WidgetController<ListViewBase<T>>
                 : toChild.X - offsetX;
             var offset = ((IScrollable)Widget).OnScroll(deltaX, 0);
             if (!offset.IsEmpty)
-                Widget.Root!.Window.AfterScrollDone(Widget, offset);
+                Widget.Window!.AfterScrollDone(Widget, offset);
         }
     }
 
@@ -181,7 +181,7 @@ public sealed class ListViewController<T> : WidgetController<ListViewBase<T>>
 
         var offset = ((IScrollable)Widget).OnScroll(-ScrollController.OffsetX, -ScrollController.OffsetY);
         if (!offset.IsEmpty)
-            Widget.Root!.Window.AfterScrollDone(Widget, offset);
+            Widget.Window!.AfterScrollDone(Widget, offset);
     }
 }
 

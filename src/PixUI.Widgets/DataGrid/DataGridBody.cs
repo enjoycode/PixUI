@@ -122,7 +122,7 @@ internal sealed class DataGridBody<T> : Widget, IScrollable
             using var shadowPathBuilder = PathBuilder.Create();
             shadowPathBuilder.AddRect(Rect.FromLTWH(0, -headerHeight, Math.Min(W, totalColumnsWidth), headerHeight));
             using var shadowPath = shadowPathBuilder.Detach();
-            canvas.DrawShadow(shadowPath, Colors.Black, 5.0f, false, Root!.Window.ScaleFactor);
+            canvas.DrawShadow(shadowPath, Colors.Black, 5.0f, false, Window!.ScaleFactor);
             canvas.Restore();
         }
 

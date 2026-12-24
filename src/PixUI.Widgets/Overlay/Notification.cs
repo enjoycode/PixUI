@@ -34,7 +34,7 @@ internal sealed class NotificationEntry : SingleChildWidget
 
     private void OnAnimationValueChanged()
     {
-        var offsetX = Overlay!.Window.Width - W * _controller.Value;
+        var offsetX = Window!.Width - W * _controller.Value;
         SetLayoutLocation((float)offsetX, Y);
         Repaint();
     }
@@ -126,19 +126,15 @@ public sealed class Notification : Popup
 
     #region ====Static Show Methods====
 
-    private static void Show(IconData icon, string text, Color textColor, Color bgColor)
+    internal static void Show(UIWindow? window, IconData icon, string text, Color textColor, Color bgColor)
     {
+        //无窗口锚点时优雅跳过；跳过先于图标资产求值，此路径绝不抛
+        if (window is null) return;
+
         var iconWidget = new Icon(icon) { Size = 18, Color = textColor };
         var textWidget = new Text(text) { TextColor = textColor, MaxLines = 5 };
 
-        var win = UIWindow.Current;
-        var exists = win.Overlay.FindEntry(e => e is Notification);
-        var notification = exists == null
-            ? new Notification(win.Overlay)
-            : (Notification)exists;
-        if (exists == null)
-            notification.Show();
-
+        var notification = GetOrCreate(window);
         var entry = new NotificationEntry(iconWidget, textWidget, bgColor);
         entry.Parent = notification;
         //布局并设置位置
@@ -148,23 +144,59 @@ public sealed class Notification : Popup
             ? _firstOffset
             : notification._children[childrenCount - 1].Y +
               notification._children[childrenCount - 1].H + _sepSpace;
-        entry.SetLayoutLocation(win.Width, yPos);
+        entry.SetLayoutLocation(window.Width, yPos);
         notification._children.Add(entry);
 
         entry.StartShow();
     }
 
-    public static void Info(string message) =>
-        Show(MaterialIcons.Info, message, Theme.BackgroundColor, Theme.InfoColor);
+    /// <summary>
+    /// 复用窗口 Overlay 中已有的 Notification 部件；没有则新建。
+    /// </summary>
+    internal static Notification GetOrCreate(UIWindow window)
+    {
+        if (window.Overlay.FindEntry(e => e is Notification) is Notification notification)
+            return notification;
+        notification = new Notification(window.Overlay);
+        notification.Show();
+        return notification;
+    }
 
-    public static void Success(string message) =>
-        Show(MaterialIcons.CheckCircle, message, Theme.BackgroundColor, Theme.SuccessColor);
+    #endregion
+}
 
-    public static void Warn(string message) =>
-        Show(MaterialIcons.Warning, message, Theme.BackgroundColor, Theme.WarnColor);
+/// <summary>
+/// Notification 展示入口——UIWindow 接收者；widget 调用点经 Widget.Window（未挂载为 null）。
+/// 窗口为 null/未挂载时优雅跳过（跳过先于图标资产求值，跳过路径绝不抛）。
+/// </summary>
+public static class NotificationExtensions
+{
+    #region ====UIWindow? 接收者（显式窗口）====
 
-    public static void Error(string message) =>
-        Show(MaterialIcons.Error, message, Theme.BackgroundColor, Theme.ErrorColor);
+    /// <summary>通知挂入指定窗口的 Overlay；window 为 null 时优雅跳过。</summary>
+    public static void NotifyInfo(this UIWindow? window, string message)
+    {
+        if (window is null) return;
+        Notification.Show(window, MaterialIcons.Info, message, Theme.BackgroundColor, Theme.InfoColor);
+    }
+
+    public static void NotifySuccess(this UIWindow? window, string message)
+    {
+        if (window is null) return;
+        Notification.Show(window, MaterialIcons.CheckCircle, message, Theme.BackgroundColor, Theme.SuccessColor);
+    }
+
+    public static void NotifyWarn(this UIWindow? window, string message)
+    {
+        if (window is null) return;
+        Notification.Show(window, MaterialIcons.Warning, message, Theme.BackgroundColor, Theme.WarnColor);
+    }
+
+    public static void NotifyError(this UIWindow? window, string message)
+    {
+        if (window is null) return;
+        Notification.Show(window, MaterialIcons.Error, message, Theme.BackgroundColor, Theme.ErrorColor);
+    }
 
     #endregion
 }

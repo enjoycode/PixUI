@@ -32,7 +32,7 @@ public class DemoDataGrid : View
                 .AddTextColumn("成绩", p => p.Score.ToString(), 100)
                 .AddButtonColumn("操作", (person, _) => new Button(icon: MaterialIcons.ShoppingCart)
                 {
-                    OnTap = _ => Notification.Info(person.Name)
+                    OnTap = _ => Window.NotifyInfo( person.Name)
                 }, width: 80, frozen: true)
         };
     }

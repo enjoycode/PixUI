@@ -2,8 +2,8 @@ namespace PixUI;
 
 public sealed class SingleChildPopup : Popup
 {
-    public SingleChildPopup(Widget child, Overlay? overlay = null)
-        : base(overlay ?? UIWindow.Current.Overlay)
+    public SingleChildPopup(Widget child, Overlay overlay)
+        : base(overlay)
     {
         _child = child;
         _child.Parent = this;

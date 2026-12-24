@@ -14,6 +14,11 @@ public sealed class WasmApplication : UIApplication
 
     internal static WasmWindow Window { get; private set; } = null!;
 
+    /// <summary>
+    /// 平台引导直持引用（单实例平台——浏览器进程级）：供 JS 导出回调（OnInvalidate）直取
+    /// </summary>
+    internal static WasmApplication? CurrentApp { get; private set; }
+
     private static AppArgs _initArgs;
 
     internal static void InitArgs(int glHandle, int width, int height, float pixelRatio)
@@ -24,7 +29,8 @@ public sealed class WasmApplication : UIApplication
     public static void Run(Func<Widget> rootBuilder)
     {
         var app = new WasmApplication();
-        Current = app;
+        CurrentApp = app;
+        UISynchronizationContext.Install(app); // 安装UI线程ambient上下文(绑定app实例；单线程平台，BeginInvoke内联执行)
 
         //创建WebWindow
         Window = new WasmWindow(rootBuilder(), _initArgs.GLHandle,

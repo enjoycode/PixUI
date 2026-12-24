@@ -40,6 +40,7 @@ public sealed class InputBorderEditor : ValueEditorBase
 public sealed class InputBorderDialog : Dialog
 {
     public InputBorderDialog(DesignElement element)
+        : base(element.Window)
     {
         Title.Value = "Input Border Settings";
         Width = 300;

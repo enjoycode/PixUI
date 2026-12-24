@@ -27,7 +27,7 @@ public abstract partial class Widget : IDisposable
                 throw new InvalidOperationException("Widget already has parent");
             if (SuspendingMount && value == null) return; //忽略移动过程中设上级为空
 
-            var toolTipService = value == null ? Root?.Window.ToolTipService : null;
+            var toolTipService = value == null ? Window?.ToolTipService : null;
 
             _parent = value;
 
@@ -58,7 +58,10 @@ public abstract partial class Widget : IDisposable
         }
     }
 
-    public Overlay? Overlay => Root?.Window.Overlay;
+    /// <summary>
+    /// 所属窗口；未挂载时为 null
+    /// </summary>
+    public UIWindow? Window => Root?.Owner;
 
     /// <summary>
     /// 获取当前的路由导航
@@ -133,7 +136,7 @@ public abstract partial class Widget : IDisposable
 
         IsMounted = true;
         if (this is ITooltipProvider)
-            Root?.Window.ToolTipService.RegisterToolTipProvider(this);
+            Window?.ToolTipService.RegisterToolTipProvider(this);
 
         var visitor = new MountChildrenVisitor();
         VisitChildren(ref visitor);

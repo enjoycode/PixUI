@@ -99,13 +99,13 @@ internal sealed class InvalidQueue
 #endif
         }
 
+        //根据Widget所在的画布加入相应的队列
+        var win = root.Owner;
+
 #if DEBUG
-        if (Environment.CurrentManagedThreadId != UIApplication.Current.UIThread.ManagedThreadId)
+        if (Environment.CurrentManagedThreadId != win.App.UIThread.ManagedThreadId)
             throw new InvalidOperationException("Only allow invalidate on ui thread.");
 #endif
-
-        //根据Widget所在的画布加入相应的队列
-        var win = root.Window;
         if (widget.Root is Overlay)
         {
             if (win.OverlayInvalidQueue.IsSuspended)
@@ -132,7 +132,7 @@ internal sealed class InvalidQueue
         if (!win.HasPostInvalidateEvent)
         {
             win.HasPostInvalidateEvent = true;
-            UIApplication.Current.PostInvalidateEvent();
+            win.App.PostInvalidateEvent();
         }
 
         return true;

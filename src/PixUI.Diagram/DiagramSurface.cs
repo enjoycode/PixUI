@@ -330,7 +330,7 @@ public sealed class DiagramSurface : Widget, IMouseRegion, IFocusable
     protected override void OnMounted()
     {
         base.OnMounted();
-        _cachedOverlay = Overlay;
+        _cachedOverlay = Window?.Overlay;
         _cachedOverlay?.Show(Adorners);
     }
 

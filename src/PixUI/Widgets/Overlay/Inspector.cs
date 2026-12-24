@@ -12,7 +12,7 @@ public sealed class Inspector : Widget
     {
         if (!target.IsMounted) return null;
 
-        var overlay = target.Overlay!;
+        var overlay = target.Window?.Overlay!;
         var inspector = overlay.FindEntry(w => w is Inspector);
         if (inspector == null)
         {

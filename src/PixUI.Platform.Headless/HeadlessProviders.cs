@@ -27,13 +27,13 @@ internal sealed class HeadlessClipboard : IPlatformClipboard
 {
     private string? _text;
 
-    public ValueTask WriteText(string text)
+    public ValueTask WriteText(UIWindow? owner, string text)
     {
         _text = text;
         return ValueTask.CompletedTask;
     }
 
-    public ValueTask<string?> ReadText() => ValueTask.FromResult(_text);
+    public ValueTask<string?> ReadText(UIWindow? owner) => ValueTask.FromResult(_text);
 }
 
 internal sealed class HeadlessFileDialog : IPlatformFileDialog

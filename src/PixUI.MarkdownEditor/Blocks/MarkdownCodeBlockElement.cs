@@ -188,7 +188,7 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
     private bool IsReadonly => _controller?.Editor.Readonly == true;
 
     /// <summary>CodeEditSession 中会修改代码内容的按键：退格/删除/回车/Tab 及剪切/粘贴/撤销/重做组合键</summary>
-    private static bool IsModifyingCodeKey(KeyEvent e)
+    private bool IsModifyingCodeKey(KeyEvent e)
     {
         switch (e.KeyCode)
         {
@@ -199,7 +199,7 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
                 return true;
         }
 
-        var modifyKey = UIApplication.Current.IsMacOS() ? Keys.Meta : Keys.Control;
+        var modifyKey = (_controller?.Editor?.Window?.App.IsMacOS() ?? false) ? Keys.Meta : Keys.Control;
         if ((e.KeyData & modifyKey) == 0) return false;
         switch (e.KeyCode)
         {
@@ -355,7 +355,7 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
         {
             RefreshPreview();
             _onCodeChanged?.Invoke();
-        });
+        }, () => _controller?.Editor?.Window);
     }
 
     private void RenderPreviewIfNeeded(bool force = false)

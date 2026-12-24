@@ -44,6 +44,16 @@ internal sealed class BuildPathContext
 /// </summary>
 public sealed class RouteHistoryManager
 {
+    internal RouteHistoryManager(UIWindow window) => Window = window;
+
+    /// <summary>
+    /// 所属窗口（一窗一实例；Web历史等经 Window.App 路由）
+    /// </summary>
+    internal UIWindow Window { get; }
+
+    /// <summary>所属应用（惰性解析：构建时窗口可能尚未完成 MainWindow 赋值）</summary>
+    internal UIApplication? App => Window.App;
+
     private readonly List<RouteHistoryEntry> _history = new List<RouteHistoryEntry>();
     private int _historyIndex = -1;
 

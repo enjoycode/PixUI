@@ -25,9 +25,9 @@ public class DynamicView : SingleChildWidget
             return;
         }
 
-        Root!.Window.BeforeDynamicViewChange(this);
+        Window!.BeforeDynamicViewChange(this);
         Child = to;
-        Root!.Window.AfterDynamicViewChange(this); //TODO: 检查是否需要，因重新布局会同样处理
+        Window.AfterDynamicViewChange(this); //TODO: 检查是否需要，因重新布局会同样处理
         Relayout(); //这里始终重新布局
     }
 
@@ -40,7 +40,7 @@ public class DynamicView : SingleChildWidget
         _animationFrom = from;
         _animationTo = to;
 
-        Root!.Window.BeforeDynamicViewChange(this);
+        Window!.BeforeDynamicViewChange(this);
 
         CreateAnimationControl(duration, reverse);
         var exsiting = existingBuilder == null
@@ -103,7 +103,7 @@ public class DynamicView : SingleChildWidget
             _transitionStack!.Dispose();
             _transitionStack = null;
 
-            Root!.Window.AfterDynamicViewChange(this);
+            Window!.AfterDynamicViewChange(this);
         }
     }
 

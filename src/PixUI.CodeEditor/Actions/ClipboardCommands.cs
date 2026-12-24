@@ -1,5 +1,3 @@
-using PixUI;
-
 namespace PixUI.CodeEditor;
 
 internal sealed class CutCommand : IEditCommand
@@ -9,7 +7,7 @@ internal sealed class CutCommand : IEditCommand
         var selectedText = editor.SelectionManager.SelectedText;
         if (selectedText.Length > 0)
         {
-            Clipboard.WriteText(selectedText);
+            editor.Controller.Widget.Window.ClipboardWriteText(selectedText);
             editor.Caret.Position =
                 editor.SelectionManager.SelectionCollection[0].StartPosition;
             editor.SelectionManager.RemoveSelectedText();
@@ -23,7 +21,7 @@ internal sealed class CopyCommand : IEditCommand
     {
         var selectedText = editor.SelectionManager.SelectedText;
         if (selectedText.Length > 0)
-            Clipboard.WriteText(selectedText);
+            editor.Controller.Widget.Window.ClipboardWriteText(selectedText);
     }
 }
 
@@ -37,7 +35,8 @@ internal sealed class PasteCommand : IEditCommand
 
     private static async void ExecInternal(TextEditor editor)
     {
-        var text = await Clipboard.ReadText();
+        var win = editor.Controller.Widget.Window; //await前捕获所属窗口
+        var text = await win.ClipboardReadText();
         if (string.IsNullOrEmpty(text)) return;
 
         editor.Document.UndoStack.StartUndoGroup();

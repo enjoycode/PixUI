@@ -2,5 +2,5 @@ namespace PixUI;
 
 public interface IRootWidget
 {
-    public UIWindow Window { get; }
+    public UIWindow Owner { get; }
 }

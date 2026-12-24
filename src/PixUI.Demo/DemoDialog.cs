@@ -2,7 +2,8 @@ namespace PixUI.Demo;
 
 public sealed class DemoDialog : Dialog
 {
-    public DemoDialog()
+    public DemoDialog(UIWindow? window)
+        : base(window)
     {
         Width = 400;
         Height = 300;

@@ -9,7 +9,8 @@ public sealed class BackgroundDialog : Dialog
 {
     //TODO: 暂简单实现只支持背景图片
 
-    public BackgroundDialog()
+    public BackgroundDialog(UIWindow? window)
+        : base(window)
     {
         Width = 300;
         Height = 180;

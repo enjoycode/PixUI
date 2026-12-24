@@ -4,9 +4,14 @@ namespace PixUI.Platform.Win;
 
 internal sealed class WinClipboard : IPlatformClipboard
 {
-    public ValueTask<string?> ReadText()
+    public ValueTask<string?> ReadText(UIWindow? owner)
     {
-        var win = (WinWindow)UIWindow.Current;
+        if (owner is not WinWindow win)
+        {
+            Console.WriteLine("Can't open clipboard: owner window missing");
+            return new ValueTask<string?>((string?)null);
+        }
+
         if (!WinApi.Win32OpenClipboard(win.HWND))
         {
             Console.WriteLine("Can't open clipboard");
@@ -26,9 +31,14 @@ internal sealed class WinClipboard : IPlatformClipboard
         return new ValueTask<string?>(text);
     }
 
-    public ValueTask WriteText(string text)
+    public ValueTask WriteText(UIWindow? owner, string text)
     {
-        var win = (WinWindow)UIWindow.Current;
+        if (owner is not WinWindow win)
+        {
+            Console.WriteLine("Can't open clipboard: owner window missing");
+            return ValueTask.CompletedTask;
+        }
+
         if (!WinApi.Win32OpenClipboard(win.HWND))
         {
             Console.WriteLine("Can't open clipboard");

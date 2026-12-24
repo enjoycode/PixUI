@@ -240,7 +240,7 @@ public sealed partial class DesignElement : Widget, IDroppable, IDesignElement, 
     private void ShowSelectedDecorator()
     {
         _selectedDecorator = new SelectedDecorator(this);
-        Overlay?.Show(_selectedDecorator);
+        Window?.Overlay?.Show(_selectedDecorator);
     }
 
     private void HideSelectedDecorator()
@@ -255,7 +255,7 @@ public sealed partial class DesignElement : Widget, IDroppable, IDesignElement, 
     private void OnHoverChanged(bool isHover)
     {
         if (!isHover && IsSelected)
-            Cursor.Current = Cursors.Arrow; //reset cursor for anchor
+            if (Window?.Cursors is { } cursors) cursors.SetCursor(cursors.Arrow); //reset cursor for anchor
     }
 
     private void OnPointerTap(PointerEvent e)
@@ -268,7 +268,7 @@ public sealed partial class DesignElement : Widget, IDroppable, IDesignElement, 
     {
         e.IsHandled = true;
         if (e.Buttons == PointerButtons.Right)
-            Controller.ShowContextMenu();
+            Controller.ShowContextMenu(this);
     }
 
     private void OnPointerMove(PointerEvent e)
@@ -277,7 +277,8 @@ public sealed partial class DesignElement : Widget, IDroppable, IDesignElement, 
         {
             if (IsSelected)
             {
-                Cursor.Current = Cursors.Arrow;
+                var cursors = Window?.Cursors;
+                cursors?.SetCursor(cursors.Arrow);
                 _hoverAnchor = null;
                 foreach (var pos in Enum.GetValues<AnchorPosition>())
                 {
@@ -285,9 +286,9 @@ public sealed partial class DesignElement : Widget, IDroppable, IDesignElement, 
                     {
                         _hoverAnchor = pos;
                         if (pos == AnchorPosition.MiddleLeft || pos == AnchorPosition.MiddleRight)
-                            Cursor.Current = Cursors.ResizeLR;
+                            cursors?.SetCursor(cursors.ResizeLR);
                         else
-                            Cursor.Current = Cursors.ResizeUD;
+                            cursors?.SetCursor(cursors.ResizeUD);
                         break;
                     }
                 }

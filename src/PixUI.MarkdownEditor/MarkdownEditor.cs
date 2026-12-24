@@ -265,7 +265,7 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
 
     protected override void OnMounted()
     {
-        Overlay?.Show(_decoration);
+        Window?.Overlay?.Show(_decoration);
         base.OnMounted();
     }
 
@@ -445,7 +445,7 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
     {
         if (!SelectionManager.HasFocus) return;
 
-        var window = Root?.Window;
+        var window = Window;
         if (window == null) return;
 
         if (_activeCodeBlock is { } codeBlock &&

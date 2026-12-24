@@ -8,9 +8,9 @@ namespace PixUI.Markdown;
 /// </summary>
 public sealed partial class MarkdownEditor
 {
-    private static void CopyCodeBlock(string code) => MarkdownClipboard.WriteText(code);
+    private void CopyCodeBlock(string code) => MarkdownClipboard.WriteText(Window, code);
 
-    private static void CopyToClipboard(string text) => MarkdownClipboard.WriteText(text);
+    private void CopyToClipboard(string text) => MarkdownClipboard.WriteText(Window, text);
 
     private void CopySelection()
     {
@@ -31,8 +31,9 @@ public sealed partial class MarkdownEditor
 
     private void PasteFromClipboard()
     {
-        // 读回异步：await 后回 UI 线程并重校验编辑器仍挂载，避免写回已销毁/失焦状态
+        // 读回异步：await 后经所属窗口的应用回UI线程并重校验编辑器仍挂载，避免写回已销毁/失焦状态
         MarkdownClipboard.ReadTextThen(
+            Window,
             () => IsMounted,
             text =>
             {

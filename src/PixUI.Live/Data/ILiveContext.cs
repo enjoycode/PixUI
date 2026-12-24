@@ -13,6 +13,11 @@ public interface ILiveContext
     /// </summary>
     /// <param name="name">eg: name or row.Name</param>
     LiveState? FindState(string name);
+
+    /// <summary>
+    /// 所属窗口——实现者均为已挂载widget（设计时DesignCanvas/运行时LiveWidget）
+    /// </summary>
+    UIWindow? Window { get; }
 }
 
 public static class LiveContextExtensions

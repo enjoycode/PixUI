@@ -1,13 +1,16 @@
-﻿namespace PixUI;
+﻿using System;
 
-/// <summary>
-/// 右键菜单
-/// </summary>
+namespace PixUI;
+
 public static class ContextMenu
 {
-    public static void Show(MenuItem[] menuItems)
+    /// <summary>
+    /// 显示上下文菜单——弹出位置取窗口最后鼠标坐标
+    /// </summary>
+    public static void ShowContextMenu(this UIWindow? window, MenuItem[] menuItems)
     {
         var controller = new MenuController();
-        controller.ShowContextMenu(menuItems);
+        controller.ShowContextMenu(menuItems, window ?? throw new InvalidOperationException(
+            "ShowContextMenu requires a mounted anchor widget (Window is null)"));
     }
 }

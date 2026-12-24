@@ -6,7 +6,7 @@ public abstract class Toggleable : Widget, IMouseRegion
 {
     protected Toggleable()
     {
-        MouseRegion = new MouseRegion(() => Cursors.Hand);
+        MouseRegion = new MouseRegion(() => Window!.Cursors.Hand);
         MouseRegion.PointerTap += OnTap;
     }
 

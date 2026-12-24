@@ -54,11 +54,11 @@ internal sealed class MenuPad : View
             sourceText.Write(textWriter);
             await textWriter.FlushAsync();
             ms.Position = 0;
-            await FileDialog.SaveFileAsync(new SaveFileOptions() { Title = "保存", FileStream = ms });
+            await Window.SaveFileAsync(new SaveFileOptions() { Title = "保存", FileStream = ms });
         }
         catch (Exception e)
         {
-            Notification.Error($"Save Error: {e.Message}");
+            Window.NotifyError( $"Save Error: {e.Message}");
         }
     }
 
@@ -66,7 +66,7 @@ internal sealed class MenuPad : View
     {
         try
         {
-            var files = await FileDialog.OpenFileAsync(new OpenFileOptions { Title = "打开文件" });
+            var files = await Window.OpenFileAsync(new OpenFileOptions { Title = "打开文件" });
             if (files.Length == 0) return;
             var file = files[0];
             using var textReader = new StreamReader(file.FileStream);
@@ -76,7 +76,7 @@ internal sealed class MenuPad : View
         }
         catch (Exception e)
         {
-            Notification.Error($"Open Error: {e.Message}");
+            Window.NotifyError( $"Open Error: {e.Message}");
         }
     }
 }

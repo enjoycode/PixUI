@@ -24,8 +24,13 @@ public sealed class HeadlessWindow : UIWindow
         _scaleFactor = scaleFactor;
         _offscreenSurface = CreateSurface();
         _onscreenSurface = CreateSurface();
-        OnFirstShow();
     }
+
+    /// <summary>
+    /// 窗体首次呈现：由HeadlessApplication在MainWindow赋值(窗口App反向引用建立)之后调用，
+    /// 使OnFirstShow内的失效通知经win.App直达所属应用
+    /// </summary>
+    internal void FirstShow() => OnFirstShow();
 
     public override float Width => _width;
     public override float Height => _height;

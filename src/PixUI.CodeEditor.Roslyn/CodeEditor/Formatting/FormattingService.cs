@@ -29,7 +29,7 @@ public static class FormattingService
         }
         catch (Exception e)
         {
-            Notification.Error("FormatDocument error: {e.Message}");
+            editor.Controller.Widget.Window.NotifyError( $"FormatDocument error: {e.Message}");
         }
     }
     

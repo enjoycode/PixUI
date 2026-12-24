@@ -4,8 +4,9 @@ namespace PixUI;
 
 internal sealed class WrapDialog : Dialog
 {
-    public WrapDialog(string title, Func<Dialog, Widget> bodyBuilder,
+    public WrapDialog(UIWindow? window, string title, Func<Dialog, Widget> bodyBuilder,
         Func<Dialog, Widget>? footerBuilder = null, Size? size = null)
+        : base(window)
     {
         _bodyBuilder = bodyBuilder;
         _footerBuilder = footerBuilder;

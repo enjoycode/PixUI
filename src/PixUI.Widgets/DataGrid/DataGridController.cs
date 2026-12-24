@@ -19,6 +19,9 @@ public sealed class DataGridController<T> /* where T : notnull*/
 
     internal void Attach(DataGrid<T> dataGrid) => _owner = dataGrid;
 
+    /// <summary>属主DataGrid的窗口光标服务；未挂载时为 null</summary>
+    private IPlatformCursors? OwnerCursors => _owner?.Window?.Cursors;
+
     public DataGridTheme Theme
     {
         get => _theme;
@@ -306,9 +309,9 @@ public sealed class DataGridController<T> /* where T : notnull*/
             }
 
             if (_cachedHitInHeader != null && _cachedHitInHeader.Value.IsColumnResizer)
-                Cursor.Current = Cursors.ResizeLR;
+                OwnerCursors?.SetCursor(OwnerCursors.ResizeLR);
             else
-                Cursor.Current = Cursors.Arrow;
+                OwnerCursors?.SetCursor(OwnerCursors.Arrow);
 
             return true;
         }
@@ -316,7 +319,7 @@ public sealed class DataGridController<T> /* where T : notnull*/
         //没有命中
         if (_cachedHitInHeader != null)
         {
-            Cursor.Current = Cursors.Arrow;
+            OwnerCursors?.SetCursor(OwnerCursors.Arrow);
             _cachedHitInHeader = null;
         }
 

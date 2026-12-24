@@ -40,7 +40,7 @@ public sealed class ColorEditor : ValueEditorBase
         }
         else
         {
-            Notification.Warn("Color hex格式错误");
+            Window.NotifyWarn( "Color hex格式错误");
             OnValueChanged(_state); //restore it
         }
     }

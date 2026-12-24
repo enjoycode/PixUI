@@ -72,4 +72,33 @@ public sealed class HeadlessTest
         Assert.That(ran, Is.True);
         app.Dispose();
     }
+
+    [Test]
+    public void ParallelRunsNeverPolluteActiveWindowGlobal()
+    {
+        //进程级活动窗口全局已不存在，两个无头应用并存并行渲染互不干扰
+
+        var app1 = HeadlessApplication.Run(() => new Container { FillColor = Colors.Blue }, width: 320, height: 240);
+        var app2 = HeadlessApplication.Run(() => new Container { FillColor = Colors.Red }, width: 200, height: 100);
+        try
+        {
+            //各窗口的 App 反向引用指向各自应用（失效/服务直达，不经全局）
+            Assert.That(app1.Window.App, Is.SameAs(app1));
+            Assert.That(app2.Window.App, Is.SameAs(app2));
+
+            Assert.That(app1.Pump(), Is.True);
+            Assert.That(app2.Pump(), Is.True);
+
+            using var pic1 = app1.Window.CapturePicture();
+            Assert.That(pic1.CullRect.Width, Is.EqualTo(320));
+            using var pic2 = app2.Window.CapturePicture();
+            Assert.That(pic2.CullRect.Width, Is.EqualTo(200));
+
+        }
+        finally
+        {
+            app1.Dispose();
+            app2.Dispose();
+        }
+    }
 }

@@ -115,7 +115,7 @@ public sealed class DemoPage : View
                         new DatePicker(new DateTime(1977, 3, 16)) { Width = 200 },
                         new Text(_numValue.ToStateOfString()),
                         new NumberInput<float>(_numValue) { Width = 250 },
-                        new DropFileInput() { OnDrop = data => { Notification.Info($"Drop File: {data}"); } },
+                        new DropFileInput() { OnDrop = data => { Window.NotifyInfo( $"Drop File: {data}"); } },
                         new LedBulb() { Color = Colors.Red },
                         new LedBulb()
                     }
@@ -129,12 +129,12 @@ public sealed class DemoPage : View
         _firstName.Value = "Eric " + DateTime.Now.Second;
         // _firstName.Value = _firstName.Value == "无锡" ? "江阴" : "无锡";
 
-        Notification.Error("Click Done!");
+        Window.NotifyError( "Click Done!");
     }
 
     private void OnButton1Tap(PointerEvent e)
     {
-        _listPopup ??= new ListPopup<Person>(Overlay!, BuildPopupItem, 200, 25)
+        _listPopup ??= new ListPopup<Person>(Window?.Overlay!, BuildPopupItem, 200, 25)
             { OnSelectionChanged = OnListPopupSelectionChanged };
         _listPopup.DataSource ??= Person.GeneratePersons(10);
         if (!_listPopup.IsMounted)
@@ -145,7 +145,7 @@ public sealed class DemoPage : View
 
     private async void OnButton2Tap(PointerEvent e)
     {
-        var dlg = new DemoDialog();
+        var dlg = new DemoDialog(Window);
         var dlgResult = await dlg.ShowAsync();
         Console.WriteLine($"Dialog closed: {dlgResult}");
     }
@@ -167,7 +167,7 @@ public sealed class DemoPage : View
                 ])
             ])
         ];
-        ContextMenu.Show(menuItems);
+        Window.ShowContextMenu(menuItems);
     }
 
     private void OnListPopupSelectionChanged(Person? person)
@@ -208,7 +208,7 @@ public sealed class DemoPage : View
 //         using var path = new Path();
 //         path.AddRect(rect);
 //         // Console.WriteLine($"Path Bounds = {path.Bounds}");
-//         canvas.DrawShadow(path, Colors.Green, 5, false, Root!.Window.ScaleFactor);
+//         canvas.DrawShadow(path, Colors.Green, 5, false, Window!.ScaleFactor);
 //
 //         canvas.DrawRect(rect, PixUI.Paint.Default(color: Colors.White));
 //     }

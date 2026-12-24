@@ -79,7 +79,7 @@ public sealed partial class Card : SingleChildWidget, ISizable
             canvas.Save();
             canvas.ClipPath(outerPath, ClipOp.Difference, true);
             canvas.DrawShadow(outerPath, shadowColor, elevation,
-                false /*shadowColor.Alpha != 0xFF*/, Root!.Window.ScaleFactor);
+                false /*shadowColor.Alpha != 0xFF*/, Window!.ScaleFactor);
             canvas.Restore();
         }
 

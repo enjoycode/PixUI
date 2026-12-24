@@ -13,7 +13,7 @@ public sealed partial class SelectableItem : SingleChildWidget, IMouseRegion, IS
         _selectState.AddListener(this, static (w, s) => ((SelectableItem)w).OnSelectChanged(s));
         _isSelected = _selectState.Value == _index;
 
-        MouseRegion = new MouseRegion(() => Cursors.Hand);
+        MouseRegion = new MouseRegion(() => Window!.Cursors.Hand);
         MouseRegion.HoverChanged += OnHoverChanged;
         MouseRegion.PointerTap += _ => selectState.Value = _index;
     }

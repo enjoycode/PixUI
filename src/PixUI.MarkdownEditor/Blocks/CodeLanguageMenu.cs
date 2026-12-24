@@ -79,7 +79,7 @@ internal sealed class CodeLanguageMenu : Popup, IFocusable, IMouseRegion
         _anchorWindowRect = anchorWindowRect;
         Show();
 
-        var window = _overlay.Window;
+        var window = _overlay.Owner;
         var x = anchorWindowRect.Left;
         var y = anchorWindowRect.Bottom;
         if (x + _menuWidth > window.Width)

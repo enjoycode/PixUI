@@ -204,8 +204,8 @@ public sealed class Navigator
         HistoryManager.AssignedPath = fullPath;
         var entry = new RouteHistoryEntry(fullPath);
         var index = HistoryManager!.PushEntry(entry);
-        //同步浏览器历史记录
-        UIApplication.Current.PushWebHistory(fullPath, index);
+        //同步浏览器历史记录(经窗口→app——RouteHistoryManager 一窗一实例)
+        HistoryManager!.App?.PushWebHistory(fullPath, index);
 #if __WEB__
         PushWebHistory(fullPath, index);
 #endif

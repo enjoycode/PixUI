@@ -45,7 +45,8 @@ public sealed class DesignAdorners : FlowDecorator<DiagramSurface>
 
         //HitTest各子级，注意：point已转换为DiagramItem的本地坐标系
         DesignAdorner? hitItem = null;
-        var hitTestCursor = Cursors.Arrow;
+        var cursors = Window?.Cursors;
+        var hitTestCursor = cursors?.Arrow;
         for (var i = 0; i < _adorners.Count; i++)
         {
             var item = _adorners[i];
@@ -63,7 +64,8 @@ public sealed class DesignAdorners : FlowDecorator<DiagramSurface>
 
         HitTestItem = hitItem;
         //改变当前Cursor
-        Cursor.Current = HitTestItem == null || hitTestCursor == null ? Cursors.Arrow : hitTestCursor;
+        if (cursors != null)
+            cursors.SetCursor(HitTestItem == null || hitTestCursor == null ? cursors.Arrow : hitTestCursor);
         return true;
     }
 

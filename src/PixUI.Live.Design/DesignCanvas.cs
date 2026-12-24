@@ -26,6 +26,8 @@ public sealed class DesignCanvas : View, ILiveContext
 
     LiveState? ILiveContext.FindState(string name) => _designController.FindState(name);
 
+    UIWindow? ILiveContext.Window => Window;
+
     protected internal override void BeforePaint(ICanvas canvas, bool onlyTransform = false,
         IDirtyArea? dirtyArea = null)
     {

@@ -69,6 +69,7 @@ internal sealed class CompletionContext
 
     private void RunInternal(string filter)
     {
+        var app = _controller.Widget?.Window?.App;
         Task.Run(async () =>
         {
             IList<ICompletionItem>? list = null;
@@ -81,9 +82,9 @@ internal sealed class CompletionContext
             {
                 Log.Warn($"Can't get completion: {e.Message}");
             }
-
-            if (list != null)
-                UIApplication.Current.BeginInvoke(() => ShowCompletionWindow(list, filter));
+            
+            if (list != null && app is not null)
+                app.BeginInvoke(() => ShowCompletionWindow(list, filter));
         });
     }
 
@@ -120,7 +121,7 @@ internal sealed class CompletionContext
 
         if (_completionWindow == null)
         {
-            _completionWindow = new ListPopup<ICompletionItem>(_controller.Widget.Overlay!,
+            _completionWindow = new ListPopup<ICompletionItem>(_controller.Widget.Window?.Overlay!,
                 static (item, _, _) => new CompletionItemWidget(item /*, isSelected*/),
                 250, 18, 8);
             _completionWindow.OnSelectionChanged = OnCompletionDone;

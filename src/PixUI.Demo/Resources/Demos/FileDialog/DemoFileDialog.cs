@@ -21,7 +21,7 @@ public class DemoFileDialog : View
     
     private async void OnOpenFile(PointerEvent e)
     {
-        var files = await FileDialog.OpenFileAsync(new OpenFileOptions() { Title = "打开文件" });
+        var files = await Window.OpenFileAsync(new OpenFileOptions() { Title = "打开文件" });
         foreach (var file in files)
         {
             Console.WriteLine($"打开文件: {file.FileName} {file.FileStream.Length}");
@@ -37,7 +37,7 @@ public class DemoFileDialog : View
         await textWriter.FlushAsync();
         ms.Position = 0;
 
-        await FileDialog.SaveFileAsync(new SaveFileOptions()
+        await Window.SaveFileAsync(new SaveFileOptions()
         {
             FileName = "HelloWorld.txt",
             FileStream = ms,

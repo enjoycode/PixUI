@@ -38,7 +38,7 @@ public class DemoWuxiMap : View
         catch (Exception ex)
         {
             _areasJson = null;
-            Notification.Error("Can't load geo json for wuxi city");
+            Window.NotifyError( "Can't load geo json for wuxi city");
         }
     }
     

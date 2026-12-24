@@ -78,17 +78,17 @@ public sealed class MouseRegion
     internal void RaisePointerTap(PointerEvent theEvent) => PointerTap?.Invoke(theEvent);
 
     internal void RaisePointerDoubleClick(PointerEvent theEvent) => PointerDoubleClick?.Invoke(theEvent);
-
-    internal void RaiseHoverChanged(bool hover)
+    
+    internal void RaiseHoverChanged(Widget? owner, bool hover)
     {
-        if (Cursor != null)
-            PixUI.Cursor.Current = hover ? Cursor() : Cursors.Arrow;
+        if (Cursor != null && owner?.Window?.Cursors is { } cursors)
+            cursors.SetCursor(hover ? Cursor() : cursors.Arrow);
         HoverChanged?.Invoke(hover);
     }
 
-    internal void RestoreHoverCursor()
+    internal void RestoreHoverCursor(Widget? owner)
     {
-        if (Cursor != null)
-            PixUI.Cursor.Current = Cursor();
+        if (Cursor != null && owner?.Window?.Cursors is { } cursors)
+            cursors.SetCursor(Cursor());
     }
 }

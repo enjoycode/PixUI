@@ -47,11 +47,11 @@ public static partial class WebBrowser
 #if SK_GRAPHITE
     [JSExport]
     private static void OnInvalidate(int onScreenTextureId) =>
-        ((WebApplication)UIApplication.Current).RunInvalidateRequest(onScreenTextureId);
+        WebApplication.CurrentApp?.RunInvalidateRequest(onScreenTextureId);
 #else
     [JSExport]
     private static void OnInvalidate() =>
-        ((WebApplication)UIApplication.Current).RunInvalidateRequest();
+        WebApplication.CurrentApp?.RunInvalidateRequest();
 #endif
 
     [JSExport]

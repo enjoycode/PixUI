@@ -1,3 +1,5 @@
+using System;
+
 namespace PixUI;
 
 internal sealed class MenuController
@@ -30,7 +32,7 @@ internal sealed class MenuController
         //尝试打开子菜单
         if (item.MenuItem.Type == MenuItemType.SubMenu)
         {
-            _popupMenuStack ??= new PopupMenuStack(item.Overlay!, CloseAll);
+            _popupMenuStack ??= new PopupMenuStack(item.Window?.Overlay!, CloseAll);
 
             var popupMenu = new PopupMenu(item, null, item.Depth + 1, this);
             var relativeToWinPt = item.LocalToWindow(0, 0);
@@ -41,7 +43,7 @@ internal sealed class MenuController
                 popupMenu.SetLayoutLocation(relativeToWinPt.X + item.W, relativeToWinPt.Y);
             else
                 popupMenu.SetLayoutLocation(relativeToWinPt.X, relativeToWinPt.Y + item.H);
-            var win = item.Root!.Window;
+            var win = item.Window!;
             popupMenu.PerformLayout(win.Width, win.Height);
 
             _popupMenuStack.Add(popupMenu);
@@ -52,15 +54,14 @@ internal sealed class MenuController
             CloseAll();
     }
 
-    internal void ShowContextMenu(MenuItem[] menuItems)
+    internal void ShowContextMenu(MenuItem[] menuItems, UIWindow window)
     {
-        var win = UIWindow.Current;
-        var winX = win.LastMouseX;
-        var winY = win.LastMouseY;
+        var winX = window.LastMouseX;
+        var winY = window.LastMouseY;
 
-        _popupMenuStack ??= new PopupMenuStack(win.Overlay, CloseAll);
+        _popupMenuStack ??= new PopupMenuStack(window.Overlay, CloseAll);
         var popupMenu = new PopupMenu(null, menuItems, 1/*根级为1*/, this);
-        popupMenu.PerformLayout(win.Width, win.Height);
+        popupMenu.PerformLayout(window.Width, window.Height);
         popupMenu.SetLayoutLocation(winX, winY); //TODO: 计算合适的弹出位置
         _popupMenuStack.Add(popupMenu);
     }

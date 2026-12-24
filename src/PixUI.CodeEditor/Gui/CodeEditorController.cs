@@ -9,7 +9,6 @@ public sealed class CodeEditorController : WidgetController<CodeEditorWidget>, I
     public CodeEditorController(string fileName, ITextBuffer textBuffer, ISyntaxParser syntaxParser,
         ICompletionProvider? completionProvider = null, object? tag = null)
     {
-        _editActions = MakeShortcuts();
         Theme = new TextEditorTheme();
         Document = new Document(fileName, textBuffer, syntaxParser, tag);
         TextEditor = new TextEditor(this);
@@ -25,16 +24,22 @@ public sealed class CodeEditorController : WidgetController<CodeEditorWidget>, I
     internal readonly TextEditor TextEditor;
     internal readonly TextEditorTheme Theme;
     private readonly CompletionContext _completionContext;
-    private readonly Dictionary<int, IEditCommand> _editActions;
+    private Dictionary<int, IEditCommand>? _editActions;
+
+    /// <summary>
+    /// 快捷表（惰性构建——修饰键须经所属窗口→app 判定，控制器构造时尚未挂接；首个键事件时必已挂接）
+    /// </summary>
+    private Dictionary<int, IEditCommand> EditActions => _editActions ??= MakeShortcuts();
 
     /// <summary>
     /// 用于构建文本编辑区域的右键菜单
     /// </summary>
     public Func<TextEditor, MenuItem[]>? ContextMenuBuilder { get; set; }
 
-    private static Dictionary<int, IEditCommand> MakeShortcuts()
+    private Dictionary<int, IEditCommand> MakeShortcuts()
     {
-        var controlKey = UIApplication.Current.IsMacOS()
+        //修饰键经所属窗口→app 判定(Blazor 覆写 IsMacOS，禁用静态探测)
+        var controlKey = (Widget?.Window?.App.IsMacOS() ?? false)
             ? Keys.Meta
             : Keys.Control;
 
@@ -138,7 +143,7 @@ public sealed class CodeEditorController : WidgetController<CodeEditorWidget>, I
         //先预处理一些特殊键
         _completionContext.PreProcessKeyDown(e);
 
-        if (_editActions.TryGetValue((int)e.KeyData, out var cmd))
+        if (EditActions.TryGetValue((int)e.KeyData, out var cmd))
         {
             cmd.Execute(TextEditor);
             e.StopPropagate(); //暂全部停止向上传播
@@ -296,7 +301,7 @@ public sealed class CodeEditorController : WidgetController<CodeEditorWidget>, I
         var editorWinPos = Widget.LocalToWindow(0, 0);
         var inputRect = Rect.FromLTWH(editorWinPos.X + caretPosX, editorWinPos.Y + caretPosY,
             Widget.LayoutBounds.Width - caretPosX, TextEditor.TextView.FontHeight);
-        Widget.Root?.Window.SetTextInputRect(inputRect);
+        Widget.Window?.SetTextInputRect(inputRect);
     }
 
     #endregion

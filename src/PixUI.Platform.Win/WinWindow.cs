@@ -1,4 +1,5 @@
-﻿using System.Runtime.InteropServices;
+﻿using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 namespace PixUI.Platform.Win;
 
@@ -17,6 +18,12 @@ public sealed class WinWindow : NativeWindow
     private int _imeCharsToIgnore;
     private static bool _hasRegisterWinCls = false;
     private static readonly WndProcFunc _wndProc = new WndProcFunc(WndProc);
+
+    /// <summary>
+    /// HWND→窗口路由表（WndProc 按句柄直达所属窗口，不依赖全局活动窗口引用）；
+    /// Win 窗口永不销毁（WM_CLOSE 直接退出进程），无需注销；创建与消息泵均在 UI 线程，无需加锁
+    /// </summary>
+    private static readonly Dictionary<IntPtr, WinWindow> WindowsByHWND = new();
     internal static Action OnInvalidateRequest = null!;
 
     private char _highSurrogate; //cache for WM_CHAR
@@ -34,6 +41,8 @@ public sealed class WinWindow : NativeWindow
             x, y, width, height, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
         if (HWND == IntPtr.Zero)
             throw new Exception("Can't create native window");
+
+        WindowsByHWND[HWND] = this; // 创建期消息(CreateWindowEx同步派发)经表未命中直落 DefWindowProc，与旧行为一致
     }
 
     public override bool Attach(BackendType backendType)
@@ -60,7 +69,7 @@ public sealed class WinWindow : NativeWindow
     {
         _textInputRect = rect;
         var version = ++_textInputRectVersion;
-        UIApplication.Current.BeginInvoke(() =>
+        App.BeginInvoke(() =>
         {
             if (version == _textInputRectVersion)
                 ApplyTextInputRect(rect);
@@ -143,8 +152,8 @@ public sealed class WinWindow : NativeWindow
         var eventHandled = IntPtr.Zero;
         var ps = new PAINTSTRUCT();
 
-        var win = (WinWindow)Current; //TODO:暂单窗体
-        if (hWnd != win.HWND)
+        //HWND 路由表查找（未注册窗口——他窗或创建期——直落 DefWindowProc）
+        if (!WindowsByHWND.TryGetValue(hWnd, out var win))
             return WinApi.Win32DefWindowProc(hWnd, msg, wParam, lParam);
 
         switch (msg)

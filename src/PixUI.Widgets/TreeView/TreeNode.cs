@@ -167,7 +167,7 @@ public sealed class TreeNode<T> : Widget, IDataTransferItem
             }
             catch (Exception ex)
             {
-                Notification.Error($"Lazy load tree error: {ex.Message}");
+                Window.NotifyError( $"Lazy load tree error: {ex.Message}");
             }
         }
 

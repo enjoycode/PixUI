@@ -37,7 +37,7 @@ public sealed class PdfView : Widget
         if (!_controller.TryGetRenderedPage(0, out var page))
             return;
 
-        var windowRatio = UIWindow.Current.ScaleFactor;
+        var windowRatio = Window!.ScaleFactor; //OnPaint 隐含已挂载
         var pageWidth = page.Width / windowRatio;
         var pageHeight = page.Height / windowRatio;
         canvas.DrawRect(Rect.FromLTWH(0, 0, pageWidth, pageHeight),

@@ -83,7 +83,7 @@ public sealed partial class DatePicker : InputBase<EditableText>
         if (_showing) return;
         _showing = true;
         var state = NullableDate.State ?? new RxProxy<DateTime?>(() => NullableDate.Value, v => NullableDate = v);
-        _popup = new DatePickerPopup(Overlay!, state, HidePopup);
+        _popup = new DatePickerPopup(Window?.Overlay!, state, HidePopup);
         _popup.Show(this, new Offset(-4, 0), Popup.DefaultTransitionBuilder);
     }
 

@@ -14,8 +14,6 @@ public sealed class WinApplication : UIApplication
 
     public static void Run(Func<Widget> child)
     {
-        // Init SynchronizationContext
-        SynchronizationContext.SetSynchronizationContext(new WinSynchronizationContext());
         // init for hidpi
         WinApi.Win32SetProcessDPIAware();
 
@@ -26,7 +24,8 @@ public sealed class WinApplication : UIApplication
 
         // create and run application
         var app = new WinApplication();
-        Current = app;
+        // Init SynchronizationContext(绑定app实例；须在app构造后安装)
+        UISynchronizationContext.Install(app);
         app.RunInternal(child());
     }
 
@@ -69,8 +68,6 @@ public sealed class WinApplication : UIApplication
 
         Console.WriteLine("Application exit.");
     }
-
-    public static bool InvokeRequired => Current.UIThread.ManagedThreadId != Environment.CurrentManagedThreadId;
 
     public override void BeginInvoke(Action action)
     {

@@ -27,7 +27,7 @@ internal sealed class KanBanCardWidget<TCard> : SingleChildWidget, IDraggable, I
         _column = column;
         Card = card;
 
-        MouseRegion = new MouseRegion(controller.OnCardTap == null ? null : () => Cursors.Hand, false);
+        MouseRegion = new MouseRegion(controller.OnCardTap == null ? null : () => Window!.Cursors.Hand, false);
         MouseRegion.HoverChanged += OnHoverChanged;
         if (controller.OnCardTap != null)
             MouseRegion.PointerTap += _ => controller.OnCardTap(Card);
@@ -134,7 +134,7 @@ internal sealed class KanBanCardWidget<TCard> : SingleChildWidget, IDraggable, I
 
     private IImage BuildDragHintImage()
     {
-        var scale = Root!.Window.ScaleFactor;
+        var scale = Window!.ScaleFactor;
         var rect = Rect.FromLTWH(0, 0, W * scale, H * scale);
         using var recorder = PictureRecorder.Create();
         using var canvas = recorder.BeginRecording(rect);
@@ -159,7 +159,7 @@ internal sealed class KanBanCardWidget<TCard> : SingleChildWidget, IDraggable, I
 
     private IImage BuildDropHintImage(DropPosition position)
     {
-        var scale = Root!.Window.ScaleFactor;
+        var scale = Window!.ScaleFactor;
         var y = position == DropPosition.Upper ? 0 : H - HintThickness;
         var rect = Rect.FromLTWH(0, 0, W * scale, H * scale);
         using var recorder = PictureRecorder.Create();

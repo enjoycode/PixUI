@@ -37,6 +37,9 @@ internal sealed class CodeEditSession
     private readonly FencedCodeBlock _codeBlock;
     private CodeHighlighter _highlighter;
     private readonly Action _onChanged;
+
+    /// <summary>解析所属窗口（经控制器→编辑器部件→窗口反向引用）；剪贴板路由与粘贴回投UI线程用</summary>
+    private readonly Func<UIWindow?> _windowProvider;
     private readonly List<string> _lines = [];
     private readonly List<CachedLine?> _cache = [];
     private readonly Dictionary<string, IParagraph> _numberParagraphs = [];
@@ -54,11 +57,13 @@ internal sealed class CodeEditSession
     private int _anchorCol;
     private bool _disposed;
 
-    public CodeEditSession(FencedCodeBlock codeBlock, string? language, Action onChanged)
+    public CodeEditSession(FencedCodeBlock codeBlock, string? language, Action onChanged,
+        Func<UIWindow?> windowProvider)
     {
         _codeBlock = codeBlock;
         _highlighter = new CodeHighlighter(language);
         _onChanged = onChanged;
+        _windowProvider = windowProvider;
         var source = MarkdownCodeBlockElement.GetSource(codeBlock);
         var normalized = source.Replace("\r\n", "\n").Replace("\r", "\n");
         _lines.AddRange(normalized.Split("\n"));
@@ -187,7 +192,7 @@ internal sealed class CodeEditSession
 
     public MarkdownCodeKeyResult HandleKeyDown(KeyEvent e)
     {
-        var modifiedKey = UIApplication.Current.IsMacOS() ? Keys.Meta : Keys.Control;
+        var modifiedKey = (_windowProvider()?.App.IsMacOS() ?? false) ? Keys.Meta : Keys.Control;
         if ((e.KeyData & modifiedKey) != 0)
         {
             switch (e.KeyCode)
@@ -583,7 +588,7 @@ internal sealed class CodeEditSession
         var (startLine, startCol, endLine, endCol) = NormalizeSelection();
         var text = BuildSelectedText(startLine, startCol, endLine, endCol);
         if (text.Length == 0) return;
-        MarkdownClipboard.WriteText(text);
+        MarkdownClipboard.WriteText(_windowProvider(), text);
     }
 
     private void CutSelectionToClipboard()
@@ -593,7 +598,7 @@ internal sealed class CodeEditSession
     }
 
     private void PasteFromClipboard() =>
-        MarkdownClipboard.ReadTextThen(() => !_disposed && IsActive, text => InsertText(text));
+        MarkdownClipboard.ReadTextThen(_windowProvider(), () => !_disposed && IsActive, text => InsertText(text));
 
     private string BuildSelectedText(int startLine, int startCol, int endLine, int endCol)
     {

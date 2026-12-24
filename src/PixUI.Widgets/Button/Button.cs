@@ -7,7 +7,7 @@ public sealed partial class Button : Widget, IMouseRegion, IFocusable, ISizable
 {
     public Button()
     {
-        MouseRegion = new MouseRegion(() => Cursors.Hand);
+        MouseRegion = new MouseRegion(() => Window!.Cursors.Hand);
         MouseRegion.PointerTap += OnPointerTap;
         MouseRegion.PointerDown += OnPointerDown;
         MouseRegion.PointerUp += OnPointerUp;

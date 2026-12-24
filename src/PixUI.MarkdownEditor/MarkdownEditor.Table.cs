@@ -163,7 +163,7 @@ public sealed partial class MarkdownEditor
     private void ShowTableContextMenu(float x, float y)
     {
         CloseTableContextMenu();
-        var overlay = Overlay;
+        var overlay = Window?.Overlay;
         if (overlay == null) return;
 
         _tableContextMenu = new MarkdownTableContextMenu(overlay, FocusNode, this, CloseTableContextMenu);

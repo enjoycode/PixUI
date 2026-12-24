@@ -44,7 +44,7 @@ public sealed class DemoKanBan : View
 
     private void OnCardMoved(KanBanColumn<TaskItem> source, int sourceIndex, KanBanColumn<TaskItem> target,
         int targetIndex)
-        => Notification.Info($"卡片已移动：{source.Title} → {target.Title}");
+        => Window.NotifyInfo( $"卡片已移动：{source.Title} → {target.Title}");
 }
 
 internal sealed class TaskItem

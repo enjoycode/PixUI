@@ -56,22 +56,22 @@ public sealed class CodeEditorWidget : Widget, IMouseRegion, IFocusable, IScroll
         if (_overlayOnlyWhenFocused && IsMounted)
         {
             if (_hasFocus)
-                Overlay!.Show(_decoration);
+                Window!.Overlay.Show(_decoration);
             else if (_decoration.Parent is Overlay overlay)
                 overlay.Remove(_decoration);
         }
 
         // Focused.Value = focused;
         if (e.IsFocused)
-            Root?.Window.StartTextInput();
+            Window?.StartTextInput();
         else
-            Root?.Window.StopTextInput();
+            Window?.StopTextInput();
     }
 
     protected override void OnMounted()
     {
         if (!_overlayOnlyWhenFocused || _hasFocus)
-            Overlay!.Show(_decoration);
+            Window!.Overlay.Show(_decoration);
         base.OnMounted();
     }
 

@@ -5,11 +5,12 @@ namespace PixUI;
 /// </summary>
 public sealed class Root : SingleChildWidget, IRootWidget
 {
-    public UIWindow Window { get; }
+    /// <summary>本根节点所属窗口（IRootWidget.Owner 的直接实现）</summary>
+    public UIWindow Owner { get; }
 
     internal Root(UIWindow window, Widget child)
     {
-        Window = window;
+        Owner = window;
         IsMounted = false; //set to true on FirstShow
         Child = child;
     }
@@ -29,8 +30,8 @@ public sealed class Root : SingleChildWidget, IRootWidget
     protected override void OnLayout(Size maxSize)
     {
         SetLayoutLocation(0, 0);
-        SetLayoutSize(Window.Width, Window.Height);
-        Child!.PerformLayout(new(Window.Width, Window.Height));
+        SetLayoutSize(Owner.Width, Owner.Height);
+        Child!.PerformLayout(new(Owner.Width, Owner.Height));
     }
 
     protected internal override void OnChildSizeChanged(Widget child, float dx, float dy, AffectsByRelayout affects)
@@ -40,13 +41,13 @@ public sealed class Root : SingleChildWidget, IRootWidget
 
     protected override void DisposeInternal()
     {
-        Window.ToolTipService.Dispose();
+        Owner.ToolTipService.Dispose();
         base.DisposeInternal();
     }
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
     {
-        canvas.Clear(Window.BackgroundColor);
+        canvas.Clear(Owner.BackgroundColor);
         base.OnPaint(canvas, area);
     }
 }

@@ -21,7 +21,7 @@ public sealed class StringArrayEditor : ValueEditorBase
         if (_state.Value is { Length: > 0 })
             list.AddRange(_state.Value.ToList());
 
-        var dlg = new StringArrayDialog(list);
+        var dlg = new StringArrayDialog(Window, list);
         var dlgResult = await dlg.ShowAsync();
         if (dlgResult != DialogResult.OK) return;
 
@@ -31,7 +31,8 @@ public sealed class StringArrayEditor : ValueEditorBase
 
 public sealed class StringArrayDialog : Dialog
 {
-    public StringArrayDialog(List<string> list)
+    public StringArrayDialog(UIWindow? window, List<string> list)
+        : base(window)
     {
         Title.Value = "String Array";
         Width = 250;
