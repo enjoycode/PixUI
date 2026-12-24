@@ -39,6 +39,16 @@ public static class MarkdownPalette
     /// <summary>已勾选任务框对勾颜色</summary>
     public static Color CheckboxCheckMark { get; set; } = new(0xFF333333);
 
+    // ==== 分隔线 ====
+
+    /// <summary>分隔线（thematic break）水平线颜色</summary>
+    public static Color HorizontalRule { get; set; } = Colors.LightGray;
+
+    // ==== 未支持块占位 ====
+
+    /// <summary>未支持块占位的背景色（半透明琥珀色警示）</summary>
+    public static Color UnsupportedBlockBackground { get; set; } = new(255, 193, 7, 64);
+
     // ==== 代码块（外壳） ====
 
     /// <summary>代码块整体背景（含头部）</summary>

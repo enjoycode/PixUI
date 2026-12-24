@@ -123,7 +123,9 @@ public static class MarkdownBlockElementFactory
             FencedCodeBlock codeBlock => new MarkdownCodeBlockElement(codeBlock),
             Table table => new MarkdownTableBlockElement(table),
             ListBlock listBlock => new MarkdownListBlockElement(listBlock),
-            _ => throw new NotSupportedException($"Markdown block type '{block.GetType().Name}' is not supported.")
+            ThematicBreakBlock thematicBreak => new MarkdownThematicBreakElement(thematicBreak),
+            // 未知块类型回退为占位元素（参照 PixUI.AIChatBox 的 MarkdownUnsupported），不再抛异常
+            _ => new MarkdownUnsupportedBlockElement(block)
         };
     }
 }

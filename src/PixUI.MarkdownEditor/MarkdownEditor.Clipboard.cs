@@ -71,6 +71,15 @@ public sealed partial class MarkdownEditor
             foreach (var block in parsedBlocks)
             {
                 var element = MarkdownBlockElementFactory.Create(block);
+                if (element is MarkdownUnsupportedBlockElement)
+                {
+                    // 含未支持块（如引用块/HTML 块）时整体为空操作，维持粘贴分档规格
+                    element.Dispose();
+                    foreach (var created in elements)
+                        created.Dispose();
+                    return false;
+                }
+
                 InitializeCodeBlock(element);
                 elements.Add(element);
             }

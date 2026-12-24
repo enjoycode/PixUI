@@ -566,4 +566,98 @@ public sealed class MarkdownEditorTest
             app.Dispose();
         }
     }
+
+    [Test]
+    public void ThematicBreakLoadsRendersAndRoundTrips()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), "before\n\n---\n\nafter"),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            Assert.That(editor!.Blocks, Has.Count.EqualTo(3));
+            Assert.That(editor.Blocks[1], Is.InstanceOf<MarkdownThematicBreakElement>());
+
+            using (var picture = app.Window.CapturePicture())
+                Assert.That(picture.CullRect.Width, Is.EqualTo(320));
+
+            Assert.That(editor.Markdown, Does.Contain("---"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ThematicBreakBlockSelectionDeletesWholeBlockAndMerges()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                before
+
+                ---
+
+                after
+                """),
+            width: 320,
+            height: 220);
+
+        try
+        {
+            app.Pump();
+            var first = (MarkdownParagraphElement)editor!.Blocks[0];
+            var thematicBreak = editor.Blocks[1];
+            app.Window.PointerDown(0, first.Top + 8);
+            var breakY = thematicBreak.Top + thematicBreak.Height / 2;
+            app.Window.MovePointer(10, breakY, PointerButtons.Left);
+
+            Assert.That(editor.SelectionManager.HasSelection, Is.True);
+            app.Window.PointerUp(10, breakY);
+            app.Window.KeyDown(Keys.Delete);
+            app.Pump();
+
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            Assert.That(editor.Blocks[0], Is.SameAs(first));
+            Assert.That(first.Text, Is.EqualTo("after"));
+            Assert.That(editor.Markdown, Is.EqualTo("after"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void UnsupportedBlockLoadsAsPlaceholderAndRoundTrips()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), "before\n\n> quoted\n\nafter"),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            Assert.That(editor!.Blocks, Has.Count.EqualTo(3));
+            Assert.That(editor.Blocks[1], Is.InstanceOf<MarkdownUnsupportedBlockElement>());
+
+            using (var picture = app.Window.CapturePicture())
+                Assert.That(picture.CullRect.Width, Is.EqualTo(320));
+
+            // 占位仅影响渲染，文档内容与序列化保留
+            Assert.That(editor.Markdown, Does.Contain("quoted"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
 }

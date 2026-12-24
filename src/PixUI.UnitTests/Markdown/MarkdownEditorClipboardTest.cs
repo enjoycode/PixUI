@@ -468,4 +468,35 @@ public sealed class MarkdownEditorClipboardTest
             app.Dispose();
         }
     }
+
+    [Test]
+    public async Task PasteUnsupportedBlockStaysNoOp()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), "Hello world"),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            await app.Window.Clipboard.WriteText("> quoted");
+            app.Pump();
+            var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
+            app.Window.PointerDown(0, paragraph.Top + 8);
+            app.Window.KeyDown(Keys.End);
+            app.Pump();
+
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.V);
+            app.Pump();
+
+            // 粘贴未支持块（如引用块）仍为空操作，文档不被修改
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            Assert.That(editor.Markdown, Is.EqualTo("Hello world"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
 }
