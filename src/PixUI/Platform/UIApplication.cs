@@ -22,6 +22,12 @@ public abstract class UIApplication
         }
     }
 
+    /// <summary>
+    /// 帧渲染上下文(每应用实例一份)：OnInvalidateRequest改写Window/Canvas后随帧经失效队列传递；
+    /// 多应用同进程并存(主屏+无头截图各一应用)时按实例隔离，杜绝静态单例跨应用/跨线程串写
+    /// </summary>
+    internal PaintContext PaintContext { get; } = new();
+
     #region ====Platform Providers====
 
     public abstract IPlatformCursors CursorsProvider { get; }
@@ -61,7 +67,7 @@ public abstract class UIApplication
         var widgetsCanvas = window.GetOffscreenCanvas();
         var overlayCanvas = window.GetOnscreenCanvas();
 
-        var ctx = PaintContext.Default;
+        var ctx = PaintContext;
         ctx.Window = window;
 
 #if DEBUG
@@ -107,9 +113,7 @@ public abstract class UIApplication
 
 public sealed class PaintContext //TODO: remove this
 {
-    internal static readonly PaintContext Default = new();
-
-    private PaintContext() { }
+    internal PaintContext() { }
 
     public UIWindow Window { get; internal set; } = null!;
 

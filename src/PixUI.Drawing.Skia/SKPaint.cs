@@ -12,6 +12,7 @@ public sealed class SKPaint : SKObject, ISKSkipObjectRegistration, IPaint
 {
     #region ====Shared====
 
+    [ThreadStatic] //每线程一份共享画笔：主屏UI线程与无头后台线程并发绘制时互不覆写
     private static SKPaint? _shared; //Do not create instance, web has not init CanvasKit
 
     public static SKPaint Shared(in Color? color = null, PaintStyle style = PaintStyle.Fill,

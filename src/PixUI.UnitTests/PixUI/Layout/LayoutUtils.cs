@@ -19,7 +19,7 @@ public static class LayoutUtils
     /// </summary>
     public static void RelayoutChildAndNotifyParent(Widget child, float oldWidth, float oldHeight)
     {
-        var affects = AffectsByRelayout.Default;
+        var affects = new AffectsByRelayout();
         affects.Widget = child;
         affects.OldX = child.X;
         affects.OldY = child.Y;

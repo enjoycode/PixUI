@@ -216,7 +216,7 @@ public class ListViewTest
         var oldW = child0.W;
         var oldH = child0.H;
         child0.PerformLayout(child0.AvailableSize);
-        child0.TryNotifyParentIfSizeChanged(oldW, oldH, AffectsByRelayout.Default);
+        child0.TryNotifyParentIfSizeChanged(oldW, oldH, new AffectsByRelayout());
 
         // 仅变化的子组件被重新布局，后续子组件只重算位置
         Assert.That(child0.LayoutCount, Is.EqualTo(2));

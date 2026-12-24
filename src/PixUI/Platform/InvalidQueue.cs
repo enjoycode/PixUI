@@ -5,15 +5,13 @@ namespace PixUI;
 /// </summary>
 public sealed class AffectsByRelayout
 {
-    internal static readonly AffectsByRelayout Default = new();
-
     public Widget Widget = null!;
     public float OldX;
     public float OldY;
     public float OldW;
     public float OldH;
 
-    private AffectsByRelayout() { }
+    internal AffectsByRelayout() { }
 
     /// <summary>
     /// 计算受影响的Widget的dirty area(新旧的union), 注意相对于上级
@@ -143,6 +141,9 @@ internal sealed class InvalidQueue
     private readonly List<InvalidWidget> _queue = new(32);
     private readonly RepaintArea _sharedDirtyArea = new(Rect.Empty);
 
+    /// <summary>重布局scratch(与队列一对一复用)：每窗口队列独享一份，避免静态单例跨应用/跨线程串写脏区</summary>
+    private readonly AffectsByRelayout _affects = new();
+
     /// <summary>
     /// 防止队列在消费时改动队列
     /// </summary>
@@ -267,7 +268,7 @@ internal sealed class InvalidQueue
         foreach (var item in relayoutOnlies)
         {
             hasRelayout = true;
-            RelayoutWidget(item.Widget, AffectsByRelayout.Default);
+            RelayoutWidget(item.Widget, _affects);
         }
 
         //再处理其他的
@@ -280,7 +281,7 @@ internal sealed class InvalidQueue
             if (item.Action == InvalidAction.Relayout)
             {
                 hasRelayout = true;
-                var affects = AffectsByRelayout.Default;
+                var affects = _affects;
                 RelayoutWidget(item.Widget, affects);
                 //注意: 以下重绘的是受影响Widget的上级，除非本身是根节点
                 RepaintWidget(context, affects.Widget.Parent ?? affects.Widget, affects.GetDirtyArea());
@@ -308,7 +309,7 @@ internal sealed class InvalidQueue
         {
             if (item.Action == InvalidAction.Relayout)
             {
-                var affects = AffectsByRelayout.Default;
+                var affects = _affects;
                 RelayoutWidget(item.Widget, affects);
             }
             else
