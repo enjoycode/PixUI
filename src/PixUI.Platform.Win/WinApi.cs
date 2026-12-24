@@ -1078,6 +1078,9 @@ internal static partial class WinApi
     [DllImport("kernel32.dll", EntryPoint = "GlobalUnlock", CallingConvention = CallingConvention.StdCall)]
     internal static extern IntPtr Win32GlobalUnlock(IntPtr hMem);
 
+    [DllImport("kernel32.dll", EntryPoint = "GlobalFree", CallingConvention = CallingConvention.StdCall)]
+    internal static extern IntPtr Win32GlobalFree(IntPtr hMem);
+
     internal static unsafe IntPtr CopyToMoveableMemory(Span<byte> data, bool forString)
     {
         if (data == null || data.Length == 0)

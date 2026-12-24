@@ -5,7 +5,7 @@ namespace PixUI.Platform.Blazor;
 [SupportedOSPlatform("browser")]
 public sealed class WebClipboard : IPlatformClipboard
 {
-    public ValueTask WriteText(UIWindow? owner, string text) => new(WebBrowser.ClipboardWriteText(text));
+    public ValueTask WriteText(string text) => new(WebBrowser.ClipboardWriteText(text));
 
-    public ValueTask<string?> ReadText(UIWindow? owner) => new(WebBrowser.ClipboardReadText());
+    public ValueTask<string?> ReadText() => new(WebBrowser.ClipboardReadText());
 }

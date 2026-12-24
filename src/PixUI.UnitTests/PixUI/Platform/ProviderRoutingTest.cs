@@ -134,9 +134,9 @@ public sealed class ProviderRoutingTest
     {
         public string? Written { get; private set; }
 
-        public ValueTask<string?> ReadText(UIWindow? owner) => new(Written);
+        public ValueTask<string?> ReadText() => new(Written);
 
-        public ValueTask WriteText(UIWindow? owner, string text)
+        public ValueTask WriteText(string text)
         {
             Written = text;
             return ValueTask.CompletedTask;

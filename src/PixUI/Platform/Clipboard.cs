@@ -4,10 +4,11 @@ namespace PixUI;
 
 public interface IPlatformClipboard
 {
-    /// <param name="owner">请求方窗口（Win 平台经其取 HWND；其余平台可忽略）</param>
-    ValueTask<string?> ReadText(UIWindow? owner);
+    /// <summary>读取剪贴板文本，不可用时返回 null。仅限 UI 线程调用。</summary>
+    ValueTask<string?> ReadText();
 
-    ValueTask WriteText(UIWindow? owner, string text);
+    /// <summary>写入文本；空/NULL 视为清空剪贴板。仅限 UI 线程调用。</summary>
+    ValueTask WriteText(string text);
 }
 
 /// <summary>
@@ -21,7 +22,7 @@ public static class ClipboardExtensions
     public static ValueTask ClipboardWriteText(this UIWindow? window, string text)
     {
         if (window?.App is { } app && app.ClipboardProvider is { } provider)
-            return provider.WriteText(window, text);
+            return provider.WriteText(text);
         Debug.WriteLine("ClipboardWriteText skipped: no owner window");
         return ValueTask.CompletedTask;
     }
@@ -29,7 +30,7 @@ public static class ClipboardExtensions
     public static ValueTask<string?> ClipboardReadText(this UIWindow? window)
     {
         if (window?.App is { } app && app.ClipboardProvider is { } provider)
-            return provider.ReadText(window);
+            return provider.ReadText();
         Debug.WriteLine("ClipboardReadText skipped: no owner window");
         return new ValueTask<string?>((string?)null);
     }
