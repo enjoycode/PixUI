@@ -1,19 +1,12 @@
 using System;
 using System.Threading;
 using NUnit.Framework;
-using PixUI.Drawing.Skia;
 using PixUI.Platform.Headless;
 
 namespace PixUI.UnitTests.Platform;
 
 public sealed class SynchronizationContextTest
 {
-    [SetUp]
-    public void SetUp()
-    {
-        if (Render.Backend == null!)
-            Render.Init(new SkiaRender());
-    }
 
     [TearDown]
     public void TearDown()

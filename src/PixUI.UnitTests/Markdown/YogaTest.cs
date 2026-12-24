@@ -1,7 +1,6 @@
 using System;
 using Facebook.Yoga;
 using NUnit.Framework;
-using PixUI.Drawing.Skia;
 using PixUI.Markdown;
 
 namespace PixUI.UnitTests.Markdown;
@@ -11,7 +10,6 @@ public class YogaTest
     [SetUp]
     public static void Setup()
     {
-        Render.Init(new SkiaRender());
         Event.Subscribe((node, eventType, data) =>
         {
             // if (eventType ==  Facebook.Yoga.EventType.LayoutPassEnd) {

@@ -1,18 +1,11 @@
 using System;
 using NUnit.Framework;
-using PixUI.Drawing.Skia;
 using PixUI.Platform.Headless;
 
 namespace PixUI.UnitTests;
 
 public sealed class PointerDoubleClickTest
 {
-    [SetUp]
-    public void Setup()
-    {
-        if (Render.Backend == null!)
-            Render.Init(new SkiaRender());
-    }
 
     [Test]
     public void SecondPressWithClickCountTwoRaisesDoubleClick()

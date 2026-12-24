@@ -1,6 +1,5 @@
 using System.Linq;
 using NUnit.Framework;
-using PixUI.Drawing.Skia;
 using PixUI.Platform.Headless;
 using PixUI.Markdown;
 
@@ -11,13 +10,6 @@ public sealed class MarkdownEditorScrollTest
     // 30 个段落：内容高度明显超过 200px 的视口高度
     private static readonly string LongDocument =
         string.Join("\n\n", Enumerable.Range(1, 30).Select(i => $"Paragraph {i}"));
-
-    [SetUp]
-    public void SetUp()
-    {
-        if (Render.Backend == null!)
-            Render.Init(new SkiaRender());
-    }
 
     [Test]
     public void OnScrollConsumesVerticalDeltaAndClamps()

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using NUnit.Framework;
-using PixUI.Drawing.Skia;
 using PixUI.Platform;
 using PixUI.Platform.Headless;
 
@@ -14,8 +13,6 @@ namespace PixUI.UnitTests;
 /// </summary>
 public sealed class ProviderRoutingTest
 {
-    [SetUp]
-    public void SetUp() => Render.Init(new SkiaRender());
 
     [Test]
     public async Task ClipboardRoutesViaOwnerWindowApp()

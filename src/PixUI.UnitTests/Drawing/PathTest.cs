@@ -1,15 +1,9 @@
 using NUnit.Framework;
-using PixUI.Drawing.Skia;
 
 namespace PixUI.UnitTests;
 
 public class PathTest
 {
-    [SetUp]
-    public void Setup()
-    {
-        Render.Init(new SkiaRender());
-    }
 
     [Test]
     public void OpIntersectTest1()

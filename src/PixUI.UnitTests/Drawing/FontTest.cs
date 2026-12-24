@@ -7,11 +7,6 @@ namespace PixUI.UnitTests;
 
 public class FontTest
 {
-    [SetUp]
-    public static void Setup()
-    {
-        Render.Init(new SkiaRender());
-    }
 
     private const string fontFamilyName = "PingFang SC";
 
@@ -25,9 +20,12 @@ public class FontTest
     [Test]
     public void CreateTypefaceTest()
     {
-        //var path = "/Users/rick/Projects/AppBox/ext/PixUI/src/PixUI.Platform.Blazor/wwwroot/fonts/MiSans-Regular.woff2";
-        var path = "/Users/rick/Projects/AppBox/ext/PixUI/src/PixUI.Platform.Blazor/wwwroot/fonts/NotoMono-Regular.ttf";
-        var fs = File.OpenRead(path);
+        // MiSans-Regular.woff2 已提交在仓库内:自测试程序集目录(bin/配置/目标框架共三级)上溯四级到 src,
+        // 再拼接仓库相对路径解析,Windows 与 macOS/Linux 统一
+        var fontFile = System.IO.Path.Combine(AppContext.BaseDirectory,
+            "..", "..", "..", "..",
+            "PixUI.Platform.Blazor", "wwwroot", "fonts", "MiSans-Regular.woff2");
+        var fs = File.OpenRead(fontFile);
         var ms = new MemoryStream((int)fs.Length);
         fs.CopyTo(ms);
         ms.Seek(0, SeekOrigin.Begin);
@@ -101,10 +99,12 @@ public class FontTest
         pb.Pop();
         using var ph = pb.Build();
         ph.Layout(500);
-        Console.WriteLine($"longLine: {ph.LongestLine} maxWidth: {ph.MaxIntrinsicWidth} height: {ph.Height} lines: {ph.Lines}");
-        
+        Console.WriteLine(
+            $"longLine: {ph.LongestLine} maxWidth: {ph.MaxIntrinsicWidth} height: {ph.Height} lines: {ph.Lines}");
+
         //重新限制宽度布局
         ph.Layout(100);
-        Console.WriteLine($"longLine: {ph.LongestLine} maxWidth: {ph.MaxIntrinsicWidth} height: {ph.Height} lines: {ph.Lines}");
+        Console.WriteLine(
+            $"longLine: {ph.LongestLine} maxWidth: {ph.MaxIntrinsicWidth} height: {ph.Height} lines: {ph.Lines}");
     }
 }

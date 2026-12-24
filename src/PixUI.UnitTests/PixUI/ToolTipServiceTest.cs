@@ -1,15 +1,12 @@
 using System;
 using System.Threading;
 using NUnit.Framework;
-using PixUI.Drawing.Skia;
 using PixUI.Platform.Headless;
 
 namespace PixUI.UnitTests;
 
 public sealed class ToolTipServiceTest
 {
-    [SetUp]
-    public void Setup() => Render.Init(new SkiaRender());
 
     [Test]
     public void ShowDelayIsCancelledWhenPointerLeavesCandidate()

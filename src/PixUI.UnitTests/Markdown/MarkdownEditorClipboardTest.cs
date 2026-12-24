@@ -1,7 +1,6 @@
 using System.Linq;
 using System.Threading.Tasks;
 using NUnit.Framework;
-using PixUI.Drawing.Skia;
 using PixUI.Platform.Headless;
 using PixUI.Markdown;
 
@@ -9,12 +8,6 @@ namespace PixUI.UnitTests.Markdown;
 
 public sealed class MarkdownEditorClipboardTest
 {
-    [SetUp]
-    public void SetUp()
-    {
-        if (Render.Backend == null!)
-            Render.Init(new SkiaRender());
-    }
 
     [Test]
     public async Task CodeBlockCopyButtonCopiesRawCode()

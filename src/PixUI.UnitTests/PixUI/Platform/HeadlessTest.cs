@@ -1,18 +1,11 @@
 using System.Threading.Tasks;
 using NUnit.Framework;
-using PixUI.Drawing.Skia;
 using PixUI.Platform.Headless;
 
 namespace PixUI.UnitTests.Platform;
 
 public sealed class HeadlessTest
 {
-    [SetUp]
-    public void SetUp()
-    {
-        if (Render.Backend == null!)
-            Render.Init(new SkiaRender());
-    }
 
     [Test]
     public void FirstFrameAndWebpCapture()

@@ -1,6 +1,5 @@
 using System.Linq;
 using NUnit.Framework;
-using PixUI.Drawing.Skia;
 using PixUI.Platform.Headless;
 using PixUI.Markdown;
 using Markdig.Extensions.Tables;
@@ -10,12 +9,6 @@ namespace PixUI.UnitTests.Markdown;
 
 public sealed class MarkdownEditorToolbarTest
 {
-    [SetUp]
-    public void SetUp()
-    {
-        if (Render.Backend == null!)
-            Render.Init(new SkiaRender());
-    }
 
     [Test]
     public void OptionalToolbarFormatsSelectionAndInsertsMarkdownBlocks()

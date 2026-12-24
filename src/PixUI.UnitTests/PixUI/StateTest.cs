@@ -44,8 +44,6 @@ public class StateTest
     {
         var w = new TestWidget() { Value = DateTime.Today };
         Assert.True(w.Value.Value == DateTime.Today);
-
-        var d = new DatePicker() { Date = DateTime.Today };
     }
     
     private sealed class TestWidget: Widget

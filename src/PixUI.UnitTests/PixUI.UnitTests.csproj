@@ -67,55 +67,6 @@
     </ItemGroup>
 
     <ItemGroup>
-      <Compile Remove="Resources\TestCode\TestClass.cs" />
-      <Compile Remove="Resources\TestCode\TestInherits.cs" />
-      <Compile Remove="Resources\TestCode\TestGeneric.cs" />
-      <Compile Remove="Resources\TestCode\TestForStatement.cs" />
-      <Compile Remove="Resources\TestCode\TestWhileStatement.cs" />
-      <Compile Remove="Resources\TestCode\TestStatic.cs" />
-      <Compile Remove="Resources\TestCode\TestIfStatement.cs" />
-      <Compile Remove="Resources\TestCode\TestLambda.cs" />
-      <Compile Remove="Resources\TestCode\TestProperty.cs" />
-      <Compile Remove="Resources\TestCode\TestNullable.cs" />
-      <Compile Remove="Resources\TestCode\TestConstructor.cs" />
-      <Compile Remove="Resources\TestCode\TestStruct.cs" />
-      <Compile Remove="Resources\TestCode\TestBug.cs" />
-      <Compile Remove="Resources\TestCode\TestInitializer.cs" />
-      <Compile Remove="Resources\TestCode\TestGenericTypeOverloads.cs" />
-      <Compile Remove="Resources\TestCode\TestInterceptor.cs" />
-      <Compile Remove="Resources\TestCode\TestMemberAccess.cs" />
-      <Compile Remove="Resources\TestCode\TestSystem.cs" />
-      <Compile Remove="Resources\TestCode\TestPattern.cs" />
-      <Compile Remove="Resources\TestCode\TestSwitchExpression.cs" />
-      <Compile Remove="Resources\TestCode\TestConversionOperator.cs" />
-      <Compile Remove="Resources\TestCode\TestInterfaceOf.cs" />
-      <Compile Remove="Resources\TestCode\TestDispose.cs" />
-      <Compile Remove="Resources\TestCode\TestMethodArgs.cs" />
-      <Compile Remove="Resources\TestCode\TestEvent.cs" />
-      <Compile Remove="Resources\TestCode\TestDelegate.cs" />
-      <Compile Remove="Resources\TestCode\TestEnumType.cs" />
-      <Compile Remove="Resources\TestCode\TestOverrideOperator.cs" />
-      <Compile Remove="Resources\TestCode\TestIngnoreInterceptor.cs" />
-      <Compile Remove="Resources\TestCode\TestCollection.cs" />
-      <Compile Remove="Resources\TestCode\State.cs" />
-      <Compile Remove="Resources\TestCode\Common.cs" />
-      <Compile Remove="Resources\TestCode\TestLiteral.cs" />
-      <Compile Remove="Resources\TestCode\TestExtension.cs" />
-      <Compile Remove="Resources\TestCode\TestInnerClass.cs" />
-      <Compile Remove="Resources\TestCode\TestIsGenericType.cs" />
-      <Compile Remove="Resources\TestCode\TestOverloads.cs" />
-      <Compile Remove="Resources\TestCode\TestRefArg.cs" />
-      <Compile Remove="Resources\TestCode\TestGenericNew.cs" />
-      <Compile Remove="Resources\TestCode\TestTask.cs" />
-      <Compile Remove="Resources\TestCode\TestCast.cs" />
-      <Compile Remove="Resources\TestCode\TestYield.cs" />
-      <Compile Remove="Resources\TestCode\TestInnerFunction.cs" />
-      <Compile Remove="Resources\TestCode\TestLinqSelect.cs" />
-      <Compile Remove="Resources\TestCode\TestRemoveNewLine.cs" />
-      <Compile Remove="Resources\TestCode\TestDictionary.cs" />
-    </ItemGroup>
-
-    <ItemGroup>
       <Compile Remove="Resources\TestCode\TestIndexer.cs" />
     </ItemGroup>
 
@@ -129,6 +80,50 @@
     <ItemGroup Condition="'$(IsWindows)'=='true' And '$(IsArm64)'!='true'">
         <None Include="..\..\out\mswin\ganesh-x64\skia.dll">
             <Link>skia.dll</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+    </ItemGroup>
+
+    <ItemGroup Condition="&apos;$(IsMacOS)&apos;==&apos;true&apos; And &apos;$(IsArm64)&apos;==&apos;true&apos;">
+        <None Include="..\PixUI.CodeEditor.TreeSitter\libs\osx-arm64\libtree-sitter.dylib">
+            <Link>libtree-sitter.dylib</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+        <None Include="..\PixUI.CodeEditor.TreeSitter\libs\osx-arm64\libtree-sitter-csharp.dylib">
+            <Link>libtree-sitter-csharp.dylib</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+    </ItemGroup>
+
+    <ItemGroup Condition="&apos;$(IsMacOS)&apos;==&apos;true&apos; And &apos;$(IsArm64)&apos;!=&apos;true&apos;">
+        <None Include="..\PixUI.CodeEditor.TreeSitter\libs\osx-x64\libtree-sitter.dylib">
+            <Link>libtree-sitter.dylib</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+        <None Include="..\PixUI.CodeEditor.TreeSitter\libs\osx-x64\libtree-sitter-csharp.dylib">
+            <Link>libtree-sitter-csharp.dylib</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+    </ItemGroup>
+
+    <ItemGroup Condition="&apos;$(IsWindows)&apos;==&apos;true&apos; And &apos;$(IsArm64)&apos;!=&apos;true&apos;">
+        <None Include="..\PixUI.CodeEditor.TreeSitter\libs\win-x64\tree-sitter.dll">
+            <Link>tree-sitter.dll</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+        <None Include="..\PixUI.CodeEditor.TreeSitter\libs\win-x64\tree-sitter-csharp.dll">
+            <Link>tree-sitter-csharp.dll</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+    </ItemGroup>
+
+    <ItemGroup Condition="&apos;$(IsWindows)&apos;==&apos;true&apos; And &apos;$(IsArm64)&apos;==&apos;true&apos;">
+        <None Include="..\PixUI.CodeEditor.TreeSitter\libs\win-arm64\tree-sitter.dll">
+            <Link>tree-sitter.dll</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+        <None Include="..\PixUI.CodeEditor.TreeSitter\libs\win-arm64\tree-sitter-csharp.dll">
+            <Link>tree-sitter-csharp.dll</Link>
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
     </ItemGroup>

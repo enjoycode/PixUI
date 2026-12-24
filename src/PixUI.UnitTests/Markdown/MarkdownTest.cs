@@ -9,17 +9,11 @@ using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using NUnit.Framework;
 using PixUI.AIChatBox;
-using PixUI.Drawing.Skia;
 
 namespace PixUI.UnitTests.Markdown;
 
 public class MarkdownTest
 {
-    [SetUp]
-    public void Setup()
-    {
-        Render.Init(new SkiaRender());
-    }
     
     [Test]
     public void StreamTest()

@@ -16,7 +16,7 @@ public sealed class InputBorderJsonConverter : JsonConverter<InputBorder>
         if (type == 0)
         {
             reader.Read();
-            var color = JsonSerializer.Deserialize<Color>(ref reader);
+            var color = JsonSerializer.Deserialize<Color>(ref reader, options);
             reader.Read();
             reader.Read();
             var width = reader.GetSingle();
@@ -28,7 +28,7 @@ public sealed class InputBorderJsonConverter : JsonConverter<InputBorder>
         else if (type == 1)
         {
             reader.Read();
-            var color = JsonSerializer.Deserialize<Color>(ref reader);
+            var color = JsonSerializer.Deserialize<Color>(ref reader, options);
             reader.Read();
             reader.Read();
             var width = reader.GetSingle();
@@ -51,7 +51,7 @@ public sealed class InputBorderJsonConverter : JsonConverter<InputBorder>
         {
             writer.WriteNumber("Type", 0);
             writer.WritePropertyName("Color");
-            JsonSerializer.Serialize(writer, value.BorderSide.Color);
+            JsonSerializer.Serialize(writer, value.BorderSide.Color, options);
             writer.WriteNumber("Width", value.BorderSide.Width);
             writer.WriteNumber("Radius", outline.BorderRadius.TopLeft.X); //暂全部视为一样的
         }
@@ -59,7 +59,7 @@ public sealed class InputBorderJsonConverter : JsonConverter<InputBorder>
         {
             writer.WriteNumber("Type", 1);
             writer.WritePropertyName("Color");
-            JsonSerializer.Serialize(writer, value.BorderSide.Color);
+            JsonSerializer.Serialize(writer, value.BorderSide.Color, options);
             writer.WriteNumber("Width", value.BorderSide.Width);
         }
         else

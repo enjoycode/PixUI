@@ -8,12 +8,6 @@ namespace PixUI.UnitTests;
 
 public class KanBanViewTest
 {
-    [SetUp]
-    public void SetUp()
-    {
-        if (Render.Backend == null!)
-            Render.Init(new SkiaRender());
-    }
 
     private static KanBanController<string> BuildController()
     {
