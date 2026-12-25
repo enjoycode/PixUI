@@ -480,6 +480,37 @@ public sealed class MarkdownEditorClipboardTest
 
         try
         {
+            await app.Window.Clipboard.WriteText("<div>html</div>");
+            app.Pump();
+            var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
+            app.Window.PointerDown(0, paragraph.Top + 8);
+            app.Window.KeyDown(Keys.End);
+            app.Pump();
+
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.V);
+            app.Pump();
+
+            // 粘贴未支持块（如 HTML 块）仍为空操作，文档不被修改
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            Assert.That(editor.Markdown, Is.EqualTo("Hello world"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task PasteQuoteBlockInsertsQuoteElement()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), "Hello world"),
+            width: 320,
+            height: 160);
+
+        try
+        {
             await app.Window.Clipboard.WriteText("> quoted");
             app.Pump();
             var paragraph = (MarkdownParagraphElement)editor!.Blocks[0];
@@ -490,9 +521,10 @@ public sealed class MarkdownEditorClipboardTest
             app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.V);
             app.Pump();
 
-            // 粘贴未支持块（如引用块）仍为空操作，文档不被修改
-            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
-            Assert.That(editor.Markdown, Is.EqualTo("Hello world"));
+            // 引用块现已支持：粘贴在光标后插入引用元素，原文档内容保留
+            Assert.That(editor.Blocks, Has.Count.EqualTo(2));
+            Assert.That(editor.Blocks[1], Is.InstanceOf<MarkdownQuoteBlockElement>());
+            Assert.That(editor.Markdown, Does.Contain("> quoted"));
         }
         finally
         {

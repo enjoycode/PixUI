@@ -29,9 +29,10 @@
 - [x] MarkdownParagraphElement（标题块 HeadingBlock 同样复用，按级别放大字号并加粗渲染）
 - [x] MarkdownTableBlockElement（单元格中的段落复用 MarkdownParagraphElement；列宽按 `Table.ColumnDefinitions.Width` 相对分配——要求所有列均为正值，否则等宽；单元格内容按列 `Alignment`（`:---`/`:---:`/`---:`）经段落 `TextAlign` 水平对齐，对齐偏移在段落排版内部生效，不改段落 `Left`）
 - [x] MarkdownListBlockElement（列表项与嵌套子列表中的段落复用 MarkdownParagraphElement）
+- [x] MarkdownQuoteBlockElement（引用块：左侧竖条 + 缩进内容区，引用内段落与标题复用 MarkdownParagraphElement、嵌套引用递归组合为引用元素；子树仅支持段落/标题/嵌套引用，含列表/代码围栏/表格等不支持子块时由工厂整体降级为占位元素）
 - [x] MarkdownCodeBlockElement（围栏代码块：内嵌 CodeEditSession 行内编辑，提供 Copy 按钮与 mermaid 预览切换；点击左上语言标签弹出语言选择菜单，选择后同步围栏语言并重建高亮）
 - [x] MarkdownThematicBreakElement（分隔线：自绘水平线，无可编辑段落，按整块选择与删除）
-- [x] MarkdownUnsupportedBlockElement（未支持块占位：工厂对未知顶层块类型的兜底，渲染「[块类型]暂未支持」警示底色占位，不再抛异常；文档内容与序列化保留）
+- [x] MarkdownUnsupportedBlockElement（未支持块占位：工厂对未知顶层块类型与含不支持子块引用块的兜底，渲染「[块类型]暂未支持」警示底色占位，不再抛异常；文档内容与序列化保留）
 
 ### 当前功能行为
 
@@ -43,7 +44,7 @@
 
 右键表格单元格段落会把光标定位到点击处并弹出表格上下文菜单（`MarkdownTableContextMenu`，Overlay Popup 锚定右键位置、底部放不下向上翻转、右缘超宽向左夹紧，点击菜单外或右键菜单内关闭）：在左/右侧插入列、在上方/下方插入行。插入列对每一行（含表头行）同步插入空单元格并插入列定义（复制相邻列的对齐与宽度，整表保持按比例分配列宽）；插入行新建非表头行；GFM 要求表头为第一行，光标在表头行时「在上方插入行」置灰。四项操作均为单个撤销事务（`RunTrackedEdit`）：AST 手术后重建表格块元素，光标还原到原单元格段落（以 `ParagraphBlock` 引用定位）；右键非表格目标不弹菜单。
 
-目前块工厂支持段落、标题、表格、围栏代码块、列表/任务列表和分隔线（thematic break），其余顶层块类型（如引用块 `QuoteBlock`、HTML 块）回退为 `MarkdownUnsupportedBlockElement` 占位渲染「[块类型]暂未支持」（不抛异常，文档内容与序列化保留）；表格单元格与列表项中的段落均复用 `MarkdownParagraphElement`，标题块（`HeadingBlock`）也复用段落元素并按级别放大字号加粗渲染。围栏代码块内嵌自包含的 `CodeEditSession` 进行编辑（行模型、虚拟滚动、自带独立撤销栈，不依赖 `PixUI.CodeEditor`），编辑内容会同步回 Markdig 文档；语法高亮由 TextMateSharp 提供（目前配置了 C#、JSON、JavaScript/TypeScript、Python、HTML、CSS 和 YAML）。代码块提供复制按钮；点击左上语言标签（未指定语言时显示 `text` 占位，带下拉箭头提示）弹出语言选择菜单（text/csharp/json/javascript/typescript/python/html/css/yaml/shell/mermaid），选择后写回围栏 Info 并重建语法高亮与语言标签，离开 mermaid 预览态时回退代码视图；再次点击语言标签或点击空白处关闭菜单；`mermaid` 代码块还提供预览切换，可通过 `IMarkdownCodePreviewRenderer` 注入独立渲染器。未提供渲染器或渲染失败时会显示错误说明。列表项支持所见即所得编辑：点击定位光标、拖动选择、文本输入/删除与跨块选择均可用；在列表项中按回车会拆分为新的列表项（任务列表项复制勾选框状态），Shift+回车则在同一列表项内追加第二个段落；在列表项开头按回退键与前一个列表项合并（空项直接删除；嵌套子列表的首项并入父项；列表仅剩一个空项时删除整个列表，光标移至前一顶层块最后一个可编辑段落末尾；其余情况下顶层列表首项按回退无效果）。任务列表项的勾选框支持点击切换完成状态（点击勾选框或列表项首行左侧的标记区域即可），状态即时写回 Markdown 文档；有序列表按项顺序显示编号。列表项内目前仅支持段落与嵌套子列表，遇到其他块类型会抛出异常。悬停时光标外观随命中目标变化：命中任务列表勾选框或代码块 Copy/Preview/语言标签时显示手形，文本区域及其余空白处保持 IBeam，移出编辑器后恢复箭头光标。
+目前块工厂支持段落、标题、表格、围栏代码块、列表/任务列表、引用块和分隔线（thematic break），其余顶层块类型（如 HTML 块，或含不支持子块的引用块）回退为 `MarkdownUnsupportedBlockElement` 占位渲染「[块类型]暂未支持」（不抛异常，文档内容与序列化保留）；表格单元格与列表项中的段落均复用 `MarkdownParagraphElement`，标题块（`HeadingBlock`）也复用段落元素并按级别放大字号加粗渲染。围栏代码块内嵌自包含的 `CodeEditSession` 进行编辑（行模型、虚拟滚动、自带独立撤销栈，不依赖 `PixUI.CodeEditor`），编辑内容会同步回 Markdig 文档；语法高亮由 TextMateSharp 提供（目前配置了 C#、JSON、JavaScript/TypeScript、Python、HTML、CSS 和 YAML）。代码块提供复制按钮；点击左上语言标签（未指定语言时显示 `text` 占位，带下拉箭头提示）弹出语言选择菜单（text/csharp/json/javascript/typescript/python/html/css/yaml/shell/mermaid），选择后写回围栏 Info 并重建语法高亮与语言标签，离开 mermaid 预览态时回退代码视图；再次点击语言标签或点击空白处关闭菜单；`mermaid` 代码块还提供预览切换，可通过 `IMarkdownCodePreviewRenderer` 注入独立渲染器。未提供渲染器或渲染失败时会显示错误说明。列表项支持所见即所得编辑：点击定位光标、拖动选择、文本输入/删除与跨块选择均可用；在列表项中按回车会拆分为新的列表项（任务列表项复制勾选框状态），Shift+回车则在同一列表项内追加第二个段落；在列表项开头按回退键与前一个列表项合并（空项直接删除；嵌套子列表的首项并入父项；列表仅剩一个空项时删除整个列表，光标移至前一顶层块最后一个可编辑段落末尾；其余情况下顶层列表首项按回退无效果）。任务列表项的勾选框支持点击切换完成状态（点击勾选框或列表项首行左侧的标记区域即可），状态即时写回 Markdown 文档；有序列表按项顺序显示编号。列表项内目前仅支持段落与嵌套子列表，遇到其他块类型会抛出异常。引用块内目前仅支持段落、标题与嵌套引用（含其他子块时整块降级为占位）：引用内按回车在同一引用中拆出新段落，段首回退与容器内前一 paragraph 合并（无前兄弟段落时无效果），Ctrl+Home/End 跳到引用容器首/尾段落，点击左侧竖条与空白区按整块选择。悬停时光标外观随命中目标变化：命中任务列表勾选框或代码块 Copy/Preview/语言标签时显示手形，文本区域及其余空白处保持 IBeam，移出编辑器后恢复箭头光标。
 
 Undo/Redo 参考 `PixUI.CodeEditor` 的 UndoStack 机制：每次编辑事务（文本输入、前进/后退删除、段落拆分/合并、块插入、格式切换、任务列表勾选、跨块删除）记录一个复合快照操作（顶层块结构、容器子块、段落 runs、光标），`Ctrl+Z`/`Ctrl+Y`（macOS 为 `Cmd+Z`/`Cmd+Y`）触发撤销/重做，重做另支持 `Ctrl/Cmd+Shift+Z`；代码块内的文字编辑由 `CodeEditSession` 自带的撤销栈处理，不纳入外层历史；设置 `Markdown` 属性整体替换文档会清空撤销历史。
 
@@ -94,7 +95,7 @@ PixUI.MarkdownEditor/
 - 设计要求（见「功能规格」）：块级元素封装 Markdig `Block`，自绘 + 自命中，**不继承 Widget**（大文档性能）
 - `MarkdownEditor.VisitChildren` 为空实现；块由 `_blocks`（`List<MarkdownBlockElement>`）手工管理，与 `_document`（Markdig `MarkdownDocument`）的顶层块按引用一一对应
 - 基类 `MarkdownBlockElement`：`Block/Width/Height/Top` + 抽象 `Layout/Paint/HitTest/Dispose`；虚方法为容器协作钩子——`GetEditableParagraphs`、`PaintOverlay`、`InsertParagraphAfter/InsertParagraphInContainer`、`MergeParagraphIntoPrevious`、`IsTrailingEmptyItem`、`RemoveTrailingEmptyItem`、`GetParagraphsInContainer`（新增钩子必须保留基类默认实现）
-- 工厂 `MarkdownBlockElementFactory.Create`：`ParagraphBlock`/`HeadingBlock` → `MarkdownParagraphElement`（标题带 `headingLevel` 参数复用段落渲染）、`FencedCodeBlock` → 代码、`Table` → 表格、`ListBlock` → 列表；**不支持的类型抛 `NotSupportedException`**（粘贴空操作、列表项内容校验依赖它）
+- 工厂 `MarkdownBlockElementFactory.Create`：`ParagraphBlock`/`HeadingBlock` → `MarkdownParagraphElement`（标题带 `headingLevel` 参数复用段落渲染）、`FencedCodeBlock` → 代码、`Table` → 表格、`ListBlock` → 列表、`QuoteBlock` → 引用（`IsSupported` 递归校验子树全为段落/标题/嵌套引用，否则整块降级为占位）；未知顶层块类型回退 `MarkdownUnsupportedBlockElement` 占位（不抛异常；列表项内容校验仍抛 `NotSupportedException`，粘贴空操作依赖它）
 - `MarkdownHitTestResult`（struct）：块 + 块内局部坐标 + `Target`（段落元素 / `MarkdownTaskCheckboxTarget` / `MarkdownCodeBlockAction`）；`HoverCursor` 按 Target 映射（勾选框与 Copy/Preview 按钮 → 手形，其余 → null，编辑器默认 IBeam）
 - `MarkdownEditor.HitTestBlock(x, y)`：逆序遍历块，`block.HitTest(x, y - block.Top)`
 - `FindTopLevelBlock` 走段落→顶层块属主缓存（`_paragraphOwners`；顶层块增删/重建时整体失效，未命中回退线性查找并回填，容器内新建段落无需失效）

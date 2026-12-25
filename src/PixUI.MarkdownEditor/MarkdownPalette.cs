@@ -39,6 +39,11 @@ public static class MarkdownPalette
     /// <summary>已勾选任务框对勾颜色</summary>
     public static Color CheckboxCheckMark { get; set; } = new(0xFF333333);
 
+    // ==== 引用块 ====
+
+    /// <summary>引用块左侧竖条颜色</summary>
+    public static Color QuoteBar { get; set; } = new(0xFFAAAAAA);
+
     // ==== 分隔线 ====
 
     /// <summary>分隔线（thematic break）水平线颜色</summary>

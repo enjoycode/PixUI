@@ -639,7 +639,7 @@ public sealed class MarkdownEditorTest
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
-            () => editor = new MarkdownEditor(new MarkdownEditorController(), "before\n\n> quoted\n\nafter"),
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), "before\n\n<div>html</div>\n\nafter"),
             width: 320,
             height: 200);
 
@@ -653,7 +653,7 @@ public sealed class MarkdownEditorTest
                 Assert.That(picture.CullRect.Width, Is.EqualTo(320));
 
             // 占位仅影响渲染，文档内容与序列化保留
-            Assert.That(editor.Markdown, Does.Contain("quoted"));
+            Assert.That(editor.Markdown, Does.Contain("html"));
         }
         finally
         {
