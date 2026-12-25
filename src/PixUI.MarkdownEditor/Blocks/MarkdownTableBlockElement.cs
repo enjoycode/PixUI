@@ -55,7 +55,7 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
                 {
                     paragraph.TextAlign = align;
                     paragraph.Layout(innerWidth);
-                    paragraph.Left = _columnOffsets[column] + CellPadding;
+                    paragraph.Left = Left + _columnOffsets[column] + CellPadding;
                     paragraph.Top = Top + rowTop + CellPadding + contentHeight;
                     contentHeight += paragraph.Height + ParagraphSpacing;
                 }

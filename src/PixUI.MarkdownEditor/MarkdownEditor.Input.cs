@@ -33,7 +33,8 @@ public sealed partial class MarkdownEditor
             return;
         }
 
-        _insertAnchorBlock = hitResult.Block.Block;
+        // 命中元素可能是嵌套子元素（如引用内列表），插入锚点取顶层属主
+        _insertAnchorBlock = hitResult.Owner.Block;
         if (hitResult.Block is MarkdownCodeBlockElement codeBlock &&
             hitResult.Target is MarkdownCodeBlockAction action)
         {
@@ -66,7 +67,7 @@ public sealed partial class MarkdownEditor
             {
                 checkbox.Paragraph.ToggleTaskChecked();
                 return true;
-            }, [hitResult.Block.Block]);
+            }, [hitResult.Owner.Block]);
             Repaint();
             return;
         }
@@ -96,7 +97,7 @@ public sealed partial class MarkdownEditor
         }
         else
         {
-            SelectionManager.BeginBlockSelection(hitResult.Block, e.Y + ScrollOffsetY);
+            SelectionManager.BeginBlockSelection(hitResult.Owner, e.Y + ScrollOffsetY);
         }
     }
 
@@ -133,7 +134,7 @@ public sealed partial class MarkdownEditor
         if (paragraph != null)
             SelectionManager.UpdateSelectionOnParagraph(paragraph, hitResult.X, hitResult.Y);
         else
-            SelectionManager.UpdateSelectionOnBlock(hitResult.Block, e.Y + ScrollOffsetY);
+            SelectionManager.UpdateSelectionOnBlock(hitResult.Owner, e.Y + ScrollOffsetY);
     }
 
     private void OnPointerUp(PointerEvent e)

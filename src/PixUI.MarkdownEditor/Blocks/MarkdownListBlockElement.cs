@@ -298,7 +298,7 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
             foreach (var paragraph in item.Paragraphs)
             {
                 paragraph.Layout(contentWidth);
-                paragraph.Left = indent + MarkerWidth;
+                paragraph.Left = Left + indent + MarkerWidth;
                 paragraph.Top = Top + paragraphY;
                 paragraphY += paragraph.Height + ParagraphSpacing;
             }

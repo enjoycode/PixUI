@@ -15,9 +15,13 @@ public abstract class MarkdownBlockElement : IDisposable
     public float Height { get; protected set; }
     public float Top { get; internal set; }
 
+    /// <summary>元素在编辑器坐标系中的左偏移（由上属容器或编辑器写入；顶层元素恒为 0）</summary>
+    public float Left { get; internal set; }
+
     // ==== 坐标约定 ====
     // 顶层块的 Top 由编辑器 OnLayout 写入（编辑器坐标系）；
-    // 容器块（表格/列表）内的子段落 Left/Top 统一由属主 Layout 写为**编辑器坐标系**（含属主块偏移），
+    // 容器块（表格/列表/引用子元素）内的子段落 Left/Top 统一由属主 Layout 写为**编辑器坐标系**（含属主块偏移；
+    // 属主自身的 Left/Top 由其上属容器或编辑器写入，顶层元素 Left 恒为 0），
     // 与顶层段落自身的位置语义一致。由于编辑器绘制/叠加层绘制前已把画布平移到位移 (0, block.Top) 的
     // 块坐标系，子类绘制或命中子段落时必须经本基类下方三个方法统一换算，禁止自行散落 "- Top" 运算。
 
@@ -25,7 +29,7 @@ public abstract class MarkdownBlockElement : IDisposable
     protected void PaintParagraph(ICanvas canvas, MarkdownParagraphElement paragraph)
     {
         canvas.Save();
-        canvas.Translate(paragraph.Left, paragraph.Top - Top);
+        canvas.Translate(paragraph.Left - Left, paragraph.Top - Top);
         paragraph.Paint(canvas);
         canvas.Restore();
     }
@@ -35,7 +39,7 @@ public abstract class MarkdownBlockElement : IDisposable
         ICanvas canvas, MarkdownParagraphElement paragraph, MarkdownParagraphElement? activeParagraph, bool hasFocus)
     {
         canvas.Save();
-        canvas.Translate(paragraph.Left, paragraph.Top - Top);
+        canvas.Translate(paragraph.Left - Left, paragraph.Top - Top);
         paragraph.PaintOverlay(canvas, activeParagraph, hasFocus);
         canvas.Restore();
     }
@@ -43,7 +47,7 @@ public abstract class MarkdownBlockElement : IDisposable
     /// <summary>以本块局部坐标命中子段落，命中结果回填为段落局部坐标（HitTest 入参约定一致）</summary>
     protected MarkdownHitTestResult? HitTestParagraph(MarkdownParagraphElement paragraph, float x, float y)
     {
-        var hit = paragraph.HitTest(x - paragraph.Left, y - (paragraph.Top - Top));
+        var hit = paragraph.HitTest(x - (paragraph.Left - Left), y - (paragraph.Top - Top));
         return hit.HasValue ? new MarkdownHitTestResult(this, hit.Value.X, hit.Value.Y, paragraph) : null;
     }
 
@@ -81,18 +85,23 @@ public abstract class MarkdownBlockElement : IDisposable
 
 public readonly struct MarkdownHitTestResult
 {
-    public MarkdownHitTestResult(MarkdownBlockElement block, float x, float y, object? target = null)
+    public MarkdownHitTestResult(MarkdownBlockElement block, float x, float y, object? target = null,
+        MarkdownBlockElement? owner = null)
     {
         Block = block;
         X = x;
         Y = y;
         Target = target;
+        Owner = owner ?? block;
     }
 
     public MarkdownBlockElement Block { get; }
     public float X { get; }
     public float Y { get; }
     public object? Target { get; }
+
+    /// <summary>命中元素所属的顶层属主元素（编辑器块列表中的元素）；默认为命中元素自身，容器元素回传嵌套命中时盖章</summary>
+    public MarkdownBlockElement Owner { get; }
 
     public Cursor? HoverCursor(IPlatformCursors cursors) => Target switch
     {
