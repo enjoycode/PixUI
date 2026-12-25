@@ -199,7 +199,10 @@ public sealed class MarkdownSelectionManager
         _preferredCaretX = null;
         SetActiveParagraph(null);
         var after = y >= block.Top + block.Height / 2;
-        _selectionAnchor = _selectionFocus = new SelectionPoint(block, null, 0, after);
+        // 命中元素可能是嵌套原子块（如引用内分隔线）：端点记录顶层属主 + 嵌套目标
+        var topLevel = _editor.ResolveTopLevelElement(block);
+        _selectionAnchor = _selectionFocus = new SelectionPoint(topLevel, null, 0, after,
+            ReferenceEquals(topLevel, block) ? null : block);
         _isSelecting = true;
     }
 
@@ -229,11 +232,13 @@ public sealed class MarkdownSelectionManager
     internal void UpdateSelectionOnBlock(MarkdownBlockElement block, float y)
     {
         if (!_isSelecting || _selectionAnchor is not { } anchor) return;
-        var blockIndex = _editor.IndexOfBlock(block);
+        var topLevel = _editor.ResolveTopLevelElement(block);
+        var blockIndex = _editor.IndexOfBlock(topLevel);
         var anchorIndex = _editor.IndexOfBlock(anchor.Block);
         var after = blockIndex > anchorIndex ||
                     (blockIndex == anchorIndex && y >= block.Top + block.Height / 2);
-        var focus = new SelectionPoint(block, null, 0, after);
+        var focus = new SelectionPoint(topLevel, null, 0, after,
+            ReferenceEquals(topLevel, block) ? null : block);
         _selectionFocus = focus;
         ApplyCrossBlockSelection(anchor, focus);
         _editor.RepaintSelectionOverlay();
@@ -298,13 +303,14 @@ public sealed class MarkdownSelectionManager
             }
             else if (anchor.Paragraph != null)
             {
-                start = new SelectionPoint(anchor.Block, null, 0, false);
-                end = new SelectionPoint(anchor.Block, null, 0, true);
+                // 保留段落锚点与焦点端的嵌套原子目标（如引用内段落 + 引用内分隔线）
+                start = anchor;
+                end = new SelectionPoint(focus.Block, null, 0, true, focus.AtomicBlock);
             }
             else if (focus.Paragraph != null)
             {
-                start = new SelectionPoint(anchor.Block, null, 0, false);
-                end = new SelectionPoint(anchor.Block, null, 0, true);
+                start = new SelectionPoint(anchor.Block, null, 0, false, anchor.AtomicBlock);
+                end = focus;
             }
             else if (anchor.AfterBlock != focus.AfterBlock)
             {
@@ -338,18 +344,20 @@ public sealed class MarkdownSelectionManager
         var selectedBlocks = new HashSet<MarkdownBlockElement>();
         if (startIndex == endIndex)
         {
-            if (start.Paragraph == null && !start.AfterBlock &&
-                end.Paragraph == null && end.AfterBlock)
-                selectedBlocks.Add(start.Block);
+            // 同一顶层块内：两端各自独立加入目标（嵌套原子块可单独成选区；顶层时 TargetBlock 即块自身）
+            if (start.Paragraph == null && !start.AfterBlock)
+                selectedBlocks.Add(start.TargetBlock);
+            if (end.Paragraph == null && end.AfterBlock)
+                selectedBlocks.Add(end.TargetBlock);
         }
         else
         {
             for (var index = startIndex + 1; index < endIndex; index++)
                 selectedBlocks.Add(_editor.Blocks[index]);
             if (start.Paragraph == null && !start.AfterBlock)
-                selectedBlocks.Add(start.Block);
+                selectedBlocks.Add(start.TargetBlock);
             if (end.Paragraph == null && end.AfterBlock)
-                selectedBlocks.Add(end.Block);
+                selectedBlocks.Add(end.TargetBlock);
         }
 
         var paragraphRanges = new Dictionary<MarkdownParagraphElement, (int Start, int End)>();
@@ -430,7 +438,7 @@ public sealed class MarkdownSelectionManager
             return point;
 
         var blockIndex = _editor.IndexOfBlock(point.Block);
-        return new SelectionPoint(point.Block, null, 0, blockIndex > otherBlockIndex);
+        return new SelectionPoint(point.Block, null, 0, blockIndex > otherBlockIndex, point.AtomicBlock);
     }
 
     private void SetActiveParagraphForSelection(MarkdownParagraphElement? paragraph)
@@ -759,7 +767,12 @@ internal readonly record struct SelectionPoint(
     MarkdownBlockElement Block,
     MarkdownParagraphElement? Paragraph,
     int Position,
-    bool AfterBlock);
+    bool AfterBlock,
+    MarkdownBlockElement? AtomicBlock = null)
+{
+    /// <summary>选区端点实际指向的块元素：嵌套原子块自身，或无嵌套时的顶层元素</summary>
+    internal MarkdownBlockElement TargetBlock => AtomicBlock ?? Block;
+}
 
 internal sealed record MarkdownCrossBlockSelection(
     int StartBlockIndex,

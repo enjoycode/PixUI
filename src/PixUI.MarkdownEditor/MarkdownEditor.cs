@@ -281,11 +281,18 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
 
     internal int IndexOfBlock(MarkdownBlockElement block) => _blocks.IndexOf(block);
 
+    /// <summary>解析任意（可能嵌套的）块元素所属的顶层元素：在块列表中即自身，否则经 AST 子树定位顶层属主</summary>
+    internal MarkdownBlockElement ResolveTopLevelElement(MarkdownBlockElement element)
+    {
+        if (_blocks.Contains(element)) return element;
+        return FindTopLevelElementBySubtree(element.Block) ?? element;
+    }
+
     internal void PaintBlockSelectionOverlay(ICanvas canvas, MarkdownBlockElement block)
     {
         canvas.Save();
         canvas.Translate(0, block.Top);
-        canvas.DrawRect(Rect.FromLTWH(0, 0, block.Width, block.Height),
+        canvas.DrawRect(Rect.FromLTWH(block.Left, 0, block.Width, block.Height),
             global::PixUI.Paint.Shared(MarkdownPalette.SelectionBackground));
         canvas.Restore();
     }

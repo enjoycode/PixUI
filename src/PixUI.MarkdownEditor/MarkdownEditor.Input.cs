@@ -97,7 +97,7 @@ public sealed partial class MarkdownEditor
         }
         else
         {
-            SelectionManager.BeginBlockSelection(hitResult.Owner, e.Y + ScrollOffsetY);
+            SelectionManager.BeginBlockSelection(hitResult.Block, e.Y + ScrollOffsetY);
         }
     }
 
@@ -134,7 +134,7 @@ public sealed partial class MarkdownEditor
         if (paragraph != null)
             SelectionManager.UpdateSelectionOnParagraph(paragraph, hitResult.X, hitResult.Y);
         else
-            SelectionManager.UpdateSelectionOnBlock(hitResult.Owner, e.Y + ScrollOffsetY);
+            SelectionManager.UpdateSelectionOnBlock(hitResult.Block, e.Y + ScrollOffsetY);
     }
 
     private void OnPointerUp(PointerEvent e)

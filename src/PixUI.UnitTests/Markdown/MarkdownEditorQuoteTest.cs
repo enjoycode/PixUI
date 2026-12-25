@@ -606,6 +606,205 @@ public sealed class MarkdownEditorQuoteTest
     }
 
     [Test]
+    public void NestedThematicBreakSelectionDeletesOnlyThatBlock()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                > text
+                >
+                > ---
+                >
+                > tail
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var quote = (MarkdownQuoteBlockElement)editor!.Blocks[0];
+            Assert.That(quote.ChildElements, Has.Count.EqualTo(3));
+            var paragraphs = quote.GetEditableParagraphs().ToArray();
+            Assert.That(paragraphs, Has.Length.EqualTo(2));
+            var thematicBreak = (MarkdownThematicBreakElement)quote.ChildElements[1];
+
+            // 段落锚点 + 嵌套分隔线焦点：跨块选区可单独覆盖引用内原子块
+            var anchor = editor.LocalToWindow(paragraphs[0].Left + 5, paragraphs[0].Top + 8);
+            app.Window.PointerDown(anchor.X, anchor.Y);
+            var focus = editor.LocalToWindow(thematicBreak.Left + 5, thematicBreak.Top + 8);
+            app.Window.MovePointer(focus.X, focus.Y, PointerButtons.Left);
+            Assert.That(editor.SelectionManager.HasSelection, Is.True);
+            app.Window.PointerUp(focus.X, focus.Y);
+            app.Window.KeyDown(Keys.Delete);
+            app.Pump();
+
+            // 仅分隔线子块被移除：引用仍在顶层，其余子块均为段落且尾段保留
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            var quoteAfterDelete = (MarkdownQuoteBlockElement)editor.Blocks[0];
+            Assert.That(quoteAfterDelete.ChildElements.All(child => child is MarkdownParagraphElement), Is.True);
+            Assert.That(quoteAfterDelete.ChildElements, Has.Count.EqualTo(2));
+            var paragraphsAfterDelete = quoteAfterDelete.GetEditableParagraphs().ToArray();
+            Assert.That(paragraphsAfterDelete[^1].Text, Is.EqualTo("tail"));
+
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Z);
+            app.Pump();
+            var quoteAfterUndo = (MarkdownQuoteBlockElement)editor.Blocks[0];
+            Assert.That(quoteAfterUndo.ChildElements, Has.Count.EqualTo(3));
+            Assert.That(quoteAfterUndo.ChildElements[1], Is.InstanceOf<MarkdownThematicBreakElement>());
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void NestedCodeBlockSelectionDeletesOnlyThatBlock()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                > note
+                >
+                > ```text
+                > c
+                > ```
+                """),
+            width: 320,
+            height: 240);
+
+        try
+        {
+            app.Pump();
+            var quote = (MarkdownQuoteBlockElement)editor!.Blocks[0];
+            Assert.That(quote.ChildElements, Has.Count.EqualTo(2));
+            var paragraph = quote.GetEditableParagraphs().Single();
+            var code = (MarkdownCodeBlockElement)quote.ChildElements[1];
+
+            var anchor = editor.LocalToWindow(paragraph.Left + 5, paragraph.Top + 8);
+            app.Window.PointerDown(anchor.X, anchor.Y);
+            // 落在代码块标题区中部（HeaderHeight 之上）按原子块命中，不进入代码编辑
+            var focus = editor.LocalToWindow(code.Left + code.Width / 2,
+                code.Top + MarkdownCodeBlockElement.HeaderHeight / 2);
+            app.Window.MovePointer(focus.X, focus.Y, PointerButtons.Left);
+            Assert.That(editor.SelectionManager.HasSelection, Is.True);
+            app.Window.PointerUp(focus.X, focus.Y);
+            app.Window.KeyDown(Keys.Delete);
+            app.Pump();
+
+            var quoteAfterDelete = (MarkdownQuoteBlockElement)editor.Blocks[0];
+            Assert.That(quoteAfterDelete.ChildElements, Has.Count.EqualTo(1));
+            Assert.That(quoteAfterDelete.ChildElements[0], Is.InstanceOf<MarkdownParagraphElement>());
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void QuoteCrossContainerSelectionDeleteMergesAll()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                > alpha
+                >
+                > - one
+                > - two
+                >
+                > beta
+                """),
+            width: 320,
+            height: 240);
+
+        try
+        {
+            app.Pump();
+            var quote = (MarkdownQuoteBlockElement)editor!.Blocks[0];
+            Assert.That(quote.ChildElements, Has.Count.EqualTo(3));
+            var paragraphs = quote.GetEditableParagraphs().ToArray();
+            Assert.That(paragraphs, Has.Length.EqualTo(4));
+            var beta = paragraphs[3];
+            Assert.That(beta.Text, Is.EqualTo("beta"));
+
+            // 点击段落左缘使锚点光标落在 0：选区覆盖 alpha 全文并途经列表与 beta
+            var anchor = editor.LocalToWindow(paragraphs[0].Left + 2, paragraphs[0].Top + 8);
+            app.Window.PointerDown(anchor.X, anchor.Y);
+            var focus = editor.LocalToWindow(beta.Left + 2, beta.Top + 8);
+            app.Window.MovePointer(focus.X, focus.Y, PointerButtons.Left);
+            Assert.That(editor.SelectionManager.HasSelection, Is.True);
+            app.Window.PointerUp(focus.X, focus.Y);
+            app.Window.KeyDown(Keys.Delete);
+            app.Pump();
+
+            // 同一引用内跨容器合并：列表项按序抽出并入锚点段落，清空的列表级联移除
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            var quoteAfterDelete = (MarkdownQuoteBlockElement)editor.Blocks[0];
+            Assert.That(quoteAfterDelete.ChildElements, Has.Count.EqualTo(1));
+            var merged = quoteAfterDelete.GetEditableParagraphs().ToArray();
+            Assert.That(merged, Has.Length.EqualTo(1));
+            Assert.That(merged[0].Text, Is.EqualTo("onetwobeta"));
+
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Z);
+            app.Pump();
+            var quoteAfterUndo = (MarkdownQuoteBlockElement)editor.Blocks[0];
+            Assert.That(quoteAfterUndo.ChildElements, Has.Count.EqualTo(3));
+            Assert.That(quoteAfterUndo.GetEditableParagraphs().Count(), Is.EqualTo(4));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void QuoteDirectParagraphBackspaceMergesIntoListLastItem()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                > - one
+                >
+                > beta
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var quote = (MarkdownQuoteBlockElement)editor!.Blocks[0];
+            Assert.That(quote.ChildElements, Has.Count.EqualTo(2));
+            var paragraphs = quote.GetEditableParagraphs().ToArray();
+            Assert.That(paragraphs, Has.Length.EqualTo(2));
+            var beta = paragraphs[1];
+            Assert.That(beta.Text, Is.EqualTo("beta"));
+
+            var caret = editor.LocalToWindow(beta.Left + 5, beta.Top + 8);
+            app.Window.PointerDown(caret.X, caret.Y);
+            app.Window.KeyDown(Keys.Home);
+            app.Window.KeyDown(Keys.Back);
+            app.Pump();
+
+            // 直接段落段首回退：并入前一容器子级（列表）的末段，列表项文本变为 onebeta
+            var merged = quote.GetEditableParagraphs().ToArray();
+            Assert.That(merged, Has.Length.EqualTo(1));
+            Assert.That(merged[0].Text, Is.EqualTo("onebeta"));
+            Assert.That(editor.Markdown, Does.Contain("- onebeta"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
     public void ControlHomeMovesToFirstParagraphInQuoteContainer()
     {
         MarkdownEditor? editor = null;

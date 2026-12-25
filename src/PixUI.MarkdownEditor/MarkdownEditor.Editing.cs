@@ -352,6 +352,8 @@ public sealed partial class MarkdownEditor
             }
         }
 
+        // 属主重建后嵌套端点段落可能已被替换：经 AST 节点重映射到新元素，避免把已释放的旧元素留作活动段落
+        activeParagraph = FindParagraphByBlock(activeParagraph.Block) ?? activeParagraph;
         SelectionManager.CompleteCrossBlockDeletion(activeParagraph);
         _insertAnchorBlock = activeParagraph.Block;
         return true;
@@ -359,11 +361,28 @@ public sealed partial class MarkdownEditor
 
     private void RemoveSelectedBlocks(IReadOnlyCollection<MarkdownBlockElement> blocks)
     {
+        var rebuiltOwners = new List<MarkdownBlockElement>();
         foreach (var block in blocks)
         {
             var index = _blocks.IndexOf(block);
             if (index >= 0)
+            {
                 RemoveTopLevelBlockAt(index);
+                continue;
+            }
+
+            // 嵌套子元素（如引用内分隔线）：从属主 AST 摘除，汇总后统一重建属主
+            if (ReferenceEquals(block, _activeCodeBlock)) _activeCodeBlock = null;
+            if (FindTopLevelElementBySubtree(block.Block) is MarkdownQuoteBlockElement owner &&
+                owner.RemoveChildElement(block) && !rebuiltOwners.Contains(owner))
+                rebuiltOwners.Add(owner);
+        }
+
+        foreach (var owner in rebuiltOwners)
+        {
+            var index = _blocks.IndexOf(owner);
+            if (index >= 0)
+                RecreateBlockElementAt(index);
         }
     }
 

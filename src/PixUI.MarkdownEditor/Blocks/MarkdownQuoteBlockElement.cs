@@ -166,19 +166,132 @@ internal sealed class MarkdownQuoteBlockElement : MarkdownBlockElement
         return base.InsertParagraphInContainer(paragraph, insertedParagraph);
     }
 
-    /// <summary>段首回退：直接段落子级与容器内前一 paragraph 合并；容器子级委托属主子元素（列表项合并/嵌套引用）；无可合并前驱返回 null</summary>
+    /// <summary>
+    /// 段首回退：直接段落子级与容器内前一 paragraph 合并；容器子级先委托属主子元素容器内合并（列表项合并/嵌套引用），
+    /// 容器内无法合并时跨容器合并：把段落抽出并并入前一子元素的末段（清空的容器级联移除，不跨表格合并）
+    /// </summary>
     public override MarkdownParagraphElement? MergeParagraphIntoPrevious(MarkdownParagraphElement paragraph)
     {
         var index = IndexOfChild(paragraph);
-        if (index > 0 && _children[index - 1] is MarkdownParagraphElement previous)
+        if (index >= 0)
         {
-            previous.AppendParagraph(paragraph);
-            _quote.Remove(paragraph.Block);
-            _children.RemoveAt(index);
-            return previous;
+            if (index == 0) return null;
+            if (_children[index - 1] is MarkdownParagraphElement previous)
+            {
+                previous.AppendParagraph(paragraph);
+                _quote.Remove(paragraph.Block);
+                _children.RemoveAt(index);
+                return previous;
+            }
+
+            // 前一子级为容器：并入其末段
+            return MergeIntoChildEnd(_children[index - 1], paragraph, null);
         }
 
-        return FindOwnerChild(paragraph)?.MergeParagraphIntoPrevious(paragraph);
+        var owner = FindOwnerChild(paragraph);
+        if (owner == null) return null;
+
+        // 容器内合并优先（列表项合并/嵌套引用递归）
+        if (owner.MergeParagraphIntoPrevious(paragraph) is { } merged)
+            return merged;
+
+        // 跨容器：把段落从属主抽出，并入前一子元素的末段
+        var ownerIndex = _children.IndexOf(owner);
+        return ownerIndex > 0 ? MergeIntoChildEnd(_children[ownerIndex - 1], paragraph, owner) : null;
+    }
+
+    private MarkdownParagraphElement? MergeIntoChildEnd(
+        MarkdownBlockElement previousChild, MarkdownParagraphElement paragraph, MarkdownBlockElement? extractingOwner)
+    {
+        // 不跨表格边界合并（与顶层行为一致）
+        if (previousChild is MarkdownTableBlockElement) return null;
+
+        var target = previousChild is MarkdownParagraphElement direct
+            ? direct
+            : previousChild.GetEditableParagraphs().LastOrDefault();
+        if (target == null) return null;
+
+        if (extractingOwner != null)
+        {
+            // 从属主容器抽出段落（清空的容器级联移除），抽出失败不合并
+            if (!ExtractParagraphFromChildren(paragraph)) return null;
+        }
+        else
+        {
+            var index = IndexOfChild(paragraph);
+            if (index < 0) return null;
+            _quote.Remove(paragraph.Block);
+            _children.RemoveAt(index);
+        }
+
+        target.AppendParagraph(paragraph);
+        return target;
+    }
+
+    /// <summary>从子元素容器（列表/嵌套引用）中递归抽出段落，级联移除被清空的本引用子元素；未找到返回 false</summary>
+    private bool ExtractParagraphFromChildren(MarkdownParagraphElement paragraph)
+    {
+        foreach (var child in _children)
+        {
+            switch (child)
+            {
+                case MarkdownQuoteBlockElement nested:
+                    if (nested.ExtractParagraph(paragraph, out var nestedEmptied))
+                    {
+                        if (nestedEmptied) RemoveChildElement(nested);
+                        return true;
+                    }
+                    break;
+                case MarkdownListBlockElement list:
+                    if (list.ExtractParagraph(paragraph, out var listEmptied))
+                    {
+                        if (listEmptied) RemoveChildElement(list);
+                        return true;
+                    }
+                    break;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>递归抽出本子树中的段落；本子树被抽空时返回 quoteEmptied=true 供上层移除</summary>
+    internal bool ExtractParagraph(MarkdownParagraphElement paragraph, out bool quoteEmptied)
+    {
+        var directIndex = IndexOfChild(paragraph);
+        if (directIndex >= 0)
+        {
+            _quote.Remove(paragraph.Block);
+            _children.RemoveAt(directIndex);
+            quoteEmptied = _children.Count == 0;
+            return true;
+        }
+
+        foreach (var child in _children)
+        {
+            switch (child)
+            {
+                case MarkdownQuoteBlockElement nested:
+                    if (nested.ExtractParagraph(paragraph, out var nestedEmptied))
+                    {
+                        if (nestedEmptied) RemoveChildElement(nested);
+                        quoteEmptied = _children.Count == 0;
+                        return true;
+                    }
+                    break;
+                case MarkdownListBlockElement list:
+                    if (list.ExtractParagraph(paragraph, out var listEmptied))
+                    {
+                        if (listEmptied) RemoveChildElement(list);
+                        quoteEmptied = _children.Count == 0;
+                        return true;
+                    }
+                    break;
+            }
+        }
+
+        quoteEmptied = false;
+        return false;
     }
 
     public override bool IsTrailingEmptyItem(MarkdownParagraphElement paragraph)
@@ -226,6 +339,17 @@ internal sealed class MarkdownQuoteBlockElement : MarkdownBlockElement
 
         // 直接段落子级：返回引用容器内全部段落（Ctrl+Home/End 跳到引用首/尾段落）
         return GetEditableParagraphs().ToList();
+    }
+
+    /// <summary>移除子元素及其对应 AST 子块（嵌套原子块删除/跨容器merge 级联），非本子元素时返回 false</summary>
+    internal bool RemoveChildElement(MarkdownBlockElement child)
+    {
+        var index = _children.IndexOf(child);
+        if (index < 0) return false;
+
+        _quote.Remove(_children[index].Block);
+        _children.RemoveAt(index);
+        return true;
     }
 
     /// <summary>在指定子块之前/之后插入新段落元素（引用容器内），保持 AST 与子元素一一对应</summary>

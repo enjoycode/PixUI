@@ -198,6 +198,47 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
         return (newParagraph, false);
     }
 
+    /// <summary>
+    /// 从列表项中抽出段落：从项内移除并级联移除被清空的项；所属列表被抽空时，
+    /// 嵌套列表直接从父项移除，顶层列表以 listEmptied=true 返回供上层容器移除
+    /// </summary>
+    internal bool ExtractParagraph(MarkdownParagraphElement paragraph, out bool listEmptied)
+    {
+        foreach (var (item, ownerList) in EnumerateItemsWithOwner(_rootLayout))
+        {
+            if (!item.Paragraphs.Contains(paragraph)) continue;
+
+            var paragraphIndex = item.Paragraphs.IndexOf(paragraph);
+            item.Block.Remove(paragraph.Block);
+            item.Paragraphs.RemoveAt(paragraphIndex);
+
+            if (item.Paragraphs.Count == 0 && item.NestedList == null)
+            {
+                ownerList.Block.Remove(item.Block);
+                ownerList.Items.Remove(item);
+            }
+
+            listEmptied = false;
+            if (ownerList.Items.Count == 0)
+            {
+                if (ownerList.ParentItem is { } parentItem)
+                {
+                    parentItem.Block.Remove(ownerList.Block);
+                    parentItem.NestedList = null;
+                }
+                else
+                {
+                    listEmptied = true;
+                }
+            }
+
+            return true;
+        }
+
+        listEmptied = false;
+        return false;
+    }
+
     internal bool IsSoleEmptyTopLevelItem(MarkdownParagraphElement paragraph)
     {
         var (item, list) = FindItemAndList(_rootLayout, paragraph);
