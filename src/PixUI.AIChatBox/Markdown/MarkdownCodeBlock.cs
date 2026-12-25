@@ -178,7 +178,8 @@ internal sealed class MarkdownCodeBlock : MarkdownBlock
     {
         var background = ChatBoxTheme.CodeBlockBackgroundColor;
 
-        var rect = Rect.FromLTWH(Padding, Padding, controller.Width - DoublePadding, Height - DoublePadding);
+        // 背景/边框/裁剪用布局宽度：嵌套上下文（引用/列表内）跟随子块宽度
+        var rect = Rect.FromLTWH(Padding, Padding, _availableWidth - DoublePadding, Height - DoublePadding);
         canvas.Save();
         canvas.ClipRect(rect);
 
