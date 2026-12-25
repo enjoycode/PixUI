@@ -120,14 +120,9 @@ public abstract partial class InputBase<TEditor> : Widget, ISizable where TEdito
         var height = maxSize.Height;
         var padding = Padding;
 
-        // 扣除padding的宽高
-        var lw = width - padding.Horizontal;
-        var lh = height - padding.Vertical;
-        if (lw <= 0 || lh <= 0)
-        {
-            SetLayoutSize(width, height);
-            return;
-        }
+        // 扣除padding的宽高(不小于0，避免向子级传递负约束)
+        var lw = Math.Max(0, width - padding.Horizontal);
+        var lh = Math.Max(0, height - padding.Vertical);
 
         // 布局计算子组件
         if (_prefix != null)
@@ -150,7 +145,7 @@ public abstract partial class InputBase<TEditor> : Widget, ISizable where TEdito
         _suffix?.SetLayoutLocation(width - padding.Right - _suffix.W, (maxChildHeight - _suffix.H) / 2 + padding.Top);
         _editor.SetLayoutLocation(padding.Left + (_prefix?.W ?? 0), padding.Top + 1 /*offset*/);
 
-        // 设置自身宽高
+        // 设置自身宽高：高度以内容高为上限，避免宽度被padding挤占时取满可用高度撑爆上级布局
         height = Math.Min(height, maxChildHeight + padding.Vertical);
         SetLayoutSize(width, height);
     }
