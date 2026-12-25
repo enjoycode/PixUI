@@ -128,4 +128,8 @@
         </None>
     </ItemGroup>
 
+    <ItemGroup>
+      <Folder Include="AIChatBox\" />
+    </ItemGroup>
+
 </Project>
