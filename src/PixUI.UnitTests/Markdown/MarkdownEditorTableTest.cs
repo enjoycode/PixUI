@@ -737,6 +737,120 @@ public sealed class MarkdownEditorTableTest
         }
     }
 
+    [Test]
+    public void TableInsideQuoteSupportsContextMenuAndRowInsertion()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                > | Name | Value |
+                > | --- | --- |
+                > | a | b |
+                """),
+            width: 360,
+            height: 240);
+
+        try
+        {
+            app.Pump();
+            var quote = (MarkdownQuoteBlockElement)editor!.Blocks[0];
+            // 文档顺序：Name、Value、a、b
+            var bodyParagraph = quote.GetEditableParagraphs().ElementAt(3);
+            Assert.That(bodyParagraph.Text, Is.EqualTo("b"));
+
+            // 左键把光标放进引用内表格的单元格
+            app.Window.PointerDown(bodyParagraph.Left + 3, bodyParagraph.Top + 8);
+            app.Pump();
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(bodyParagraph));
+
+            // 右键弹出菜单（引用内表格经属主链解析同样生效）
+            app.Window.MovePointer(bodyParagraph.Left + 3, bodyParagraph.Top + 8);
+            app.Window.PointerDown(bodyParagraph.Left + 3, bodyParagraph.Top + 8, PointerButtons.Right);
+            app.Pump();
+            Assert.That(editor.IsTableContextMenuOpen, Is.True);
+
+            // 点击「在下方插入行」：AST 手术后重建顶层属主（引用元素），光标按 ParagraphBlock 引用还原
+            ClickMenuItem(app, editor.ActiveTableContextMenu!, 3);
+            app.Pump();
+            Assert.That(editor.IsTableContextMenuOpen, Is.False);
+
+            var quoteAfter = (MarkdownQuoteBlockElement)editor.Blocks[0];
+            var astTable = (Table)quoteAfter.ChildElements[0].Block;
+            Assert.That(astTable.OfType<TableRow>().Count(), Is.EqualTo(3));
+            Assert.That(editor.SelectionManager.ActiveParagraph?.Block, Is.SameAs(bodyParagraph.Block));
+            Assert.That(editor.Markdown, Does.Contain("> | a | b |"));
+
+            // 撤销还原为表头+一行正文
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Z);
+            app.Pump();
+            var quoteUndone = (MarkdownQuoteBlockElement)editor.Blocks[0];
+            Assert.That(((Table)quoteUndone.ChildElements[0].Block).OfType<TableRow>().Count(), Is.EqualTo(2));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void TableInsideQuoteBoundaryCaretInsertsParagraphInsideQuote()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                > | Name | Value |
+                > | --- | --- |
+                > | a | b |
+                """),
+            width: 360,
+            height: 240);
+
+        try
+        {
+            app.Pump();
+            var quote = (MarkdownQuoteBlockElement)editor!.Blocks[0];
+            var table = (MarkdownTableBlockElement)quote.ChildElements[0];
+            var paragraphs = quote.GetEditableParagraphs().ToArray();
+
+            // 尾部边界：末单元格段落行尾按右键进入表格边界态
+            var lastParagraph = paragraphs[^1];
+            app.Window.PointerDown(lastParagraph.Left + 3, lastParagraph.Top + 8);
+            app.Window.KeyDown(Keys.End);
+            app.Pump();
+            app.Window.KeyDown(Keys.Right);
+            app.Pump();
+            Assert.That(editor.SelectionManager.ActiveTableBoundary, Is.SameAs(table));
+
+            // 回车在引用内表格之后创建落点段落（引用保持顶层）
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+            Assert.That(editor.Blocks, Has.Count.EqualTo(1));
+            Assert.That(quote.ChildElements, Has.Count.EqualTo(2));
+            Assert.That(quote.ChildElements[1], Is.InstanceOf<MarkdownParagraphElement>());
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(quote.ChildElements[1]));
+
+            // 头部边界：首单元格段落 Home 后按左键，回车插在表格之前
+            var firstParagraph = paragraphs[0];
+            app.Window.PointerDown(firstParagraph.Left + 3, firstParagraph.Top + 8);
+            app.Window.KeyDown(Keys.Home);
+            app.Pump();
+            app.Window.KeyDown(Keys.Left);
+            app.Pump();
+            Assert.That(editor.SelectionManager.ActiveTableBoundary, Is.SameAs(table));
+            app.Window.KeyDown(Keys.Return);
+            app.Pump();
+            Assert.That(quote.ChildElements, Has.Count.EqualTo(3));
+            Assert.That(quote.ChildElements[0], Is.InstanceOf<MarkdownParagraphElement>());
+            Assert.That(quote.ChildElements[1], Is.SameAs(table));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
     private static void ClickMenuItem(HeadlessApplication app, MarkdownTableContextMenu menu, int itemIndex)
     {
         var origin = menu.LocalToWindow(0, 0);

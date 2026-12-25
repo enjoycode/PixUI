@@ -533,7 +533,7 @@ public sealed class MarkdownSelectionManager
             return MoveFromTableBoundary(paragraph, delta);
         if (paragraph.MoveCaret(delta)) return true;
 
-        if (_editor.FindTopLevelBlock(paragraph) is MarkdownTableBlockElement table)
+        if (_editor.FindDirectOwner(paragraph) is MarkdownTableBlockElement table)
         {
             var tableParagraphs = table.GetEditableParagraphs().ToList();
             if (delta < 0 && ReferenceEquals(tableParagraphs.FirstOrDefault(), paragraph))

@@ -132,4 +132,113 @@ public sealed class MarkdownEditorHeadingTest
             app.Dispose();
         }
     }
+
+    [Test]
+    public void SetHeadingConvertsHeadingInsideQuoteWithUndo()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                > # Title
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var quote = (MarkdownQuoteBlockElement)editor!.Blocks[0];
+            var headingParagraph = quote.GetEditableParagraphs().Single();
+            Assert.That(headingParagraph.Block, Is.TypeOf<HeadingBlock>());
+            Assert.That(editor.CanSetHeadingForActiveParagraph(), Is.True);
+
+            editor.SetHeading(2);
+            app.Pump();
+            Assert.That(editor.Markdown, Does.Contain("## Title"));
+
+            // 引用元素经顶层属主重建，须重新获取；光标留在新标题段落
+            var quoteAfter = (MarkdownQuoteBlockElement)editor.Blocks[0];
+            var level2 = quoteAfter.GetEditableParagraphs().Single();
+            Assert.That(level2.Block, Is.TypeOf<HeadingBlock>());
+            Assert.That(((HeadingBlock)level2.Block).Level, Is.EqualTo(2));
+            Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(level2));
+
+            // 撤销还原一级标题（先点击段落让编辑器获焦，快捷键才会送达）
+            app.Window.PointerDown(level2.Left + 5, level2.Top + 8);
+            app.Window.KeyDown(MarkdownTestKeys.Modify | Keys.Z);
+            app.Pump();
+            var quoteUndone = (MarkdownQuoteBlockElement)editor.Blocks[0];
+            var restored = quoteUndone.GetEditableParagraphs().Single();
+            Assert.That(((HeadingBlock)restored.Block).Level, Is.EqualTo(1));
+            Assert.That(editor.Markdown, Does.Not.Contain("## Title"), editor.Markdown);
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ListParagraphInsideQuoteCannotConvertToHeading()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                > - alpha
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            Assert.That(editor!.Blocks[0], Is.InstanceOf<MarkdownQuoteBlockElement>());
+            Assert.That(editor.CanSetHeadingForActiveParagraph(), Is.False);
+
+            editor.SetHeading(2);
+            app.Pump();
+            Assert.That(editor.Markdown, Does.Contain("- alpha"));
+            Assert.That(editor.Markdown, Does.Not.Contain("##"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void SetHeadingConvertsHeadingInNestedQuote()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                > > # Deep
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            var outerQuote = (MarkdownQuoteBlockElement)editor!.Blocks[0];
+            var headingParagraph = outerQuote.GetEditableParagraphs().Single();
+            Assert.That(headingParagraph.Block, Is.TypeOf<HeadingBlock>());
+            Assert.That(editor.CanSetHeadingForActiveParagraph(), Is.True);
+
+            editor.SetHeading(3);
+            app.Pump();
+            Assert.That(editor.Markdown, Does.Contain("### Deep"));
+
+            var outerAfter = (MarkdownQuoteBlockElement)editor.Blocks[0];
+            var converted = outerAfter.GetEditableParagraphs().Single();
+            Assert.That(((HeadingBlock)converted.Block).Level, Is.EqualTo(3));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
 }

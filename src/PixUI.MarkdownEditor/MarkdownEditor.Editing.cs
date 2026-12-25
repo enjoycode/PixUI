@@ -129,23 +129,50 @@ public sealed partial class MarkdownEditor
 
     private bool InsertParagraphAtTableBoundary(MarkdownTableBlockElement table, bool after)
     {
-        var documentIndex = _document.IndexOf(table.Block);
-        if (documentIndex < 0)
-            throw new InvalidOperationException("The table is not part of the Markdown document.");
-
-        var blockIndex = _blocks.IndexOf(table);
-        if (blockIndex < 0)
-            throw new InvalidOperationException("The table is not part of the Markdown editor.");
-
         var paragraph = CreateEmptyParagraphElement();
-        var insertIndex = after ? blockIndex + 1 : blockIndex;
-        _document.Insert(after ? documentIndex + 1 : documentIndex, paragraph.Block);
-        _blocks.Insert(insertIndex, paragraph);
-        InvalidateBlockOwnerCache();
-        _insertAnchorBlock = paragraph.Block;
-        SelectionManager.SetActiveParagraph(paragraph);
-        paragraph.CollapseSelectionToEnd();
-        return true;
+
+        // 顶层表格：在表格前后插入段落
+        if (ReferenceEquals(FindTopLevelElementBySubtree(table.Block)?.Block, table.Block))
+        {
+            var documentIndex = _document.IndexOf(table.Block);
+            if (documentIndex < 0)
+                throw new InvalidOperationException("The table is not part of the Markdown document.");
+
+            var blockIndex = _blocks.IndexOf(table);
+            if (blockIndex < 0)
+                throw new InvalidOperationException("The table is not part of the Markdown editor.");
+
+            var insertIndex = after ? blockIndex + 1 : blockIndex;
+            _document.Insert(after ? documentIndex + 1 : documentIndex, paragraph.Block);
+            _blocks.Insert(insertIndex, paragraph);
+            InvalidateBlockOwnerCache();
+            _insertAnchorBlock = paragraph.Block;
+            SelectionManager.SetActiveParagraph(paragraph);
+            paragraph.CollapseSelectionToEnd();
+            return true;
+        }
+
+        // 引用内表格：在引用内表格前后插入段落（退出保持在引用内，与尾部空列表项退出语义一致）
+        if (FindTopLevelElementBySubtree(table.Block) is MarkdownQuoteBlockElement quote &&
+            quote.Block is QuoteBlock quoteAst)
+        {
+            var quoteIndex = quoteAst.IndexOf(table.Block);
+            if (quoteIndex < 0)
+            {
+                paragraph.Dispose();
+                return false;
+            }
+
+            quote.InsertParagraphAdjacentTo(table.Block, after, paragraph);
+            InvalidateBlockOwnerCache();
+            _insertAnchorBlock = quote.Block;
+            SelectionManager.SetActiveParagraph(paragraph);
+            paragraph.CollapseSelectionToEnd();
+            return true;
+        }
+
+        paragraph.Dispose();
+        return false;
     }
 
     private static MarkdownParagraphElement CreateEmptyParagraphElement()
@@ -397,15 +424,19 @@ public sealed partial class MarkdownEditor
         var paragraph = SelectionManager.ActiveParagraph;
         if (paragraph == null) return false;
         var topLevel = FindTopLevelBlock(paragraph);
-        return topLevel != null && ReferenceEquals(topLevel.Block, paragraph.Block);
+        if (topLevel == null) return false;
+
+        // 顶层段落可转换；引用的直接子级段落也可转换（列表项内等更深层嵌套不支持）
+        return ReferenceEquals(topLevel.Block, paragraph.Block) ||
+               FindDirectOwner(paragraph) is MarkdownQuoteBlockElement;
     }
 
     private bool ConvertActiveBlockToHeading(int? level)
     {
         var paragraph = SelectionManager.ActiveParagraph;
         if (paragraph == null) return false;
-        var topLevel = FindTopLevelBlock(paragraph);
-        if (topLevel == null || !ReferenceEquals(topLevel.Block, paragraph.Block)) return false;
+        var directOwner = FindDirectOwner(paragraph);
+        if (directOwner == null) return false;
 
         var oldBlock = paragraph.Block;
         var currentLevel = oldBlock is HeadingBlock heading ? heading.Level : 0;
@@ -416,19 +447,37 @@ public sealed partial class MarkdownEditor
         var selectionStart = paragraph.SelectionStart;
         var selectionEnd = paragraph.SelectionEnd;
 
-        var index = _blocks.IndexOf(topLevel);
         var inline = paragraph.BuildInlineTree();
         // 复用源块的 inline parser，运行时新建块（parser 为 null）回退到文档中任一已解析块的 parser
         Block newBlock = targetLevel > 0
             ? new HeadingBlock(oldBlock.Parser ?? FindFirstBlockParser()!) { Level = targetLevel, Inline = inline }
             : new ParagraphBlock { Inline = inline };
 
-        _document.Insert(index, newBlock);
-        _document.Remove(oldBlock);
-        SyncBlockElements();
+        if (ReferenceEquals(directOwner.Block, oldBlock))
+        {
+            // 顶层段落/标题：文档顶层原位替换
+            var index = _blocks.IndexOf(directOwner);
+            _document.Insert(index, newBlock);
+            _document.Remove(oldBlock);
+            SyncBlockElements();
+        }
+        else if (directOwner is MarkdownQuoteBlockElement quote && quote.Block is QuoteBlock quoteAst &&
+                 quoteAst.IndexOf(oldBlock) is var quoteIndex && quoteIndex >= 0)
+        {
+            // 引用的直接子级：在引用 AST 内替换，随后重建顶层属主元素（子元素随 AST 一一重建）
+            quoteAst.Insert(quoteIndex, newBlock);
+            quoteAst.Remove(oldBlock);
+            if (FindTopLevelElementBySubtree(quoteAst) is { } owner &&
+                _blocks.IndexOf(owner) is int ownerIndex && ownerIndex >= 0)
+                RecreateBlockElementAt(ownerIndex);
+        }
+        else
+        {
+            return false;
+        }
 
-        if (_blocks.FirstOrDefault(element => ReferenceEquals(element.Block, newBlock))
-            is MarkdownParagraphElement newParagraph)
+        var newParagraph = FindParagraphByBlock(newBlock);
+        if (newParagraph != null)
         {
             var textLength = newParagraph.Text.Length;
             caret = Math.Min(caret, textLength);
@@ -442,7 +491,8 @@ public sealed partial class MarkdownEditor
             SelectionManager.SetActiveParagraph(null);
         }
 
-        _insertAnchorBlock = newBlock;
+        // 嵌套新块的插入锚点须解析为顶层属主（GetInsertIndex 仅认顶层块）
+        _insertAnchorBlock = FindTopLevelElementBySubtree(newBlock)?.Block ?? newBlock;
         if (IsMounted)
         {
             Relayout();

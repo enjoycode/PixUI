@@ -228,6 +228,17 @@ internal sealed class MarkdownQuoteBlockElement : MarkdownBlockElement
         return GetEditableParagraphs().ToList();
     }
 
+    /// <summary>在指定子块之前/之后插入新段落元素（引用容器内），保持 AST 与子元素一一对应</summary>
+    internal void InsertParagraphAdjacentTo(Block anchorBlock, bool after, MarkdownParagraphElement paragraph)
+    {
+        var index = _quote.IndexOf(anchorBlock);
+        if (index < 0) return;
+
+        var insertIndex = after ? index + 1 : index;
+        _quote.Insert(insertIndex, paragraph.Block);
+        _children.Insert(insertIndex, paragraph);
+    }
+
     public override void Dispose()
     {
         foreach (var child in _children)
@@ -247,7 +258,8 @@ internal sealed class MarkdownQuoteBlockElement : MarkdownBlockElement
         return -1;
     }
 
-    private MarkdownBlockElement? FindOwnerChild(MarkdownParagraphElement paragraph)
+    /// <summary>在子元素中查找直接拥有该段落的容器子元素（段落为直接子级时返回 null）</summary>
+    internal MarkdownBlockElement? FindOwnerChild(MarkdownParagraphElement paragraph)
     {
         foreach (var child in _children)
         {

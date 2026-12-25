@@ -45,7 +45,7 @@ public sealed partial class MarkdownEditor
         rowIndex = -1;
         columnIndex = -1;
         if (SelectionManager.ActiveParagraph is not { } paragraph) return false;
-        if (FindTopLevelBlock(paragraph) is not MarkdownTableBlockElement tableElement) return false;
+        if (FindDirectOwner(paragraph) is not MarkdownTableBlockElement tableElement) return false;
         if (!tableElement.TryGetCellContext(paragraph, out rowIndex, out columnIndex)) return false;
         table = tableElement;
         return true;
@@ -132,9 +132,10 @@ public sealed partial class MarkdownEditor
     private void RebuildTableElementAndRestoreCaret(
         MarkdownTableBlockElement table, Block anchorParagraphBlock, int caret)
     {
-        var index = _blocks.IndexOf(table);
-        if (index >= 0)
-            RecreateBlockElementAt(index);
+        // 顶层表格重建自身；引用内表格重建顶层属主（子元素随 AST 一一重建）
+        if (FindTopLevelElementBySubtree(table.Block) is { } owner &&
+            _blocks.IndexOf(owner) is int ownerIndex && ownerIndex >= 0)
+            RecreateBlockElementAt(ownerIndex);
 
         var paragraph = FindParagraphByBlock(anchorParagraphBlock);
         if (paragraph == null)
@@ -153,7 +154,7 @@ public sealed partial class MarkdownEditor
     {
         if (HitTestBlock(e.X, e.Y) is not { } hit) return;
         var paragraph = hit.Block as MarkdownParagraphElement ?? hit.Target as MarkdownParagraphElement;
-        if (paragraph == null || FindTopLevelBlock(paragraph) is not MarkdownTableBlockElement) return;
+        if (paragraph == null || FindDirectOwner(paragraph) is not MarkdownTableBlockElement) return;
 
         SelectionManager.BeginSelection(paragraph, hit.X, hit.Y);
         if (Readonly) return; // 只读模式不弹菜单（菜单项均为修改操作）

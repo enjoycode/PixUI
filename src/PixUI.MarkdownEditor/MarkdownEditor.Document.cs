@@ -199,4 +199,20 @@ public sealed partial class MarkdownEditor
 
         return null;
     }
+
+    /// <summary>沿属主链解析段落的最近直接属主元素：顶层元素自身，或经引用子元素下钻后直接拥有该段落的表格/列表/引用容器</summary>
+    internal MarkdownBlockElement? FindDirectOwner(MarkdownParagraphElement paragraph)
+    {
+        var current = FindTopLevelBlock(paragraph);
+        if (current == null) return null;
+
+        while (current is MarkdownQuoteBlockElement quote)
+        {
+            var child = quote.FindOwnerChild(paragraph);
+            if (child == null) break; // 段落为该引用的直接子级
+            current = child;
+        }
+
+        return current;
+    }
 }
