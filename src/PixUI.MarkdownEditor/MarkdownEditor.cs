@@ -244,7 +244,8 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
         if (hasFocus && _activeCodeBlock is { } codeBlock)
         {
             canvas.Save();
-            canvas.Translate(0, codeBlock.Top);
+            // 叠加层画布为内容坐标空间（decorator 已平移滚动偏移）：嵌套代码块 Left 非零，必须补 X 平移，否则选区/光标整体左移
+            canvas.Translate(codeBlock.Left, codeBlock.Top);
             codeBlock.PaintCodeOverlay(canvas);
             canvas.Restore();
         }
@@ -315,7 +316,8 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
         bool atTail)
     {
         canvas.Save();
-        canvas.Translate(0, table.Top);
+        // 与 PaintOverlay 同一坐标空间约定：嵌套表格（如引用内）Left 非零
+        canvas.Translate(table.Left, table.Top);
         table.PaintBoundaryCaret(canvas, atTail);
         canvas.Restore();
     }
