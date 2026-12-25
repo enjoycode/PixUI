@@ -121,8 +121,14 @@ public static class MarkdownBlockElementFactory
             ParagraphBlock paragraph => new MarkdownParagraphElement(paragraph),
             HeadingBlock heading => new MarkdownParagraphElement(heading, heading.Level),
             FencedCodeBlock codeBlock => new MarkdownCodeBlockElement(codeBlock),
-            Table table => new MarkdownTableBlockElement(table),
-            ListBlock listBlock => new MarkdownListBlockElement(listBlock),
+            // 表格单元格仅支持段落，含不支持子块时整表降级为占位（管道表格解析产物恒满足，属防御性校验）
+            Table table => MarkdownTableBlockElement.IsSupported(table)
+                ? new MarkdownTableBlockElement(table)
+                : new MarkdownUnsupportedBlockElement(table),
+            // 列表仅支持项内段落/嵌套列表子块，含不支持子块（引用/代码围栏等）时整列表降级为占位
+            ListBlock listBlock => MarkdownListBlockElement.IsSupported(listBlock)
+                ? new MarkdownListBlockElement(listBlock)
+                : new MarkdownUnsupportedBlockElement(listBlock),
             // 引用块仅支持段落/标题/嵌套引用子树，含不支持的子块时整块降级为占位
             QuoteBlock quote => MarkdownQuoteBlockElement.IsSupported(quote)
                 ? new MarkdownQuoteBlockElement(quote)

@@ -956,4 +956,64 @@ public sealed class MarkdownEditorListTest
             app.Dispose();
         }
     }
+
+    [Test]
+    public void ListWithQuoteItemChildDegradesToPlaceholder()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - alpha
+
+                  > quoted inside item
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            // 列表项内含引用等不支持子块时整列表降级为占位，不再构造期抛异常
+            Assert.That(editor!.Blocks, Has.Count.EqualTo(1));
+            Assert.That(editor.Blocks[0], Is.InstanceOf<MarkdownUnsupportedBlockElement>());
+            using (var picture = app.Window.CapturePicture())
+                Assert.That(picture.CullRect.Width, Is.EqualTo(320));
+
+            // 占位仅影响渲染，文档内容与序列化保留
+            Assert.That(editor.Markdown, Does.Contain("quoted inside item"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ListItemWithFencedCodeChildDegradesToPlaceholder()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                - alpha
+
+                  ```text
+                  var x = 1;
+                  ```
+                """),
+            width: 320,
+            height: 160);
+
+        try
+        {
+            app.Pump();
+            Assert.That(editor!.Blocks[0], Is.InstanceOf<MarkdownUnsupportedBlockElement>());
+            Assert.That(editor.Markdown, Does.Contain("var x = 1;"));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
 }

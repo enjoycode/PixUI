@@ -22,6 +22,18 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
         BuildRows();
     }
 
+    /// <summary>校验表格单元格子块是否均为段落（管道表格解析产物恒满足；工厂构建前的防御性校验，与列表的占位降级口径一致）</summary>
+    internal static bool IsSupported(Table table)
+    {
+        foreach (var row in table.OfType<TableRow>())
+        foreach (var cell in row.OfType<TableCell>())
+        foreach (var block in cell)
+            if (block is not ParagraphBlock)
+                return false;
+
+        return true;
+    }
+
     public override void Layout(float availableWidth)
     {
         Width = availableWidth;

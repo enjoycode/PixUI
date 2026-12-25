@@ -28,11 +28,11 @@
 
 - [x] MarkdownParagraphElement（标题块 HeadingBlock 同样复用，按级别放大字号并加粗渲染）
 - [x] MarkdownTableBlockElement（单元格中的段落复用 MarkdownParagraphElement；列宽按 `Table.ColumnDefinitions.Width` 相对分配——要求所有列均为正值，否则等宽；单元格内容按列 `Alignment`（`:---`/`:---:`/`---:`）经段落 `TextAlign` 水平对齐，对齐偏移在段落排版内部生效，不改段落 `Left`）
-- [x] MarkdownListBlockElement（列表项与嵌套子列表中的段落复用 MarkdownParagraphElement）
+- [x] MarkdownListBlockElement（列表项与嵌套子列表中的段落复用 MarkdownParagraphElement；项内仅支持段落/嵌套子列表子块，含不支持子块时由工厂整体降级为占位）
 - [x] MarkdownQuoteBlockElement（引用块：左侧竖条 + 缩进内容区，引用内段落与标题复用 MarkdownParagraphElement、嵌套引用递归组合为引用元素；子树仅支持段落/标题/嵌套引用，含列表/代码围栏/表格等不支持子块时由工厂整体降级为占位元素）
 - [x] MarkdownCodeBlockElement（围栏代码块：内嵌 CodeEditSession 行内编辑，提供 Copy 按钮与 mermaid 预览切换；点击左上语言标签弹出语言选择菜单，选择后同步围栏语言并重建高亮）
 - [x] MarkdownThematicBreakElement（分隔线：自绘水平线，无可编辑段落，按整块选择与删除）
-- [x] MarkdownUnsupportedBlockElement（未支持块占位：工厂对未知顶层块类型与含不支持子块引用块的兜底，渲染「[块类型]暂未支持」警示底色占位，不再抛异常；文档内容与序列化保留）
+- [x] MarkdownUnsupportedBlockElement（未支持块占位：工厂对未知顶层块类型与含不支持子块的容器块（引用/列表/表格）的兜底，渲染「[块类型]暂未支持」警示底色占位，不再抛异常；文档内容与序列化保留）
 
 ### 当前功能行为
 

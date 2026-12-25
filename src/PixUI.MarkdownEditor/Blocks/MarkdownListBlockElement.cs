@@ -16,6 +16,36 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
         _rootLayout = BuildListLayout(block);
     }
 
+    /// <summary>递归校验列表项子块是否均为受支持内容：段落或同样满足该约束的嵌套列表（空项视为支持，空段落由构建时补齐）</summary>
+    internal static bool IsSupported(ListBlock list)
+    {
+        foreach (var child in list)
+        {
+            if (child is not ListItemBlock item || !IsItemSupported(item))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool IsItemSupported(ListItemBlock item)
+    {
+        foreach (var child in item)
+        {
+            switch (child)
+            {
+                case ParagraphBlock:
+                    break;
+                case ListBlock nested when IsSupported(nested):
+                    break;
+                default:
+                    return false;
+            }
+        }
+
+        return true;
+    }
+
     public override void Layout(float availableWidth)
     {
         Width = availableWidth;
