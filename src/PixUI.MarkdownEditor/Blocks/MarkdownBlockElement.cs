@@ -138,10 +138,9 @@ public static class MarkdownBlockElementFactory
             ListBlock listBlock => MarkdownListBlockElement.IsSupported(listBlock)
                 ? new MarkdownListBlockElement(listBlock)
                 : new MarkdownUnsupportedBlockElement(listBlock),
-            // 引用块仅支持段落/标题/嵌套引用子树，含不支持的子块时整块降级为占位
-            QuoteBlock quote => MarkdownQuoteBlockElement.IsSupported(quote)
-                ? new MarkdownQuoteBlockElement(quote)
-                : new MarkdownUnsupportedBlockElement(quote),
+            // 引用块子块经工厂组合复用（段落/标题/列表/表格/代码块/分隔线/嵌套引用），
+            // 不支持的子块由各自规则兜底为占位，引用块自身不再预校验
+            QuoteBlock quote => new MarkdownQuoteBlockElement(quote),
             ThematicBreakBlock thematicBreak => new MarkdownThematicBreakElement(thematicBreak),
             // 未知块类型回退为占位元素（参照 PixUI.AIChatBox 的 MarkdownUnsupported），不再抛异常
             _ => new MarkdownUnsupportedBlockElement(block)

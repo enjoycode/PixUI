@@ -24,12 +24,12 @@
 
 ### 块级元素
 
-使用块级元素封装 Markdig 原始的Node, 自定义绘制，自定义HitTest, **不要用Widget来实现** 太重量不利于大文档。
+使用块级元素封装 Markdig 原始的Node, 自定义绘制，自定义HitTest, **不要用Widget来实现** 太重量不利于大文档。命中结果 MarkdownHitTestResult 携带顶层属主 Owner（默认命中元素自身，容器元素回传嵌套命中时盖章），基类以 Left/Top 提供编辑器坐标系的绘制/命中换算助手。
 
 - [x] MarkdownParagraphElement（标题块 HeadingBlock 同样复用，按级别放大字号并加粗渲染）
 - [x] MarkdownTableBlockElement（单元格中的段落复用 MarkdownParagraphElement；列宽按 `Table.ColumnDefinitions.Width` 相对分配——要求所有列均为正值，否则等宽；单元格内容按列 `Alignment`（`:---`/`:---:`/`---:`）经段落 `TextAlign` 水平对齐，对齐偏移在段落排版内部生效，不改段落 `Left`）
 - [x] MarkdownListBlockElement（列表项与嵌套子列表中的段落复用 MarkdownParagraphElement；项内仅支持段落/嵌套子列表子块，含不支持子块时由工厂整体降级为占位）
-- [x] MarkdownQuoteBlockElement（引用块：左侧竖条 + 缩进内容区，引用内段落与标题复用 MarkdownParagraphElement、嵌套引用递归组合为引用元素；子树仅支持段落/标题/嵌套引用，含列表/代码围栏/表格等不支持子块时由工厂整体降级为占位元素）
+- [x] MarkdownQuoteBlockElement（引用块：左侧竖条 + 缩进内容区，子块经块工厂组合复用——段落/标题/列表/表格/围栏代码块/分隔线/未支持占位/嵌套引用各自复用对应元素，布局/命中/容器操作按子元素委托并回盖顶层属主 Owner；嵌套引用附加缩进使竖条不贴上级文字）
 - [x] MarkdownCodeBlockElement（围栏代码块：内嵌 CodeEditSession 行内编辑，提供 Copy 按钮与 mermaid 预览切换；点击左上语言标签弹出语言选择菜单，选择后同步围栏语言并重建高亮）
 - [x] MarkdownThematicBreakElement（分隔线：自绘水平线，无可编辑段落，按整块选择与删除）
 - [x] MarkdownUnsupportedBlockElement（未支持块占位：工厂对未知顶层块类型与含不支持子块的容器块（引用/列表/表格）的兜底，渲染「[块类型]暂未支持」警示底色占位，不再抛异常；文档内容与序列化保留）
@@ -44,7 +44,7 @@
 
 右键表格单元格段落会把光标定位到点击处并弹出表格上下文菜单（`MarkdownTableContextMenu`，Overlay Popup 锚定右键位置、底部放不下向上翻转、右缘超宽向左夹紧，点击菜单外或右键菜单内关闭）：在左/右侧插入列、在上方/下方插入行。插入列对每一行（含表头行）同步插入空单元格并插入列定义（复制相邻列的对齐与宽度，整表保持按比例分配列宽）；插入行新建非表头行；GFM 要求表头为第一行，光标在表头行时「在上方插入行」置灰。四项操作均为单个撤销事务（`RunTrackedEdit`）：AST 手术后重建表格块元素，光标还原到原单元格段落（以 `ParagraphBlock` 引用定位）；右键非表格目标不弹菜单。
 
-目前块工厂支持段落、标题、表格、围栏代码块、列表/任务列表、引用块和分隔线（thematic break），其余顶层块类型（如 HTML 块，或含不支持子块的引用块）回退为 `MarkdownUnsupportedBlockElement` 占位渲染「[块类型]暂未支持」（不抛异常，文档内容与序列化保留）；表格单元格与列表项中的段落均复用 `MarkdownParagraphElement`，标题块（`HeadingBlock`）也复用段落元素并按级别放大字号加粗渲染。围栏代码块内嵌自包含的 `CodeEditSession` 进行编辑（行模型、虚拟滚动、自带独立撤销栈，不依赖 `PixUI.CodeEditor`），编辑内容会同步回 Markdig 文档；语法高亮由 TextMateSharp 提供（目前配置了 C#、JSON、JavaScript/TypeScript、Python、HTML、CSS 和 YAML）。代码块提供复制按钮；点击左上语言标签（未指定语言时显示 `text` 占位，带下拉箭头提示）弹出语言选择菜单（text/csharp/json/javascript/typescript/python/html/css/yaml/shell/mermaid），选择后写回围栏 Info 并重建语法高亮与语言标签，离开 mermaid 预览态时回退代码视图；再次点击语言标签或点击空白处关闭菜单；`mermaid` 代码块还提供预览切换，可通过 `IMarkdownCodePreviewRenderer` 注入独立渲染器。未提供渲染器或渲染失败时会显示错误说明。列表项支持所见即所得编辑：点击定位光标、拖动选择、文本输入/删除与跨块选择均可用；在列表项中按回车会拆分为新的列表项（任务列表项复制勾选框状态），Shift+回车则在同一列表项内追加第二个段落；在列表项开头按回退键与前一个列表项合并（空项直接删除；嵌套子列表的首项并入父项；列表仅剩一个空项时删除整个列表，光标移至前一顶层块最后一个可编辑段落末尾；其余情况下顶层列表首项按回退无效果）。任务列表项的勾选框支持点击切换完成状态（点击勾选框或列表项首行左侧的标记区域即可），状态即时写回 Markdown 文档；有序列表按项顺序显示编号。列表项内目前仅支持段落与嵌套子列表，遇到其他块类型会抛出异常。引用块内目前仅支持段落、标题与嵌套引用（含其他子块时整块降级为占位）：引用内按回车在同一引用中拆出新段落，段首回退与容器内前一 paragraph 合并（无前兄弟段落时无效果），Ctrl+Home/End 跳到引用容器首/尾段落，点击左侧竖条与空白区按整块选择。悬停时光标外观随命中目标变化：命中任务列表勾选框或代码块 Copy/Preview/语言标签时显示手形，文本区域及其余空白处保持 IBeam，移出编辑器后恢复箭头光标。
+目前块工厂支持段落、标题、表格、围栏代码块、列表/任务列表、引用块和分隔线（thematic break），其余顶层块类型（如 HTML 块）回退为 `MarkdownUnsupportedBlockElement` 占位渲染「[块类型]暂未支持」（不抛异常，文档内容与序列化保留）；含不支持子块的列表/表格同样整块降级为占位，引用内的不支持子块则在引用内渲染占位；表格单元格与列表项中的段落均复用 `MarkdownParagraphElement`，标题块（`HeadingBlock`）也复用段落元素并按级别放大字号加粗渲染。围栏代码块内嵌自包含的 `CodeEditSession` 进行编辑（行模型、虚拟滚动、自带独立撤销栈，不依赖 `PixUI.CodeEditor`），编辑内容会同步回 Markdig 文档；语法高亮由 TextMateSharp 提供（目前配置了 C#、JSON、JavaScript/TypeScript、Python、HTML、CSS 和 YAML）。代码块提供复制按钮；点击左上语言标签（未指定语言时显示 `text` 占位，带下拉箭头提示）弹出语言选择菜单（text/csharp/json/javascript/typescript/python/html/css/yaml/shell/mermaid），选择后写回围栏 Info 并重建语法高亮与语言标签，离开 mermaid 预览态时回退代码视图；再次点击语言标签或点击空白处关闭菜单；`mermaid` 代码块还提供预览切换，可通过 `IMarkdownCodePreviewRenderer` 注入独立渲染器。未提供渲染器或渲染失败时会显示错误说明。列表项支持所见即所得编辑：点击定位光标、拖动选择、文本输入/删除与跨块选择均可用；在列表项中按回车会拆分为新的列表项（任务列表项复制勾选框状态），Shift+回车则在同一列表项内追加第二个段落；在列表项开头按回退键与前一个列表项合并（空项直接删除；嵌套子列表的首项并入父项；列表仅剩一个空项时删除整个列表，光标移至前一顶层块最后一个可编辑段落末尾；其余情况下顶层列表首项按回退无效果）。任务列表项的勾选框支持点击切换完成状态（点击勾选框或列表项首行左侧的标记区域即可），状态即时写回 Markdown 文档；有序列表按项顺序显示编号。列表项内仅支持段落与嵌套子列表，含其他子块时由工厂整体降级为占位。引用块子块经工厂组合复用：段落/标题/列表/表格/围栏代码块/分隔线/嵌套引用均可在引用内渲染并编辑（列表项拆并与勾选框、代码块行内编辑与语言切换、表格单元格编辑可用；引用内表格的行/列右键菜单与边界光标、嵌套标题转换、嵌套原子块的单独选择删除暂未支持），不支持的子块在引用内渲染占位：引用内按回车在同一引用中拆出新段落或拆出列表项，段首回退与容器内前一 paragraph 合并或合并列表项（无可合并前驱时无效果），尾部空列表项退出保持在引用内，Ctrl+Home/End 跳到引用容器首/尾段落，点击左侧竖条与空白区按整块选择。悬停时光标外观随命中目标变化：命中任务列表勾选框或代码块 Copy/Preview/语言标签时显示手形，文本区域及其余空白处保持 IBeam，移出编辑器后恢复箭头光标。
 
 Undo/Redo 参考 `PixUI.CodeEditor` 的 UndoStack 机制：每次编辑事务（文本输入、前进/后退删除、段落拆分/合并、块插入、格式切换、任务列表勾选、跨块删除）记录一个复合快照操作（顶层块结构、容器子块、段落 runs、光标），`Ctrl+Z`/`Ctrl+Y`（macOS 为 `Cmd+Z`/`Cmd+Y`）触发撤销/重做，重做另支持 `Ctrl/Cmd+Shift+Z`；代码块内的文字编辑由 `CodeEditSession` 自带的撤销栈处理，不纳入外层历史；设置 `Markdown` 属性整体替换文档会清空撤销历史。
 

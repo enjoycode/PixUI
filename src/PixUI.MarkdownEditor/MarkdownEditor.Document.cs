@@ -108,8 +108,17 @@ public sealed partial class MarkdownEditor
 
     private void InitializeCodeBlock(MarkdownBlockElement element)
     {
-        if (element is MarkdownCodeBlockElement codeBlock)
-            codeBlock.InitializeEditor(Controller, OnCodeBlockChanged, _codePreviewRenderer);
+        switch (element)
+        {
+            case MarkdownCodeBlockElement codeBlock:
+                codeBlock.InitializeEditor(Controller, OnCodeBlockChanged, _codePreviewRenderer);
+                break;
+            case MarkdownQuoteBlockElement quote:
+                // 引用子元素中的代码块递归初始化（引用是唯一可能嵌套其他块元素的容器）
+                foreach (var child in quote.ChildElements)
+                    InitializeCodeBlock(child);
+                break;
+        }
     }
 
     private void SyncBlockElements()

@@ -40,7 +40,6 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     public int CaretPosition => _caretPosition;
     public int SelectionStart => _selectionStart;
     public int SelectionEnd => _selectionEnd;
-    internal float Left { get; set; }
 
     /// <summary>排版后首行高度(未排版或无行时回退总高)。
     /// 供列表标记等按首行对齐使用：总Height含全部换行行的高度，多行条目直接用它会让标记漂到段落中部</summary>
