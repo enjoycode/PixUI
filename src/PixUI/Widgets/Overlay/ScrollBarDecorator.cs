@@ -166,6 +166,8 @@ public sealed class ScrollBar : Widget, IMouseRegion
 
     public float Size { get; init; } = 10f;
 
+    private float CornerRadius => Math.Max(0, (Size - 2f) / 2f);
+
     public MouseRegion MouseRegion { get; }
 
     // public bool IsHover { get; private set; }
@@ -236,7 +238,9 @@ public sealed class ScrollBar : Widget, IMouseRegion
         Color bgColor = 0x555F6368;
         var rect = Rect.FromLTWH(0, 0, W, H);
         var paint = PixUI.Paint.Shared(bgColor);
-        canvas.DrawRect(rect, paint);
+        paint.IsAntialias = true;
+        var radius = CornerRadius;
+        canvas.DrawRRect(RRect.FromRectAndRadius(rect, radius, radius), paint);
 
         // draw thumb
         if (_axis == Axis.Horizontal)
@@ -256,7 +260,7 @@ public sealed class ScrollBar : Widget, IMouseRegion
 
         paint = PixUI.Paint.Shared(Colors.Gray);
         paint.IsAntialias = true;
-        var thumb = RRect.FromRectAndRadius(_thumbRect, (Size - 2) / 2, (Size - 2) / 2);
+        var thumb = RRect.FromRectAndRadius(_thumbRect, radius, radius);
         canvas.DrawRRect(thumb, paint);
     }
 }
