@@ -19,8 +19,39 @@ public abstract class Dialog : Popup
 
     private Card? _child;
     private Widget? _body;
+    private DialogResizeHandle? _resizeHandle;
+    private bool _resizable = true;
     protected readonly State<string> Title = "";
     private TaskCompletionSource<DialogResult>? _closeDone;
+
+    private const float ResizeHandleSize = 30f;
+
+    /// <summary>
+    /// 是否允许通过右下角手柄调整对话框尺寸。
+    /// </summary>
+    public bool Resizable
+    {
+        get => _resizable;
+        set
+        {
+            if (_resizable == value) return;
+            _resizable = value;
+            if (!IsMounted) return;
+
+            if (value)
+                AttachResizeHandle();
+            else
+                DetachResizeHandle();
+
+            Relayout();
+            Repaint();
+        }
+    }
+
+    /// <summary>
+    /// 拖动缩放时的最小尺寸；初始尺寸小于该值时不会被强制放大。
+    /// </summary>
+    public Size MinSize { get; set; } = new(200, 120);
 
     protected sealed override bool IsDialog => true;
 
@@ -28,23 +59,56 @@ public abstract class Dialog : Popup
 
     private void TryBuildChild()
     {
-        if (_child != null) return;
-
-        _body = BuildBody();
-        _child = new Card
+        if (_child == null)
         {
-            Elevation = 20,
-            Child = new Column
+            _body = BuildBody();
+            _child = new Card
             {
-                Children =
+                Elevation = 20,
+                Child = new Column
                 {
-                    new DialogTitle(this),
-                    new Expanded(_body),
-                    BuildFooter()
+                    Children =
+                    {
+                        new DialogTitle(this),
+                        new Expanded(_body),
+                        BuildFooter()
+                    }
                 }
-            }
-        };
-        _child.Parent = this;
+            };
+            _child.Parent = this;
+        }
+
+        if (_resizable)
+            AttachResizeHandle();
+        else
+            DetachResizeHandle();
+    }
+
+    private void AttachResizeHandle()
+    {
+        _resizeHandle ??= new DialogResizeHandle(this);
+        _resizeHandle.Parent ??= this;
+    }
+
+    private void DetachResizeHandle()
+    {
+        if (_resizeHandle == null) return;
+
+        _resizeHandle.CancelResize();
+        _resizeHandle.Parent = null;
+    }
+
+    internal void ApplyResizeSize(float width, float height)
+    {
+        var window = Overlay.Owner;
+        var position = LocalToWindow(0, 0);
+        var maxWidth = Math.Max(0f, window.Width - position.X);
+        var maxHeight = Math.Max(0f, window.Height - position.Y);
+        var minWidth = Math.Clamp(MinSize.Width, 0f, maxWidth);
+        var minHeight = Math.Clamp(MinSize.Height, 0f, maxHeight);
+
+        Width = Math.Clamp(width, minWidth, maxWidth);
+        Height = Math.Clamp(height, minHeight, maxHeight);
     }
 
     protected abstract Widget BuildBody();
@@ -137,7 +201,12 @@ public abstract class Dialog : Popup
         base.OnMounted();
     }
 
-    public override void VisitChildren<TVisitor>(ref TVisitor visitor) => visitor.Visit(_child!);
+    public override void VisitChildren<TVisitor>(ref TVisitor visitor)
+    {
+        if (visitor.Visit(_child!)) return;
+        if (_resizeHandle != null && _resizeHandle.Parent == this)
+            visitor.Visit(_resizeHandle);
+    }
 
     public override bool ContainsPoint(float x, float y) => true;
 
@@ -145,6 +214,10 @@ public abstract class Dialog : Popup
     {
         //always hit dialog
         result.Add(this);
+        if (_resizeHandle != null && _resizeHandle.Parent == this &&
+            HitTestChild(_resizeHandle, x, y, result))
+            return true;
+
         HitTestChild(_child!, x, y, result);
         return true;
     }
@@ -155,6 +228,18 @@ public abstract class Dialog : Popup
         _child!.PerformLayout(Width.Value ?? AvailableSize.Width, Height.Value ?? AvailableSize.Height);
         //不用设置_child位置,显示时设置自身位置，另外不能设置自身大小为无限，因为弹出动画需要
         SetLayoutSize(_child.W, _child.H);
+        LayoutResizeHandle();
+    }
+
+    private void LayoutResizeHandle()
+    {
+        if (_resizeHandle == null || _resizeHandle.Parent != this) return;
+
+        _resizeHandle.PerformLayout(new(ResizeHandleSize, ResizeHandleSize));
+        //紧贴右下角,确保用户抓角落时能命中
+        _resizeHandle.SetLayoutLocation(
+            Math.Max(0f, W - ResizeHandleSize),
+            Math.Max(0f, H - ResizeHandleSize));
     }
 
     #endregion
@@ -226,6 +311,79 @@ public abstract class Dialog : Popup
             base.OnPaint(canvas, area);
         }
     }
+
+    private sealed class DialogResizeHandle : Widget, IMouseRegion
+    {
+        public DialogResizeHandle(Dialog owner)
+        {
+            _owner = owner;
+            MouseRegion = new MouseRegion(() => Window!.Cursors.ResizeBottomRight);
+            MouseRegion.PointerMove += OnPointerMove;
+            MouseRegion.PointerUp += OnPointerUp;
+            MouseRegion.HoverChanged += OnHoverChanged;
+        }
+
+        private readonly Dialog _owner;
+        private float _targetWidth = float.NaN;
+        private float _targetHeight = float.NaN;
+        private bool _hover;
+
+        public MouseRegion MouseRegion { get; }
+
+        private void OnHoverChanged(bool hover)
+        {
+            if (_hover == hover) return;
+            _hover = hover;
+            Repaint();
+        }
+
+        internal void CancelResize() => ResetResizeTarget();
+
+        private void ResetResizeTarget()
+        {
+            _targetWidth = float.NaN;
+            _targetHeight = float.NaN;
+        }
+
+        private void OnPointerMove(PointerEvent e)
+        {
+            if (e.Buttons != PointerButtons.Left) return;
+
+            if (float.IsNaN(_targetWidth))
+                _targetWidth = _owner.W;
+            if (float.IsNaN(_targetHeight))
+                _targetHeight = _owner.H;
+
+            _targetWidth += e.DeltaX;
+            _targetHeight += e.DeltaY;
+            _owner.ApplyResizeSize(_targetWidth, _targetHeight);
+        }
+
+        private void OnPointerUp(PointerEvent e)
+        {
+            if (e.Buttons != PointerButtons.Left || float.IsNaN(_targetWidth)) return;
+
+            ResetResizeTarget();
+            _owner.Window?.NewHitTestForPopup();
+        }
+
+        protected override void OnLayout(Size maxSize) =>
+            SetLayoutSize(
+                Math.Min(maxSize.Width, ResizeHandleSize),
+                Math.Min(maxSize.Height, ResizeHandleSize));
+
+        public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
+        {
+            var paint = Paint.Shared(new Color(_hover ? 0xE0666666 : 0x99666666));
+            const float radius = 2f;
+            const float spacing = 5f;
+            var cx = W - 8f;
+            var cy = H - 8f;
+            canvas.DrawCircle(cx, cy, radius, paint); //靠近直角的点
+            canvas.DrawCircle(cx, cy - spacing, radius, paint);
+            canvas.DrawCircle(cx - spacing, cy, radius, paint);
+        }
+    }
 }
 
 /// <summary>
@@ -240,9 +398,9 @@ public static class DialogExtensions
     /// 显示对话框不等待关闭
     /// </summary>
     public static Dialog ShowDialog(this UIWindow? window, string title, Func<Dialog, Widget> bodyBuilder,
-        Func<Dialog, Widget>? footerBuilder = null, Size? size = null)
+        Func<Dialog, Widget>? footerBuilder = null, Size? size = null, bool resizable = true)
     {
-        var dlg = new WrapDialog(window, title, bodyBuilder, footerBuilder, size);
+        var dlg = new WrapDialog(window, title, bodyBuilder, footerBuilder, size, resizable);
         dlg.Show();
         return dlg;
     }
@@ -251,9 +409,10 @@ public static class DialogExtensions
     /// 显示对话框并等待关闭
     /// </summary>
     public static Task<DialogResult> ShowDialogAsync(this UIWindow? window, string title,
-        Func<Dialog, Widget> bodyBuilder, Func<Dialog, Widget>? footerBuilder = null, Size? size = null)
+        Func<Dialog, Widget> bodyBuilder, Func<Dialog, Widget>? footerBuilder = null, Size? size = null,
+        bool resizable = true)
     {
-        var dlg = new WrapDialog(window, title, bodyBuilder, footerBuilder, size);
+        var dlg = new WrapDialog(window, title, bodyBuilder, footerBuilder, size, resizable);
         return dlg.ShowAsync();
     }
 

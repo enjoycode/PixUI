@@ -27,10 +27,12 @@ Exact signatures:
 
 ```csharp
 Dialog ShowDialog(this UIWindow? window, string title,
-    Func<Dialog, Widget> bodyBuilder, Func<Dialog, Widget>? footerBuilder = null, Size? size = null);
+    Func<Dialog, Widget> bodyBuilder, Func<Dialog, Widget>? footerBuilder = null, Size? size = null,
+    bool resizable = true);
 
 Task<DialogResult> ShowDialogAsync(this UIWindow? window, string title,
-    Func<Dialog, Widget> bodyBuilder, Func<Dialog, Widget>? footerBuilder = null, Size? size = null);
+    Func<Dialog, Widget> bodyBuilder, Func<Dialog, Widget>? footerBuilder = null, Size? size = null,
+    bool resizable = true);
 
 Task<DialogResult> ShowConfirmDialogAsync(this UIWindow? window, string title, string message, Size? size = null);
 
@@ -42,6 +44,10 @@ Task<DialogResult> ShowTextInputDialogAsync(this UIWindow? window, string title,
 - Default size is 400×300 for `ShowDialog`/`ShowDialogAsync` and 280×180 for the confirm and text-input dialogs
   when `size` is null.
 - The title bar is built in: drag it to move the dialog, and its close button closes with `DialogResult.None`.
+- Dialogs are resizable by default. Drag the bottom-right handle to resize; set `Resizable` to `false` or pass
+  `resizable: false` to disable it.
+- `MinSize` defaults to `200×120` and limits dragging only; an explicitly smaller initial size is not enlarged.
+- Resizing updates the bound `Width`/`Height` state when those properties are bound.
 - The body and footer builders receive the `Dialog` instance, so a custom footer can call `dlg.Close(result)`.
 
 ## Custom dialog

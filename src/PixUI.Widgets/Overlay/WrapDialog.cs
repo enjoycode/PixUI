@@ -5,13 +5,14 @@ namespace PixUI;
 internal sealed class WrapDialog : Dialog
 {
     public WrapDialog(UIWindow? window, string title, Func<Dialog, Widget> bodyBuilder,
-        Func<Dialog, Widget>? footerBuilder = null, Size? size = null)
+        Func<Dialog, Widget>? footerBuilder = null, Size? size = null, bool resizable = true)
         : base(window)
     {
         _bodyBuilder = bodyBuilder;
         _footerBuilder = footerBuilder;
 
         Title.Value = title;
+        Resizable = resizable;
         Width = size?.Width ?? 400;
         Height = size?.Height ?? 300;
     }
