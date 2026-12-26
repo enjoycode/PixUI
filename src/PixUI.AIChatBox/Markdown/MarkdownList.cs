@@ -1,4 +1,6 @@
+using Markdig.Extensions.TaskLists;
 using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
 
 namespace PixUI.AIChatBox;
 
@@ -6,8 +8,7 @@ internal sealed class MarkdownList : MarkdownBlock
 {
     private readonly List<ListItemInfo> _items = [];
     private int _level;
-    private const float INDENT = 5f;
-    private static IParagraph? _dotBullet;
+    private IFont? _markerFont;
 
     internal override float Height => _items.Sum(i => i.Height);
 
@@ -18,42 +19,66 @@ internal sealed class MarkdownList : MarkdownBlock
 
         var listNode = (ListBlock)node;
         _level = GetListBlockLevel(listNode);
-        availableWidth -= _level * INDENT;
+        var contentWidth = GetContentWidth(availableWidth);
 
         foreach (var child in listNode)
         {
-            var itemNode = (ListItemBlock)child;
-            var bullet = BuildBulletParagraph(listNode, itemNode);
+            if (child is not ListItemBlock itemNode) continue;
+
             var blocks = new List<MarkdownBlock>();
             foreach (var item in itemNode)
             {
                 var block = MarkdownElement.CreateBlock(item);
-                block.Build(item, availableWidth - bullet.MaxIntrinsicWidth);
+                block.Build(item, contentWidth);
                 blocks.Add(block);
             }
 
-            _items.Add(new ListItemInfo() { BulletParagraph = bullet, Blocks = blocks });
+            var (isTask, isChecked) = InspectTask(itemNode);
+            var firstLineHeight = (blocks.FirstOrDefault() as MarkdownParagraph)?.FirstLineHeight;
+            _items.Add(new ListItemInfo(listNode, blocks, isTask, isChecked, firstLineHeight));
         }
     }
 
     internal override void Relayout(float availableWidth)
     {
-        availableWidth -= _level * INDENT;
+        var contentWidth = GetContentWidth(availableWidth);
         foreach (var item in _items)
-            item.Relayout(availableWidth - item.BulletParagraph.MaxIntrinsicWidth);
+            item.Relayout(contentWidth);
     }
 
     internal override void OnPaint(ICanvas canvas, ChatBoxController controller)
     {
-        var offsetX = _level * INDENT;
+        var indent = _level * MarkdownListRender.MarkerWidth;
+        var contentX = indent + MarkdownListRender.MarkerWidth;
         var offsetY = 0f;
-        foreach (var item in _items)
+        for (var i = 0; i < _items.Count; i++)
         {
-            canvas.Translate(offsetX, offsetY);
-            item.OnPaint(canvas, controller);
-            canvas.Translate(-offsetX, -offsetY);
-            offsetY += item.Height;
+            var item = _items[i];
+            var orderedLabel = item.Ordered ? MarkdownListRender.BuildOrderedLabel(item.List, i) : null;
+            MarkdownListRender.PaintMarker(canvas, indent, offsetY, item.FirstLineHeight,
+                orderedLabel, item.IsTask, item.IsChecked,
+                _markerFont ??= MarkdownListRender.CreateMarkerFont());
+
+            foreach (var block in item.Blocks)
+            {
+                canvas.Translate(contentX, offsetY);
+                block.OnPaint(canvas, controller);
+                canvas.Translate(-contentX, -offsetY);
+                offsetY += block.Height;
+            }
         }
+    }
+
+    internal override void Dispose()
+    {
+        _items.ForEach(i => i.Dispose());
+        _items.Clear();
+    }
+
+    private float GetContentWidth(float availableWidth)
+    {
+        var indent = _level * MarkdownListRender.MarkerWidth;
+        return Math.Max(1, availableWidth - indent - MarkdownListRender.MarkerWidth - 8);
     }
 
     private static int GetListBlockLevel(ListBlock listBlock)
@@ -72,66 +97,55 @@ internal sealed class MarkdownList : MarkdownBlock
         return level;
     }
 
-    private static IParagraph BuildBulletParagraph(ListBlock listBlock, ListItemBlock itemBlock)
+    /// <summary>任务列表判定：首段首个 inline 节点为 TaskList（walker 已跳过该节点；段落文本已修剪前导空格）</summary>
+    private static (bool IsTask, bool IsChecked) InspectTask(ListItemBlock itemNode)
     {
-        //TODO:暂简单忽略有序及层级
-        if (_dotBullet != null)
-            return _dotBullet;
+        if (itemNode.Count > 0 && itemNode[0] is ParagraphBlock { Inline: ContainerInline inline }
+            && inline.FirstChild is TaskList task)
+            return (true, task.Checked);
 
-        using var pb = ParagraphBuilder.Create(ChatBoxTheme.ParagraphStyle);
-        pb.PushStyle(ChatBoxTheme.NormalTextStyle);
-        pb.AddText(" ● ");
-        pb.Pop();
-        var ph = pb.Build();
-        ph.Layout(float.MaxValue);
-        _dotBullet = ph;
-        return _dotBullet;
+        return (false, false);
     }
 
-    private readonly struct ListItemInfo
+    private sealed class ListItemInfo
     {
-        public IParagraph BulletParagraph { get; init; }
-        public List<MarkdownBlock> Blocks { get; init; }
+        public ListItemInfo(ListBlock list, List<MarkdownBlock> blocks,
+            bool isTask, bool isChecked, float? firstLineHeight)
+        {
+            List = list;
+            Blocks = blocks;
+            IsTask = isTask;
+            IsChecked = isChecked;
+            FirstLineHeight = firstLineHeight;
+        }
+
+        public ListBlock List { get; }
+        public List<MarkdownBlock> Blocks { get; }
+        public bool IsTask { get; }
+        public bool IsChecked { get; }
+        public float? FirstLineHeight { get; }
+
+        public bool Ordered => List.IsOrdered;
 
         public float Height
         {
             get
             {
-                if (Blocks.Count > 0 && Blocks[0] is MarkdownParagraph)
-                    return Blocks.Sum(b => b.Height);
-                return Blocks.Sum(b => b.Height) + BulletParagraph.Height;
+                var height = 0f;
+                foreach (var block in Blocks)
+                    height += block.Height;
+                return height;
             }
         }
 
         public void Relayout(float availableWidth)
         {
-            foreach (var item in Blocks)
-                item.Relayout(availableWidth);
-        }
-
-        public void OnPaint(ICanvas canvas, ChatBoxController controller)
-        {
-            canvas.DrawParagraph(BulletParagraph, 0, 0);
-            if (Blocks.Count <= 0) return;
-
-            var offsetX = BulletParagraph.MaxIntrinsicWidth;
-            var offsetY = 0f;
-            if (Blocks[0] is not MarkdownParagraph)
-                offsetY += BulletParagraph.Height;
-
             foreach (var block in Blocks)
-            {
-                canvas.Translate(offsetX, offsetY);
-                block.OnPaint(canvas, controller);
-                canvas.Translate(-offsetX, -offsetY);
-                offsetY += block.Height;
-            }
+                block.Relayout(availableWidth);
         }
 
         public void Dispose()
         {
-            if (!ReferenceEquals(BulletParagraph, _dotBullet))
-                BulletParagraph.Dispose();
             Blocks.ForEach(block => block.Dispose());
             Blocks.Clear();
         }

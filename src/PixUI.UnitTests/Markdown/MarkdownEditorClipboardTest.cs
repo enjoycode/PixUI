@@ -415,8 +415,9 @@ public sealed class MarkdownEditorClipboardTest
             app.Pump();
             var table = editor!.Blocks[0];
             var cellParagraph = table.GetEditableParagraphs().ElementAt(2);
-            app.Window.PointerDown(150, cellParagraph.Top + 8);
-            app.Window.PointerUp(150, cellParagraph.Top + 8);
+            // content-fit 表宽=自然宽（窄于可用宽），硬编码 x 会脱靶表格；点击点锚定段落几何（Left+4=字符 0 内）
+            app.Window.PointerDown(cellParagraph.Left + 4, cellParagraph.Top + 8);
+            app.Window.PointerUp(cellParagraph.Left + 4, cellParagraph.Top + 8);
             app.Pump();
 
             Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(cellParagraph));

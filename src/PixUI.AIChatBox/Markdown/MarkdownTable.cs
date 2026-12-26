@@ -5,144 +5,109 @@ namespace PixUI.AIChatBox;
 
 internal sealed class MarkdownTable : MarkdownBlock
 {
-    private readonly List<ColumnInfo> _columns = [];
-    private readonly List<RowInfo> _rows = [];
-    private float[] _maxColumnWidths = [];
+    private readonly List<List<MarkdownTableCell?>> _rows = [];
+    private List<TableColumnAlign?> _alignments = [];
+    private TableLayoutResult _layout;
+    private int _headerRowCount;
 
-    internal override float Height => _rows.Sum(r => r.Height) +
-                                      _rows.Count * ChatBoxTheme.TableCellPadding * 2;
+    internal override float Height => _layout.Height;
 
     internal override void Build(Block node, float availableWidth)
     {
+        DisposeRows();
+
         var table = (Table)node;
+        var columnCount = Math.Max(1, Math.Max(table.ColumnDefinitions.Count,
+            table.OfType<TableRow>().Select(row => row.OfType<TableCell>().Count()).DefaultIfEmpty().Max()));
 
-        _columns.Clear();
-        foreach (var column in table.ColumnDefinitions)
-            _columns.Add(new ColumnInfo() { Alignment = column.Alignment });
+        _alignments = new List<TableColumnAlign?>(columnCount);
+        for (var c = 0; c < columnCount; c++)
+            _alignments.Add(c < table.ColumnDefinitions.Count ? table.ColumnDefinitions[c].Alignment : null);
 
-        _rows.Clear();
-        _maxColumnWidths = new float[_columns.Count];
-        foreach (var rowNode in table)
+        foreach (var rowNode in table.OfType<TableRow>())
         {
-            var row = (TableRow)rowNode;
-            var rowInfo = new RowInfo();
-            _rows.Add(rowInfo);
+            var cells = new List<MarkdownTableCell?>(columnCount);
             var columnIndex = 0;
-            foreach (var cellNode in row)
+            foreach (var cellNode in rowNode.OfType<TableCell>())
             {
-                var cell = (TableCell)cellNode;
-                if (cell.Count == 0) continue;
-                if (cell[0] is ParagraphBlock paragraphNode)
-                {
-                    var cellParagraph = new MarkdownParagraph();
-                    cellParagraph.Build(paragraphNode, availableWidth); //先按最大宽度布局
-                    if (columnIndex < _maxColumnWidths.Length)
-                        _maxColumnWidths[columnIndex] = Math.Max(_maxColumnWidths[columnIndex], cellParagraph.Width);
-                    rowInfo.Cells.Add(cellParagraph);
-                }
-
+                if (columnIndex < columnCount)
+                    cells.Add(CreateCell(cellNode));
                 columnIndex++;
             }
+
+            while (cells.Count < columnCount)
+                cells.Add(null);
+            _rows.Add(cells);
         }
 
-        //重新计算合适的列宽
-        CalcColumnWidths(availableWidth);
+        _headerRowCount = table.OfType<TableRow>().FirstOrDefault()?.IsHeader == true ? 1 : 0;
+        _layout = MarkdownTableLayout.Compute(_rows, _headerRowCount, _alignments, availableWidth);
     }
 
     internal override void Relayout(float availableWidth)
     {
-        // var totalWidth = _columns.Sum(r => r.Width) +
-        //                  _columns.Count * ChatBoxTheme.TableCellPadding * 2;
-        // if (totalWidth <= availableWidth) return;
-
-        foreach (var column in _columns)
-            column.Reset();
-
-        CalcColumnWidths(availableWidth);
-    }
-
-    private void CalcColumnWidths(float availableWidth)
-    {
-        var totalWidth = availableWidth - ChatBoxTheme.TableCellPadding * 2 * _columns.Count;
-        var avgColumnWidth = totalWidth / _columns.Count;
-        var totalFixed = 0f;
-        var fixedCount = 0;
-        for (int i = 0; i < _columns.Count; i++)
-        {
-            if (_maxColumnWidths[i] <= avgColumnWidth)
-            {
-                _columns[i].Width = _maxColumnWidths[i];
-                _columns[i].IsFixed = true;
-                totalFixed += _maxColumnWidths[i];
-                fixedCount++;
-            }
-        }
-
-        if (fixedCount == _columns.Count) return;
-
-        var leftWidth = totalWidth - totalFixed;
-        var leftCount = _columns.Count - fixedCount;
-        avgColumnWidth = leftWidth / leftCount;
-        foreach (var column in _columns)
-        {
-            if (!column.IsFixed)
-                column.Width = avgColumnWidth;
-        }
-
-        foreach (var row in _rows)
-        {
-            for (int j = 0; j < row.Cells.Count; j++)
-            {
-                row.Cells[j]?.Relayout(avgColumnWidth);
-            }
-        }
+        if (_rows.Count == 0) return;
+        _layout = MarkdownTableLayout.Compute(_rows, _headerRowCount, _alignments, availableWidth);
     }
 
     internal override void OnPaint(ICanvas canvas, ChatBoxController controller)
     {
-        var cellPadding = ChatBoxTheme.TableCellPadding;
-        var offsetY = cellPadding;
-        for (int i = 0; i < _rows.Count; i++)
+        MarkdownTableRender.PaintGrid(canvas, _layout, _headerRowCount);
+
+        for (var r = 0; r < _rows.Count; r++)
         {
-            var offsetX = cellPadding;
-            var rowHeight = _rows[i].Height;
-            for (int j = 0; j < _columns.Count; j++)
+            var cells = _rows[r];
+            for (var c = 0; c < cells.Count && c < _layout.ColumnCount; c++)
             {
-                var cellRect = Rect.FromLTWH(offsetX - cellPadding, offsetY - cellPadding,
-                    _columns[j].Width + cellPadding * 2,
-                    rowHeight + cellPadding * 2);
-                canvas.DrawRect(cellRect, Paint.Shared(Colors.Gray, PaintStyle.Stroke));
-
-                if (_rows[i].Cells.Count - 1 < j) continue;
-                var cell = _rows[i].Cells[j];
-                if (cell == null) continue;
-                canvas.Translate(offsetX, offsetY);
-                cell.OnPaint(canvas, controller);
-                canvas.Translate(-offsetX, -offsetY);
-                offsetX += _columns[j].Width + cellPadding * 2;
+                if (cells[c] is not TableCellContent content) continue;
+                var rect = _layout.CellContentRects[r][c];
+                canvas.Translate(rect.Left, rect.Top);
+                content.PaintCell(canvas, controller);
+                canvas.Translate(-rect.Left, -rect.Top);
             }
-
-            offsetY += rowHeight + cellPadding * 2;
         }
     }
 
-    private sealed class ColumnInfo
-    {
-        public TableColumnAlign? Alignment { get; set; }
-        public float Width { get; set; }
-        public bool IsFixed { get; set; }
+    internal override void Dispose() => DisposeRows();
 
-        public void Reset()
+    private void DisposeRows()
+    {
+        foreach (var row in _rows)
+        foreach (var cell in row)
+            cell?.Dispose();
+        _rows.Clear();
+    }
+
+    private static MarkdownTableCell? CreateCell(TableCell cellNode)
+    {
+        if (cellNode.Count == 0) return null;
+        if (cellNode[0] is not ParagraphBlock paragraphNode || paragraphNode.Inline?.FirstChild == null)
+            return null;
+        return new TableCellContent(paragraphNode);
+    }
+
+    /// <summary>聊天侧单元格包装：单段落（Width=LongestLine 为固有宽；Relayout 按需重排）</summary>
+    private sealed class TableCellContent(ParagraphBlock paragraphNode) : MarkdownTableCell
+    {
+        private readonly MarkdownParagraph? _paragraph = BuildParagraph(paragraphNode);
+
+        public override float IntrinsicWidth => _paragraph?.Width ?? 0;
+
+        public override float Height => _paragraph?.Height ?? 0;
+
+        public override void Layout(float width) => _paragraph?.Relayout(width);
+
+        public override void Dispose() => _paragraph?.Dispose();
+
+        public void PaintCell(ICanvas canvas, ChatBoxController controller) =>
+            _paragraph?.OnPaint(canvas, controller);
+
+        private static MarkdownParagraph? BuildParagraph(ParagraphBlock paragraphNode)
         {
-            Width = 0;
-            IsFixed = false;
+            var paragraph = new MarkdownParagraph();
+            // 暂定宽构建；Compute 会以测量宽/最终宽重排
+            paragraph.Build(paragraphNode, 1f);
+            return paragraph;
         }
-    }
-
-    private readonly struct RowInfo
-    {
-        public RowInfo() { }
-        public List<MarkdownParagraph?> Cells { get; } = [];
-        public float Height => Cells.Count > 0 ? Cells.Max(c => c?.Height ?? 0) : 0;
     }
 }

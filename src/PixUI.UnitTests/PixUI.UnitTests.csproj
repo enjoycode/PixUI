@@ -16,6 +16,10 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <Using Include="PixUI.MarkdownRender" />
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="Markdig" Version="1.8.0" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.9.0" />
         <PackageReference Include="NUnit" Version="4.6.1" />
@@ -35,6 +39,7 @@
       <ProjectReference Include="..\PixUI.Live.Json\PixUI.Live.Json.csproj" />
       <ProjectReference Include="..\PixUI.Live\PixUI.Live.csproj" />
       <ProjectReference Include="..\PixUI.MarkdownEditor\PixUI.MarkdownEditor.csproj" />
+      <ProjectReference Include="..\PixUI.MarkdownRender\PixUI.MarkdownRender.csproj" />
       <ProjectReference Include="..\PixUI.Platform.Headless\PixUI.Platform.Headless.csproj" />
       <ProjectReference Include="..\PixUI\PixUI.csproj" />
     </ItemGroup>
@@ -126,10 +131,6 @@
             <Link>tree-sitter-csharp.dll</Link>
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
-    </ItemGroup>
-
-    <ItemGroup>
-      <Folder Include="AIChatBox\" />
     </ItemGroup>
 
 </Project>

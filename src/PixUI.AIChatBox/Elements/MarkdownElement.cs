@@ -9,11 +9,16 @@ internal sealed class MarkdownElement : MessageElement
     private readonly List<MarkdownBlock> _blocks = [];
     private string _textBuffer = string.Empty; //TODO: 待Markdig支持流式缓存
 
-    internal override float Height => _blocks.Sum(b => b.Height);
+    private const float BlockSpacing = 8f; // 顶层块间距：对齐 MarkdownEditor 的 ParagraphSpacing
+
+    internal override float Height =>
+        _blocks.Sum(b => b.Height) + Math.Max(0, _blocks.Count - 1) * BlockSpacing;
 
     internal float Append(string markdown, ChatBoxController controller)
     {
-        float heightDiff = 0;
+        // 以 Height 属性前后差值作返回值：增量更新须与 Height 口径一致（含顶层块间距），
+        // 否则流式累加的 H 偏矮，后续气泡会压住上一条消息末行
+        var oldHeight = Height;
         var isNew = _blocks.Count == 0 || string.IsNullOrEmpty(_textBuffer);
         _textBuffer += markdown;
         var newDoc = MarkdownParser.Parse(_textBuffer, controller.MarkdownPipeline);
@@ -32,12 +37,10 @@ internal sealed class MarkdownElement : MessageElement
 
             if (isNew)
             {
-                heightDiff += block.Height;
                 _blocks.Add(block);
             }
             else
             {
-                heightDiff += (block.Height - _blocks[^1].Height);
                 _blocks[^1].Dispose();
                 _blocks[^1] = block;
             }
@@ -64,7 +67,7 @@ internal sealed class MarkdownElement : MessageElement
             _textBuffer = lastNodeIsOpen ? _textBuffer[lastNode.Span.Start..] : string.Empty;
         }
 
-        return heightDiff;
+        return Height - oldHeight;
     }
 
     internal override void OnLayout(float availableWidth)
@@ -79,12 +82,15 @@ internal sealed class MarkdownElement : MessageElement
     {
         //TODO: 仅画可见区域
         var offsetY = 0f;
-        foreach (var block in _blocks)
+        for (var i = 0; i < _blocks.Count; i++)
         {
+            var block = _blocks[i];
             block.OnPaint(canvas, controller);
-            canvas.Translate(0, block.Height);
 
-            offsetY += block.Height;
+            // 逐块绘制后下移画布（含顶层块间距），否则所有块叠画在同一位置
+            var step = block.Height + (i < _blocks.Count - 1 ? BlockSpacing : 0f);
+            canvas.Translate(0, step);
+            offsetY += step;
         }
 
         canvas.Translate(0, -offsetY);

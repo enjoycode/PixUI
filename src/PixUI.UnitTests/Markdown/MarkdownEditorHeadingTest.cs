@@ -107,8 +107,9 @@ public sealed class MarkdownEditorHeadingTest
             app.Pump();
             var table = editor!.Blocks[0];
             var cellParagraph = table.GetEditableParagraphs().ElementAt(2);
-            app.Window.PointerDown(150, cellParagraph.Top + 8);
-            app.Window.PointerUp(150, cellParagraph.Top + 8);
+            // content-fit 表宽=自然宽（窄于可用宽），硬编码 x 会脱靶表格；点击点锚定段落几何（Left+4=字符 0 内）
+            app.Window.PointerDown(cellParagraph.Left + 4, cellParagraph.Top + 8);
+            app.Window.PointerUp(cellParagraph.Left + 4, cellParagraph.Top + 8);
             app.Pump();
             Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(cellParagraph));
 
@@ -235,6 +236,34 @@ public sealed class MarkdownEditorHeadingTest
             var outerAfter = (MarkdownQuoteBlockElement)editor.Blocks[0];
             var converted = outerAfter.GetEditableParagraphs().Single();
             Assert.That(((HeadingBlock)converted.Block).Level, Is.EqualTo(3));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void HeadingLevelSixTypesetsWithoutCrash()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                ###### H6 标题
+                """),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            Assert.That(editor!.Blocks[0].Block, Is.TypeOf<HeadingBlock>());
+            Assert.That(((HeadingBlock)editor.Blocks[0].Block).Level, Is.EqualTo(6));
+
+            // H6 倍率 = 1.0（正文字号 + 加粗）：布局/排版走 HeadingFontSize(6)，守护倍率数组越界回归
+            using var picture = app.Window.CapturePicture();
+            Assert.That(picture.CullRect.Width, Is.EqualTo(320));
         }
         finally
         {

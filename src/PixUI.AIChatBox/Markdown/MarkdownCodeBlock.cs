@@ -1,24 +1,34 @@
 using Markdig.Syntax;
-using PixUI.Mermaid;
-using TextMateSharp.Grammars;
-using TextMateSharp.Internal.Grammars;
 
 namespace PixUI.AIChatBox;
 
+/// <summary>
+/// 聊天侧围栏代码块：外壳/标签/预览摆放/静态高亮行走共享 MarkdownCodeRender；
+/// token 走 MarkdownCodeHighlighter（LightPlus，增量缓存）；mermaid 走 IMarkdownCodePreviewRenderer
+/// （MermaidCodePreviewRenderer：IPicture，未实现图形类型回退 ascii TextOnly）。
+/// 流式门槛：围栏未闭合（IsOpen）时不渲染 mermaid。
+/// </summary>
 internal sealed class MarkdownCodeBlock : MarkdownBlock
 {
-    private const float Padding = 2f;
-    private const float DoublePadding = Padding * 2f;
-    private const float CmdBarHeight = 20;
-    private readonly List<CodeLineInfo> _lines = [];
+    private readonly List<IParagraph?> _lines = [];
+    private readonly IMarkdownCodePreviewRenderer _previewRenderer = new MermaidCodePreviewRenderer();
+    private MarkdownCodeHighlighter? _highlighter;
+    private string? _highlighterLanguage;
     private string? _language;
     private IParagraph? _languageParagraph;
     private IPicture? _picture;
     private float _availableWidth;
 
-    internal override float Height => _picture != null
-        ? _picture.CullRect.Height * PictureScale + CmdBarHeight + DoublePadding
-        : _lines.Sum(l => l.Height) + CmdBarHeight + DoublePadding;
+    internal override float Height =>
+        ContentExtent
+        + MarkdownCodeRender.HeaderHeight
+        + MarkdownCodeRender.ContentBottomPadding
+        + MarkdownCodeRender.Padding * 2;
+
+    /// <summary>内容extent高：代码行取行高累计；预览图取缩放后高加其顶部内边距（摆放原点 y = 头部 + Padding）</summary>
+    private float ContentExtent => _picture != null
+        ? _picture.CullRect.Height * PictureScale + MarkdownCodeRender.Padding
+        : _lines.Sum(l => l?.Height ?? MarkdownCodeRender.EmptyLineHeight);
 
     private float PictureScale
     {
@@ -26,7 +36,9 @@ internal sealed class MarkdownCodeBlock : MarkdownBlock
         {
             if (_picture == null) return 1f;
             var width = _picture.CullRect.Width;
-            return width > 0 ? Math.Min(1f, _availableWidth / width) : 1f;
+            return width > 0
+                ? Math.Min(1f, Math.Max(1f, _availableWidth - MarkdownCodeRender.Padding * 2) / width)
+                : 1f;
         }
     }
 
@@ -34,8 +46,10 @@ internal sealed class MarkdownCodeBlock : MarkdownBlock
     {
         _availableWidth = availableWidth;
         foreach (var oldLine in _lines)
-            oldLine.Paragraph?.Dispose();
+            oldLine?.Dispose();
         _lines.Clear();
+        _picture?.Dispose();
+        _picture = null;
 
         var codeNode = (FencedCodeBlock)node;
         _language = codeNode.Info;
@@ -45,180 +59,154 @@ internal sealed class MarkdownCodeBlock : MarkdownBlock
         if (TryBuildMermaid(codeNode)) return;
 
         //TODO: 因仅追加考虑只处理追加的行
-        var gramma = CodeTokenizer.GetGramma(_language);
-        if (gramma == null)
-            BuildWithoutGramma(codeNode);
-        else
-            BuildWithGramma(codeNode, gramma);
+        BuildCodeLines(codeNode);
     }
 
     private bool TryBuildMermaid(FencedCodeBlock codeNode)
     {
-        if (codeNode.IsOpen || _language != "mermaid")
-            return false;
+        if (codeNode.IsOpen) return false;
+        var language = _language;
+        if (language == null || !_previewRenderer.CanRender(language)) return false;
 
-        var text = codeNode.Lines.ToString();
-        try
+        var result = _previewRenderer.Render(language, codeNode.Lines.ToString(), _availableWidth);
+        if (result.IsSuccess)
         {
-            _picture = PixMermaidRenderer.RenderPicture(text);
-        }
-        catch (NotImplementedException ex)
-        {
-            //Fallback to ascii diagram
-            var asciiMermaid = Mermaider.MermaidRenderer.RenderAscii(text);
-            BuildAsciiMermaid(asciiMermaid);
-        }
-        catch (Exception)
-        {
-            return false;
+            _picture = result.Picture;
+            return true;
         }
 
-        return true;
+        result.Picture?.Dispose();
+        if (result.Text != null)
+        {
+            BuildAsciiMermaid(result.Text);
+            return true;
+        }
+
+        // Error 或空文本：回退普通高亮渲染（旧行为：渲染异常 → false）
+        return false;
     }
 
     private void BuildAsciiMermaid(string ascii)
     {
-        using var pb = ParagraphBuilder.Create(ChatBoxTheme.ParagraphStyle);
+        using var paragraphStyle = ParagraphStyle.Create();
+        paragraphStyle.Height = 1;
         using var textStyle = TextStyle.Create();
-        textStyle.Color = CodeTokenizer.EditorForeground;
-        pb.PushStyle(textStyle);
-        pb.AddText(ascii);
-        pb.Pop();
-        var ph = pb.Build();
-        ph.Layout(float.MaxValue);
-        _lines.Add(new CodeLineInfo() { Paragraph = ph });
+        textStyle.FontSize = Theme.FontSize;
+        textStyle.Color = MarkdownCodeHighlighter.DefaultColor;
+        paragraphStyle.TextStyle = textStyle;
+        using var builder = ParagraphBuilder.Create(paragraphStyle);
+        builder.AddText(ascii);
+        var paragraph = builder.Build();
+        paragraph.Layout(float.MaxValue);
+        _lines.Add(paragraph);
     }
 
     private void BuildLanguageParagraph()
     {
+        _languageParagraph?.Dispose();
+        _languageParagraph = null;
         if (string.IsNullOrEmpty(_language)) return;
-
-        using var pb = ParagraphBuilder.Create(ChatBoxTheme.ParagraphStyle);
-        using var textStyle = TextStyle.Create();
-        textStyle.Color = CodeTokenizer.EditorForeground;
-        pb.PushStyle(textStyle);
-        pb.AddText(_language);
-        pb.Pop();
-        _languageParagraph = pb.Build();
-        _languageParagraph.Layout(float.MaxValue);
+        _languageParagraph = MarkdownCodeRender.BuildLanguageLabel(_language);
     }
 
-    private void BuildWithoutGramma(FencedCodeBlock node)
+    private void BuildCodeLines(FencedCodeBlock node)
     {
-        using var textStyle = TextStyle.Create();
-        textStyle.Color = CodeTokenizer.EditorForeground;
+        EnsureHighlighter();
+        var highlighter = _highlighter!;
+
+        var texts = new string[node.Lines.Count];
         for (var i = 0; i < node.Lines.Count; i++)
         {
-            var line = node.Lines.Lines[i];
-            IParagraph? lineParagraph = null;
-            if (!line.Slice.IsEmpty)
-            {
-                using var pb = ParagraphBuilder.Create(ChatBoxTheme.ParagraphStyle);
-                pb.PushStyle(textStyle);
-                pb.AddText(line.Slice.AsSpan());
-                pb.Pop();
-                lineParagraph = pb.Build();
-                lineParagraph.Layout(float.MaxValue);
-            }
-
-            _lines.Add(new CodeLineInfo() { Paragraph = lineParagraph });
+            var slice = node.Lines.Lines[i].Slice;
+            var text = slice.Text;
+            texts[i] = text != null && !slice.IsEmpty
+                ? text.Substring(slice.Start, slice.Length)
+                : string.Empty;
         }
+
+        highlighter.TokenizeRange(texts, 0, texts.Length);
+        for (var i = 0; i < texts.Length; i++)
+            _lines.Add(texts[i].Length == 0 ? null : BuildLineParagraph(texts[i], highlighter.GetTokens(i)));
     }
 
-    private void BuildWithGramma(FencedCodeBlock node, IGrammar grammar)
+    private void EnsureHighlighter()
     {
-        IStateStack? ruleStack = null;
-        for (var i = 0; i < node.Lines.Count; i++)
+        if (_highlighter != null && _highlighterLanguage == _language) return;
+        _highlighter = new MarkdownCodeHighlighter(_language);
+        _highlighterLanguage = _language;
+    }
+
+    private IParagraph BuildLineParagraph(string text, CodeLineTokens? tokens)
+    {
+        using var paragraphStyle = ParagraphStyle.Create();
+        paragraphStyle.MaxLines = 1;
+        paragraphStyle.Height = 1;
+        using var baseStyle = TextStyle.Create();
+        baseStyle.FontSize = Theme.FontSize;
+        baseStyle.Color = MarkdownCodeHighlighter.DefaultColor;
+        paragraphStyle.TextStyle = baseStyle;
+
+        using var builder = ParagraphBuilder.Create(paragraphStyle);
+        if (tokens == null || tokens.Spans.Length == 0)
         {
-            var line = node.Lines.Lines[i];
-            IParagraph? lineParagraph = null;
-            var slice = line.Slice;
-            if (slice is { Text: not null, IsEmpty: false })
-            {
-                using var pb = ParagraphBuilder.Create(ChatBoxTheme.ParagraphStyle);
-                var span = slice.Text.AsMemory(slice.Start, slice.Length);
-                var result = grammar.TokenizeLine2(span, ruleStack, TimeSpan.MaxValue);
-                ruleStack = result.RuleStack;
-
-                var tokens = result.Tokens;
-                for (int j = 0; j < tokens.Length; j += 2)
-                {
-                    int startIndex = tokens[j];
-                    int endIndex = j + 2 < tokens.Length ? tokens[j + 2] : slice.Length;
-                    int metadata = tokens[j + 1];
-
-                    int foregroundId = EncodedTokenAttributes.GetForeground(metadata);
-                    // var fontStyle = EncodedTokenAttributes.GetFontStyle(metadata);
-                    // int backgroundId = EncodedTokenAttributes.GetBackground(metadata);
-
-                    var textColor = CodeTokenizer.GetColor(foregroundId);
-
-                    var textStyle = TextStyle.Create();
-                    textStyle.Color = textColor;
-                    textStyle.FontSize = ChatBoxTheme.FontSize;
-                    pb.PushStyle(textStyle);
-                    pb.AddText(slice.AsSpan()[startIndex..endIndex]);
-                    pb.Pop();
-                }
-
-                lineParagraph = pb.Build();
-                lineParagraph.Layout(float.MaxValue);
-            }
-
-            _lines.Add(new CodeLineInfo() { Paragraph = lineParagraph });
+            builder.PushStyle(baseStyle);
+            builder.AddText(text);
         }
+        else
+        {
+            foreach (var span in tokens.Spans)
+            {
+                using var spanStyle = TextStyle.Create();
+                spanStyle.FontSize = Theme.FontSize;
+                spanStyle.Color = span.Color;
+                builder.PushStyle(spanStyle);
+                builder.AddText(text[span.Start..(span.Start + span.Length)]);
+                builder.Pop();
+            }
+        }
+
+        var paragraph = builder.Build();
+        paragraph.Layout(float.PositiveInfinity);
+        return paragraph;
     }
 
     internal override void Relayout(float availableWidth)
     {
-        _availableWidth =  availableWidth;
+        _availableWidth = availableWidth;
     }
 
     internal override void OnPaint(ICanvas canvas, ChatBoxController controller)
     {
-        var background = ChatBoxTheme.CodeBlockBackgroundColor;
+        var backgroundWidth = _availableWidth - MarkdownCodeRender.Padding * 2;
+        var backgroundHeight = Height - MarkdownCodeRender.Padding * 2;
 
         // 背景/边框/裁剪用布局宽度：嵌套上下文（引用/列表内）跟随子块宽度
-        var rect = Rect.FromLTWH(Padding, Padding, _availableWidth - DoublePadding, Height - DoublePadding);
         canvas.Save();
-        canvas.ClipRect(rect);
+        canvas.Translate(MarkdownCodeRender.Padding, MarkdownCodeRender.Padding);
+        canvas.ClipRect(Rect.FromLTWH(0, 0, backgroundWidth, backgroundHeight));
+        MarkdownCodeRender.PaintChrome(canvas, backgroundWidth, backgroundHeight, withHeader: true);
 
-        //draw border and background
-        var round = RRect.FromRectAndRadius(rect, 3, 3);
-        canvas.DrawRRect(round, Paint.Shared(background));
-
-        var offsetY = Padding;
-        //draw command bar
         if (_languageParagraph != null)
-            canvas.DrawParagraph(_languageParagraph, 5, offsetY);
-        offsetY += CmdBarHeight;
-        canvas.DrawLine(rect.X, offsetY, rect.Right, offsetY,
-            Paint.Shared(CodeTokenizer.EditorForeground, PaintStyle.Stroke));
+            canvas.DrawParagraph(_languageParagraph, 5, 8);
 
-        //draw lines or diagram
         if (_picture != null)
-        {
-            var scale = PictureScale;
-            canvas.DrawPicture(_picture, Matrix3.CreateScaleTranslation(scale, scale, 0, offsetY));
-        }
+            MarkdownCodeRender.PaintPreviewPicture(canvas, _picture, _availableWidth, MarkdownCodeRender.HeaderHeight);
         else
-        {
-            foreach (var line in _lines)
-            {
-                canvas.Translate(0, offsetY);
-                if (line.Paragraph != null)
-                    canvas.DrawParagraph(line.Paragraph, 5, 0);
-                canvas.Translate(0, -offsetY);
-                offsetY += line.Height;
-            }
-        }
+            MarkdownCodeRender.PaintStaticLines(canvas, _lines, 5, MarkdownCodeRender.HeaderHeight);
 
+        MarkdownCodeRender.PaintBorder(canvas, backgroundWidth, backgroundHeight);
         canvas.Restore();
     }
 
-    private readonly struct CodeLineInfo
+    internal override void Dispose()
     {
-        public IParagraph? Paragraph { get; init; } //null = empty line
-        public float Height => Paragraph?.Height ?? 16 /*TODO: empty line height*/;
+        foreach (var line in _lines)
+            line?.Dispose();
+        _lines.Clear();
+        _languageParagraph?.Dispose();
+        _languageParagraph = null;
+
+        _picture?.Dispose();
+        _picture = null;
     }
 }

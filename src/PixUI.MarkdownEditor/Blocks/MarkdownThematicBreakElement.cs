@@ -8,8 +8,6 @@ namespace PixUI.Markdown;
 /// </summary>
 internal sealed class MarkdownThematicBreakElement : MarkdownBlockElement
 {
-    private const float RuleHeight = 16;
-
     public MarkdownThematicBreakElement(ThematicBreakBlock block) : base(block)
     {
     }
@@ -17,13 +15,12 @@ internal sealed class MarkdownThematicBreakElement : MarkdownBlockElement
     public override void Layout(float availableWidth)
     {
         Width = availableWidth;
-        Height = RuleHeight;
+        Height = MarkdownBlockRenders.RuleHeight;
     }
 
     public override void Paint(ICanvas canvas)
     {
-        canvas.DrawLine(0, Height / 2, Width, Height / 2,
-            global::PixUI.Paint.Shared(MarkdownPalette.HorizontalRule, PaintStyle.Stroke, 1));
+        MarkdownBlockRenders.PaintThematicBreak(canvas, Width);
     }
 
     public override MarkdownHitTestResult? HitTest(float x, float y)

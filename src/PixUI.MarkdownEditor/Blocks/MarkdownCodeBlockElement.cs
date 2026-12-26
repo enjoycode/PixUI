@@ -11,9 +11,9 @@ internal enum MarkdownCodeBlockAction
 
 internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
 {
-    internal const float HeaderHeight = 32;
+    internal const float HeaderHeight = MarkdownCodeRender.HeaderHeight;
 
-    private const float Padding = 8;
+    private const float Padding = MarkdownCodeRender.Padding;
     private const float ChevronSize = 8;
     private const float ChevronGap = 4;
     internal const string DefaultLanguageDisplay = "text";
@@ -81,11 +81,7 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
         var bounds = Rect.FromLTWH(0, 0, Width, Height);
         canvas.Save();
         canvas.ClipRRect(RRect.FromRectAndRadius(bounds, 4, 4), antialias: true);
-        canvas.DrawRRect(
-            RRect.FromRectAndRadius(bounds, 4, 4),
-            global::PixUI.Paint.Shared(MarkdownPalette.CodeBackground));
-        canvas.DrawLine(0, HeaderHeight, Width, HeaderHeight,
-            global::PixUI.Paint.Shared(MarkdownPalette.CodeBorder, PaintStyle.Stroke, 1));
+        MarkdownCodeRender.PaintChrome(canvas, Width, Height, withHeader: true);
 
         if (_languageParagraph != null)
         {
@@ -104,9 +100,7 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
         else
             _session?.PaintCodeArea(canvas, HeaderHeight, Width, _editorHeight);
 
-        canvas.DrawRRect(
-            RRect.FromRectAndRadius(Rect.FromLTWH(0.5f, 0.5f, Width - 1, Height - 1), 4, 4),
-            global::PixUI.Paint.Shared(MarkdownPalette.CodeBorder, PaintStyle.Stroke, 1));
+        MarkdownCodeRender.PaintBorder(canvas, Width, Height);
 
         canvas.Restore();
     }
@@ -275,13 +269,7 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
     {
         if (_previewPicture != null)
         {
-            var source = _previewPicture.CullRect;
-            if (source.Width <= 0 || source.Height <= 0) return;
-
-            var scale = Math.Min(1, Math.Max(1, Width - Padding * 2) / source.Width);
-            canvas.DrawPicture(
-                _previewPicture,
-                Matrix3.CreateScaleTranslation(scale, scale, Padding, HeaderHeight + Padding));
+            MarkdownCodeRender.PaintPreviewPicture(canvas, _previewPicture, Width, HeaderHeight);
             return;
         }
 
@@ -304,7 +292,7 @@ internal sealed class MarkdownCodeBlockElement : MarkdownBlockElement
     private void BuildLanguageParagraph()
     {
         _languageParagraph?.Dispose();
-        _languageParagraph = BuildLabel(DisplayLanguage, Theme.TextColor);
+        _languageParagraph = MarkdownCodeRender.BuildLanguageLabel(DisplayLanguage);
     }
 
     /// <summary>头部左上语言标签（含下拉箭头）的命中区域</summary>

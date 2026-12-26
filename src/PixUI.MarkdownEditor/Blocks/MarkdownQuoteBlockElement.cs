@@ -10,15 +10,15 @@ namespace PixUI.Markdown;
 /// </summary>
 internal sealed class MarkdownQuoteBlockElement : MarkdownBlockElement
 {
-    private const float QuoteBarWidth = 3;
+    private const float QuoteBarWidth = MarkdownQuoteRender.QuoteBarWidth;
 
-    private const float QuotePadding = 8;
+    private const float QuotePadding = MarkdownQuoteRender.QuotePadding;
 
     // 嵌套引用子元素的附加缩进：保证嵌套竖条不贴上级文字（与旧布局树的 IndentStep 语义一致）
-    private const float NestedQuoteIndentExtra = 4;
+    private const float NestedQuoteIndentExtra = MarkdownQuoteRender.NestedQuoteIndentExtra;
 
     // 子元素之间的纵向间距
-    private const float ChildSpacing = 2;
+    private const float ChildSpacing = MarkdownQuoteRender.ChildSpacing;
 
     private readonly QuoteBlock _quote;
     private readonly List<MarkdownBlockElement> _children = [];
@@ -55,8 +55,8 @@ internal sealed class MarkdownQuoteBlockElement : MarkdownBlockElement
 
     public override void Paint(ICanvas canvas)
     {
-        canvas.DrawRect(Rect.FromLTWH(0, 0, QuoteBarWidth, Height),
-            global::PixUI.Paint.Shared(MarkdownPalette.QuoteBar));
+        MarkdownQuoteRender.PaintBackground(canvas, Width, Height);
+        MarkdownQuoteRender.PaintBar(canvas, Height);
 
         foreach (var child in _children)
         {

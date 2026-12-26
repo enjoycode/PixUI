@@ -35,7 +35,7 @@ internal sealed class CodeEditSession
     private static Color DefaultTextColor => MarkdownPalette.CodeText;
 
     private readonly FencedCodeBlock _codeBlock;
-    private CodeHighlighter _highlighter;
+    private MarkdownCodeHighlighter _highlighter;
     private readonly Action _onChanged;
 
     /// <summary>解析所属窗口（经控制器→编辑器部件→窗口反向引用）；剪贴板路由与粘贴回投UI线程用</summary>
@@ -61,7 +61,7 @@ internal sealed class CodeEditSession
         Func<UIWindow?> windowProvider)
     {
         _codeBlock = codeBlock;
-        _highlighter = new CodeHighlighter(language);
+        _highlighter = new MarkdownCodeHighlighter(language);
         _onChanged = onChanged;
         _windowProvider = windowProvider;
         var source = MarkdownCodeBlockElement.GetSource(codeBlock);
@@ -99,7 +99,7 @@ internal sealed class CodeEditSession
     /// <summary>切换高亮语言（语言菜单入口）：重建高亮器并失效行段落缓存</summary>
     public void SetLanguage(string? language)
     {
-        _highlighter = new CodeHighlighter(language);
+        _highlighter = new MarkdownCodeHighlighter(language);
         InvalidateCacheFrom(0);
     }
 

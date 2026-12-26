@@ -25,6 +25,10 @@ public sealed class ChatBoxStreamingProbeTest
         "> # Heading in quote\n> para after heading",
         "> quoted\n\n# After heading",
         "- list item\n\n> quote after list",
+        "| L | C | R |\n|:---|:---:|---:|\n| a | b | c |\n| d | e | f |",
+        "1. one\n2. two\n10. ten",
+        "- [x] done\n- [ ] todo\n- [ ] later",
+        "# Title\n\npara\n\n- a\n- b\n\n> quote\n\n---\n\n| H1 | H2 |\n| --- | --- |\n| a | b |",
     ];
 
     [Test]

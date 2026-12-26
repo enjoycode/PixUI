@@ -5,11 +5,11 @@ namespace PixUI.AIChatBox;
 internal sealed class MarkdownQuote : MarkdownBlock
 {
     private readonly List<MarkdownBlock> _blocks = [];
-    private const float QUOTE_WIDTH = 4f;
+    private const float QUOTE_WIDTH = MarkdownQuoteRender.QuoteBarWidth;
 
     // 与 MarkdownEditor 引用布局对齐：嵌套引用子级附加缩进（竖条不贴上父文字）、子块间距
-    private const float NestedQuoteIndent = 4f;
-    private const float ChildSpacing = 2f;
+    private const float NestedQuoteIndent = MarkdownQuoteRender.NestedQuoteIndentExtra;
+    private const float ChildSpacing = MarkdownQuoteRender.ChildSpacing;
     private float _availableWidth;
 
     internal override float Height =>
@@ -42,11 +42,8 @@ internal sealed class MarkdownQuote : MarkdownBlock
 
     internal override void OnPaint(ICanvas canvas, ChatBoxController controller)
     {
-        //draw quote
-        var rect = Rect.FromLTWH(0, 0, _availableWidth, Height);
-        canvas.DrawRect(rect, Paint.Shared(ChatBoxTheme.QuoteBackgroundColor));
-        rect = Rect.FromLTWH(0, 0, QUOTE_WIDTH, Height);
-        canvas.DrawRect(rect, Paint.Shared(ChatBoxTheme.QuoteColor));
+        MarkdownQuoteRender.PaintBackground(canvas, _availableWidth, Height);
+        MarkdownQuoteRender.PaintBar(canvas, Height);
 
         //draw children
         var offsetY = 0f;
@@ -63,7 +60,7 @@ internal sealed class MarkdownQuote : MarkdownBlock
 
     /// <summary>子块水平内缩：引用竖条宽度；嵌套引用子级附加缩进（与 MarkdownEditor 对齐）</summary>
     private float ChildInset(MarkdownBlock block) =>
-        QUOTE_WIDTH + (block is MarkdownQuote ? NestedQuoteIndent : 0f);
+        MarkdownQuoteRender.ChildInset(block is MarkdownQuote);
 
     internal override void Dispose()
     {

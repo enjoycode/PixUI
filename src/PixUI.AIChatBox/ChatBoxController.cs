@@ -10,6 +10,7 @@ public sealed class ChatBoxController
         MarkdownPipeline = new MarkdownPipelineBuilder()
             .UseEmphasisExtras()
             .UsePipeTables()
+            .UseTaskLists()
             .Build();
     }
 

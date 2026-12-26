@@ -5,30 +5,32 @@ namespace PixUI.AIChatBox;
 internal sealed class MarkdownUnsupported : MarkdownBlock
 {
     private IParagraph? _paragraph;
-    internal override float Height => 20;
+    private float _availableWidth;
+
+    internal override float Height =>
+        (_paragraph?.Height ?? 0) + MarkdownBlockRenders.UnsupportedPadding * 2;
 
     internal override void Build(Block node, float availableWidth)
     {
-        using var pb = ParagraphBuilder.Create(ChatBoxTheme.ParagraphStyle);
-        pb.PushStyle(ChatBoxTheme.NormalTextStyle);
-        pb.AddText("暂未实现:");
-        pb.AddText(node.GetType().Name);
-        pb.Pop();
-        _paragraph = pb.Build();
-        _paragraph.Layout(availableWidth);
+        _availableWidth = availableWidth;
+        _paragraph?.Dispose();
+        _paragraph = MarkdownBlockRenders.BuildUnsupportedParagraph(node.GetType().Name,
+            Math.Max(1, availableWidth - MarkdownBlockRenders.UnsupportedPadding * 2));
     }
 
     internal override void Relayout(float availableWidth)
     {
-        _paragraph?.Layout(availableWidth);
+        _availableWidth = availableWidth;
+        _paragraph?.Layout(Math.Max(1, availableWidth - MarkdownBlockRenders.UnsupportedPadding * 2));
     }
 
     internal override void OnPaint(ICanvas canvas, ChatBoxController controller)
     {
-        var rect = Rect.FromLTWH(0, 0, controller.Width, Height);
-        canvas.DrawRect(rect, Paint.Shared(Colors.Yellow));
-
+        MarkdownBlockRenders.PaintUnsupportedBackground(canvas, _availableWidth, Height);
         if (_paragraph != null)
-            canvas.DrawParagraph(_paragraph, 0, 0);
+            canvas.DrawParagraph(_paragraph, MarkdownBlockRenders.UnsupportedPadding,
+                MarkdownBlockRenders.UnsupportedPadding);
     }
+
+    internal override void Dispose() => _paragraph?.Dispose();
 }

@@ -1,12 +1,17 @@
-namespace PixUI.Markdown;
+namespace PixUI.MarkdownRender;
 
 /// <summary>
-/// 编辑器调色板：集中此前散落各绘制路径的硬编码颜色。默认值即原浅色主题配色；
-/// 宿主可在启动时整体覆写各静态属性以适配暗色主题（文本/字号类仍跟随 Theme.TextColor / Theme.FontSize）。
+/// 共享 Markdown 渲染调色板：AIChatBox（聊天流式展示）与 MarkdownEditor（所见即所得编辑）绘制色的单一事实源。
+/// 默认值即原浅色主题配色；宿主可在启动时整体覆写各静态属性以适配暗色主题（文本/字号类仍跟随 Theme.TextColor / Theme.FontSize）。
 /// 注意：代码块语法高亮色由 TextMateSharp 主题决定，不在本调色板范围内。
 /// </summary>
 public static class MarkdownPalette
 {
+    // ==== 主题 ====
+
+    /// <summary>是否暗色主题（宿主写入；各 token 的暗色变体后续接入，本期预留）</summary>
+    public static bool IsDark { get; set; } = false;
+
     // ==== 选区与光标 ====
 
     /// <summary>段落/代码选区高亮背景（半透明蓝）</summary>
@@ -43,6 +48,9 @@ public static class MarkdownPalette
 
     /// <summary>引用块左侧竖条颜色</summary>
     public static Color QuoteBar { get; set; } = new(0xFFAAAAAA);
+
+    /// <summary>引用块底色（拍板：保留底色并自定义为冷灰；置 null 可关闭底色）</summary>
+    public static Color? QuoteBackground { get; set; } = new Color(0xFFF5F7FA);
 
     // ==== 分隔线 ====
 

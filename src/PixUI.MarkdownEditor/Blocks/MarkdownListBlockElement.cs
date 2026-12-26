@@ -1,4 +1,3 @@
-using System.Globalization;
 using Markdig.Extensions.TaskLists;
 using Markdig.Syntax;
 
@@ -6,7 +5,7 @@ namespace PixUI.Markdown;
 
 internal sealed class MarkdownListBlockElement : MarkdownBlockElement
 {
-    private const float MarkerWidth = 20;
+    private const float MarkerWidth = MarkdownListRender.MarkerWidth;
     private const float ParagraphSpacing = 2;
     private readonly ListLayout _rootLayout;
     private IFont? _markerFont;
@@ -380,62 +379,12 @@ internal sealed class MarkdownListBlockElement : MarkdownBlockElement
     private void PaintMarker(ICanvas canvas, ListLayout layout, ListItemLayout item, float indent, int itemIndex)
     {
         var firstParagraph = item.Paragraphs.FirstOrDefault();
-        if (firstParagraph?.IsTaskItem == true)
-        {
-            var rect = GetTaskCheckboxRect(item, indent);
-            canvas.DrawRect(rect, global::PixUI.Paint.Shared(MarkdownPalette.ListMarker, PaintStyle.Stroke));
-            if (firstParagraph.TaskChecked)
-            {
-                var paint = global::PixUI.Paint.Shared(MarkdownPalette.CheckboxCheckMark, PaintStyle.Stroke, 1.5f);
-                canvas.DrawLine(rect.Left + 2, rect.Top + 5, rect.Left + 4, rect.Bottom - 2, paint);
-                canvas.DrawLine(rect.Left + 4, rect.Bottom - 2, rect.Right - 1, rect.Top + 2, paint);
-            }
-
-            return;
-        }
-
-        var markerY = item.Top + Math.Max(4, ((firstParagraph?.FirstLineHeight ?? Theme.FontSize + 6) - 10) / 2);
-        if (layout.Block.IsOrdered)
-        {
-            var label = $"{GetOrderedNumber(layout, itemIndex)}{GetOrderedDelimiter(layout)}";
-            var font = _markerFont ??= CreateMarkerFont();
-            var x = indent + MarkerWidth - 2 - font.MeasureString(label).Width;
-            canvas.DrawString(label, x, markerY + 8, font, Theme.TextColor);
-            return;
-        }
-
-        canvas.DrawCircle(indent + 8, markerY + 5, 2, global::PixUI.Paint.Shared(MarkdownPalette.ListMarker));
-    }
-
-    private static Rect GetTaskCheckboxRect(ListItemLayout item, float indent)
-    {
-        var firstParagraph = item.Paragraphs.FirstOrDefault();
-        var markerY = item.Top + Math.Max(4, ((firstParagraph?.FirstLineHeight ?? Theme.FontSize + 6) - 10) / 2);
-        return Rect.FromLTWH(indent + 3, markerY, 10, 10);
-    }
-
-    private static char GetOrderedDelimiter(ListLayout layout)
-    {
-        var delimiter = layout.Block.OrderedDelimiter;
-        return delimiter == 0 ? '.' : delimiter;
-    }
-
-    private static int GetOrderedNumber(ListLayout layout, int itemIndex)
-    {
-        var start = 0;
-        if (layout.Block.OrderedStart != null)
-            int.TryParse(layout.Block.OrderedStart, NumberStyles.Integer, CultureInfo.InvariantCulture, out start);
-
-        // 序号由绘制循环传入，避免每项 IndexOf 造成每帧 O(n^2)
-        return (start == 0 ? 1 : start) + itemIndex;
-    }
-
-    private static IFont CreateMarkerFont()
-    {
-        var typeface = OperatingSystem.IsBrowser()
-            ? FontCollection.FindTypeface(FontCollection.DefaultFamilyName, false, false)
-            : FontCollection.DefaultFallback('X', null, false, false);
-        return typeface!.MakeFont(Theme.FontSize);
+        var orderedLabel = layout.Block.IsOrdered
+            ? MarkdownListRender.BuildOrderedLabel(layout.Block, itemIndex)
+            : null;
+        MarkdownListRender.PaintMarker(canvas, indent, item.Top, firstParagraph?.FirstLineHeight,
+            orderedLabel, firstParagraph?.IsTaskItem == true, firstParagraph?.TaskChecked ?? false,
+            _markerFont ??= MarkdownListRender.CreateMarkerFont());
     }
 
     private void PaintOverlayList(

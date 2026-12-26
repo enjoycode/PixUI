@@ -8,10 +8,13 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <Using Include="PixUI.MarkdownRender" />
+    </ItemGroup>
+
+    <ItemGroup>
       <ProjectReference Include="..\PixUI\PixUI.csproj" />
+      <ProjectReference Include="..\PixUI.MarkdownRender\PixUI.MarkdownRender.csproj" />
       <PackageReference Include="Markdig" Version="1.8.0" />
-      <PackageReference Include="TextMateSharp" Version="3.0.0-preview.1" />
-      <PackageReference Include="TextMateSharp.Grammars" Version="3.0.0-preview.1" />
     </ItemGroup>
 
 </Project>

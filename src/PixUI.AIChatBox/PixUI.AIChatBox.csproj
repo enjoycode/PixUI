@@ -7,16 +7,27 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <Using Include="PixUI.MarkdownRender" />
+    </ItemGroup>
+
+    <ItemGroup>
       <ProjectReference Include="..\..\ext\mermaider\src\Mermaider\Mermaider.csproj" />
       <ProjectReference Include="..\PixUI.Mermaid\PixUI.Mermaid.csproj" />
       <ProjectReference Include="..\PixUI.Widgets\PixUI.Widgets.csproj" />
       <ProjectReference Include="..\PixUI\PixUI.csproj" />
+      <ProjectReference Include="..\PixUI.MarkdownRender\PixUI.MarkdownRender.csproj" />
     </ItemGroup>
 
     <ItemGroup>
       <PackageReference Include="Markdig" Version="1.8.0" />
       <PackageReference Include="TextMateSharp" Version="3.0.0-preview.1" />
       <PackageReference Include="TextMateSharp.Grammars" Version="3.0.0-preview.1" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <Compile Remove="Markdown\InlineStyle.cs" />
+      <Compile Remove="Markdown\ContainerInlineBuilder.cs" />
+      <Compile Remove="Markdown\CodeTokenizer.cs" />
     </ItemGroup>
 
 </Project>

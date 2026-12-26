@@ -63,7 +63,7 @@ public sealed partial class MarkdownEditor
             {
                 var astTable = (Table)table.Block;
 
-                // 列定义：新列复制相邻列的对齐与宽度（宽度为正值时整表保持按比例分配列宽）
+                // 列定义：新列复制相邻列的对齐（列宽已改内容自适应，Width 不再参与布局，不复制）
                 var definitions = astTable.ColumnDefinitions;
                 var definitionIndex = Math.Min(insertColumn, definitions.Count);
                 var definition = new TableColumnDefinition();
@@ -71,7 +71,6 @@ public sealed partial class MarkdownEditor
                 {
                     var sourceIndex = Math.Min(definitionIndex, definitions.Count - 1);
                     definition.Alignment = definitions[sourceIndex].Alignment;
-                    definition.Width = definitions[sourceIndex].Width;
                 }
 
                 definitions.Insert(definitionIndex, definition);

@@ -9,14 +9,11 @@ namespace PixUI.Markdown;
 /// </summary>
 internal sealed class MarkdownUnsupportedBlockElement : MarkdownBlockElement
 {
-    private const float PlaceholderPadding = 4;
-    private readonly string _placeholderText;
     private IParagraph? _paragraph;
     private float _laidOutWidth = -1f;
 
     public MarkdownUnsupportedBlockElement(Block block) : base(block)
     {
-        _placeholderText = $"[{block.GetType().Name}]暂未支持";
     }
 
     public override void Layout(float availableWidth)
@@ -31,7 +28,7 @@ internal sealed class MarkdownUnsupportedBlockElement : MarkdownBlockElement
         }
 
         Width = width;
-        Height = _paragraph.Height + PlaceholderPadding * 2;
+        Height = _paragraph.Height + MarkdownBlockRenders.UnsupportedPadding * 2;
     }
 
     public override void Paint(ICanvas canvas)
@@ -39,10 +36,9 @@ internal sealed class MarkdownUnsupportedBlockElement : MarkdownBlockElement
         if (_paragraph == null)
             Layout(Math.Max(1, Width));
 
-        canvas.DrawRect(Rect.FromLTWH(0, 0, Width, Height),
-            global::PixUI.Paint.Shared(MarkdownPalette.UnsupportedBlockBackground));
+        MarkdownBlockRenders.PaintUnsupportedBackground(canvas, Width, Height);
         if (_paragraph != null)
-            canvas.DrawParagraph(_paragraph!, 0, PlaceholderPadding);
+            canvas.DrawParagraph(_paragraph!, 0, MarkdownBlockRenders.UnsupportedPadding);
     }
 
     public override MarkdownHitTestResult? HitTest(float x, float y) =>
@@ -59,17 +55,6 @@ internal sealed class MarkdownUnsupportedBlockElement : MarkdownBlockElement
 
     private IParagraph BuildPlaceholderParagraph(float width)
     {
-        using var paragraphStyle = ParagraphStyle.Create();
-        using var textStyle = TextStyle.Create();
-        textStyle.FontSize = Theme.FontSize;
-        textStyle.Color = Theme.TextColor;
-        paragraphStyle.TextStyle = textStyle;
-        paragraphStyle.Height = 1;
-
-        using var builder = ParagraphBuilder.Create(paragraphStyle);
-        builder.AddText(_placeholderText);
-        var paragraph = builder.Build();
-        paragraph.Layout(width);
-        return paragraph;
+        return MarkdownBlockRenders.BuildUnsupportedParagraph(Block.GetType().Name, width);
     }
 }

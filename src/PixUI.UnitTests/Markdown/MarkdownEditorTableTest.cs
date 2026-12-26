@@ -29,11 +29,13 @@ public sealed class MarkdownEditorTableTest
             var table = editor!.Blocks[0];
             var paragraph = table.GetEditableParagraphs().ElementAt(2);
             var paragraphY = paragraph.Top + 8;
-            var hit = editor.HitTestBlock(10, paragraphY);
+            var hit = editor.HitTestBlock(paragraph.Left + 4, paragraphY);
             Assert.That(hit?.Block, Is.SameAs(table));
             Assert.That(hit?.Target, Is.SameAs(paragraph));
 
-            app.Window.PointerDown(150, paragraphY);
+            // 点击格内落光标后以 Ctrl+End 对齐文本末端（内容矩形右缘的边缘 glyph 定位受字体度量影响）
+            app.Window.PointerDown(paragraph.Left + 4, paragraphY);
+            app.Window.KeyDown(Keys.Control | Keys.End);
             app.Window.InputText("!");
             app.Pump();
             Assert.That(editor.Markdown, Does.Contain("cell text!"));
@@ -72,10 +74,11 @@ public sealed class MarkdownEditorTableTest
 
             var nextY = nextParagraph.Top + 8;
             // 拖拽端点锚定段落几何：硬编码像素会随平台字体度量漂移（macOS 下字符 n 更窄），
-            // 导致选区起点落到第二个字符；Left+1 必为字符 0，Left+100 超出文本末端且仍在同一单元格内
+            // 导致选区起点落到第二个字符；Left+1 必为字符 0，Left+Width 超出文本末端且仍在同一单元格内
             app.Window.PointerDown(nextParagraph.Left + 1, nextY);
-            app.Window.MovePointer(nextParagraph.Left + 100, nextY, PointerButtons.Left);
-            app.Window.PointerUp(nextParagraph.Left + 100, nextY);
+            // 拖拽终点内缩 1px：恰在 Width 边界时浮点取整可能落到段落外导致选区为空
+            app.Window.MovePointer(nextParagraph.Left + nextParagraph.Width - 1, nextY, PointerButtons.Left);
+            app.Window.PointerUp(nextParagraph.Left + nextParagraph.Width - 1, nextY);
             editor.ToggleBold();
             app.Pump();
             Assert.That(editor.Markdown, Does.Contain("**next**"));
@@ -174,7 +177,8 @@ public sealed class MarkdownEditorTableTest
 
             app.Window.PointerDown(20, paragraphY);
             app.Window.PointerUp(20, paragraphY);
-            app.Window.KeyDown(Keys.End);
+            // 自然宽表格：垂直导航按光标 X 选列；先 Home 让光标回到行首，稳定落入最左列
+            app.Window.KeyDown(Keys.Home);
             app.Window.KeyDown(Keys.Down);
             Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(firstTableCell));
 
@@ -216,8 +220,8 @@ public sealed class MarkdownEditorTableTest
             var lastCell = table.GetEditableParagraphs().Last();
             var afterTable = (MarkdownParagraphElement)editor.Blocks[2];
 
-            app.Window.PointerDown(10, firstCell.Top + 8);
-            app.Window.PointerUp(10, firstCell.Top + 8);
+            app.Window.PointerDown(firstCell.Left + 2, firstCell.Top + 8);
+            app.Window.PointerUp(firstCell.Left + 2, firstCell.Top + 8);
             app.Window.KeyDown(Keys.Control | Keys.Home);
             app.Window.KeyDown(Keys.Left);
             Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(firstCell));
@@ -230,8 +234,9 @@ public sealed class MarkdownEditorTableTest
             Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(beforeTable));
             Assert.That(editor.SelectionManager.CaretPosition, Is.EqualTo(beforeTable.Text.Length));
 
-            app.Window.PointerDown(300, lastCell.Top + 8);
-            app.Window.PointerUp(300, lastCell.Top + 8);
+            // 自然宽表格：点击末格内容矩形右缘（光标落文本末端）
+            app.Window.PointerDown(lastCell.Left + lastCell.Width, lastCell.Top + 8);
+            app.Window.PointerUp(lastCell.Left + lastCell.Width, lastCell.Top + 8);
             app.Window.KeyDown(Keys.Control | Keys.End);
             app.Window.KeyDown(Keys.Right);
             Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(lastCell));
@@ -270,8 +275,9 @@ public sealed class MarkdownEditorTableTest
             var table = editor!.Blocks[0];
             var lastCell = table.GetEditableParagraphs().Last();
             var cellParagraphCount = table.GetEditableParagraphs().Count();
-            app.Window.PointerDown(300, lastCell.Top + 8);
-            app.Window.PointerUp(300, lastCell.Top + 8);
+            // 自然宽表格：点击末格内容矩形右缘（光标落文本末端）
+            app.Window.PointerDown(lastCell.Left + lastCell.Width, lastCell.Top + 8);
+            app.Window.PointerUp(lastCell.Left + lastCell.Width, lastCell.Top + 8);
             app.Window.KeyDown(Keys.Control | Keys.End);
             app.Window.KeyDown(Keys.Right);
             Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(lastCell));
@@ -371,7 +377,8 @@ public sealed class MarkdownEditorTableTest
             Assert.That(editor.SelectionManager.ActiveParagraph, Is.SameAs(first));
             Assert.That(editor.SelectionManager.HasSelection, Is.False);
 
-            var target = editor.LocalToWindow(100, second.Top + 8);
+            // 自然宽表格：拖拽终点锚定 note 段落内容矩形右缘
+            var target = editor.LocalToWindow(second.Left + second.Width, second.Top + 8);
             app.Window.MovePointer(target.X, target.Y, PointerButtons.Left);
             app.Pump();
 
@@ -396,6 +403,7 @@ public sealed class MarkdownEditorTableTest
                 | A | B |
                 | --- | --- |
                 | first | second |
+                | a much longer first cell | other |
                 """),
             width: 320,
             height: 200);
@@ -415,10 +423,10 @@ public sealed class MarkdownEditorTableTest
 
             var note = table.GetEditableParagraphs().Single(p => p.Text == "note");
 
-            app.Window.PointerDown(100, note.Top + 8);
-            var gap = editor.LocalToWindow(10, first.Top + first.Height + 1);
-            app.Window.MovePointer(gap.X, gap.Y, PointerButtons.Left);
-            app.Pump();
+            // content-fit 列宽=最长格文本；首列加富余行制造宽度富余：
+            // 点击格内右缘（越过文本末端）glyph 钳制到末端 → 拖拽锚点=文本末端；向上拖拽路径不再经过段落空洞
+            // （空洞保持选区的行为已由 DragSelectionThroughTableCellBlank 覆盖）
+            app.Window.PointerDown(note.Left + note.Width - 1, note.Top + 8);
             var target = editor.LocalToWindow(6, first.Top + 8);
             app.Window.MovePointer(target.X, target.Y, PointerButtons.Left);
             app.Pump();
@@ -455,7 +463,8 @@ public sealed class MarkdownEditorTableTest
             var table = editor!.Blocks[0];
             var lastCell = table.GetEditableParagraphs().Last();
 
-            var caret = editor.LocalToWindow(200, lastCell.Top + 8);
+            // 自然宽表格：以末格内容矩形右缘为点击点（光标落文本末端）
+            var caret = editor.LocalToWindow(lastCell.Left + lastCell.Width, lastCell.Top + 8);
             app.Window.PointerDown(caret.X, caret.Y);
             app.Window.KeyDown(Keys.Control | Keys.End);
             app.Window.KeyDown(Keys.Right);
@@ -489,7 +498,8 @@ public sealed class MarkdownEditorTableTest
                 """
                 | A | B | C |
                 |:---|:---:|---:|
-                | x | x | x |
+                | x | a wider centered cell | a wider right cell |
+                | y | y | y |
                 """),
             width: 320,
             height: 160);
@@ -499,17 +509,18 @@ public sealed class MarkdownEditorTableTest
             app.Pump();
             var table = (MarkdownTableBlockElement)editor!.Blocks[0];
             var bodyCells = table.GetEditableParagraphs().Skip(3).ToArray();
-            Assert.That(bodyCells, Has.Length.EqualTo(3));
+            Assert.That(bodyCells, Has.Length.EqualTo(6));
 
             Assert.That(bodyCells[0].TextAlign, Is.EqualTo(TextAlign.Left));
             Assert.That(bodyCells[1].TextAlign, Is.EqualTo(TextAlign.Center));
             Assert.That(bodyCells[2].TextAlign, Is.EqualTo(TextAlign.Right));
 
-            // 对齐发生在段落内部（排版后 glyph 位置），首字符光标矩形依次右移
-            var leftEdge = bodyCells[0].GetCaretRect().Left;
-            var centerEdge = bodyCells[1].GetCaretRect().Left;
-            var rightEdge = bodyCells[2].GetCaretRect().Left;
-            Assert.That(leftEdge, Is.EqualTo(0f).Within(0.5f));
+            // 对齐发生在段落内部（排版后 glyph 位置）；内容自适应下列宽=该列最大固有宽，
+            // 第二行短单元格在列内有富余，首字符光标矩形依次右移
+            var leftEdge = bodyCells[3].GetCaretRect().Left;
+            var centerEdge = bodyCells[4].GetCaretRect().Left;
+            var rightEdge = bodyCells[5].GetCaretRect().Left;
+            Assert.That(leftEdge, Is.LessThan(3f));
             Assert.That(centerEdge, Is.GreaterThan(leftEdge + 5f));
             Assert.That(rightEdge, Is.GreaterThan(centerEdge + 5f));
         }
@@ -520,7 +531,7 @@ public sealed class MarkdownEditorTableTest
     }
 
     [Test]
-    public void TableColumnDefinitionWidthsSplitColumnsProportionally()
+    public void TableColumnWidthsFollowContentFit()
     {
         MarkdownEditor? editor = null;
         var app = HeadlessApplication.Run(
@@ -538,7 +549,8 @@ public sealed class MarkdownEditorTableTest
             app.Pump();
             var table = (MarkdownTableBlockElement)editor!.Blocks[0];
 
-            // 模拟 AST 显式相对列宽（Markdig grid 表格/手动构造场景）
+            // 模拟 AST 显式相对列宽（Markdig grid 表格/手动构造场景）：
+            // 内容自适应改造后声明的 Width 不再参与布局
             var tableBlock = (Table)editor.Blocks[0].Block;
             Assert.That(tableBlock.ColumnDefinitions, Has.Count.EqualTo(2));
             tableBlock.ColumnDefinitions[0].Width = 0.25f;
@@ -549,10 +561,14 @@ public sealed class MarkdownEditorTableTest
             var bodyCells = table.GetEditableParagraphs().Skip(2).ToArray();
             var first = bodyCells[0];
             var second = bodyCells[1];
-            Assert.That(first.Left, Is.EqualTo(6f).Within(0.01f));
-            Assert.That(second.Left, Is.EqualTo(86f).Within(0.1f));
-            Assert.That(first.Width, Is.EqualTo(68f).Within(0.1f)); // 80 - 2*CellPadding
-            Assert.That(second.Width, Is.EqualTo(228f).Within(0.1f)); // 240 - 2*CellPadding
+            // 内容自适应：列宽=该列最大固有宽（单字符格），自然宽不再拉伸至 320
+            Assert.That(first.Left, Is.EqualTo(MarkdownTableRender.CellPadding).Within(0.01f));
+            Assert.That(first.Width, Is.LessThan(20f));
+            Assert.That(second.Width, Is.EqualTo(first.Width).Within(2f));
+            Assert.That(second.Left,
+                Is.EqualTo(first.Left + first.Width + MarkdownTableRender.CellPadding * 2)
+                    .Within(0.5f));
+            Assert.That(table.Width, Is.LessThan(320f));
 
             using var picture = app.Window.CapturePicture();
             Assert.That(picture.CullRect.Width, Is.EqualTo(320));

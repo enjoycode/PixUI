@@ -8,8 +8,6 @@ namespace PixUI.Markdown;
 
 public sealed class MarkdownParagraphElement : MarkdownBlockElement
 {
-    private static readonly float[] HeadingFontScale = [1f, 2.0f, 1.6f, 1.35f, 1.2f, 1.1f, 1.0f];
-
     private readonly LeafBlock _leafBlock;
     private readonly int _headingLevel;
     private readonly List<TextRun> _runs = [];
@@ -45,6 +43,9 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     /// 供列表标记等按首行对齐使用：总Height含全部换行行的高度，多行条目直接用它会让标记漂到段落中部</summary>
     internal float FirstLineHeight =>
         _paragraph is { Lines: > 0 } ? (float)_paragraph.GetLineMetricsAt(0).Height : Height;
+
+    /// <summary>排版后最长行宽（内容宽；共享表格布局测量用）</summary>
+    internal float LongestLine => _paragraph?.LongestLine ?? 0;
 
     /// <summary>
     /// 段落内各行水平对齐（表格按列 ColumnDefinitions.Alignment 写入；默认左对齐，
@@ -452,42 +453,16 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
 
     private IParagraph BuildParagraph(float width)
     {
-        using var paragraphStyle = ParagraphStyle.Create();
-        using var defaultStyle = CreateTextStyle(InlineFormat.None, null, _headingLevel);
-        paragraphStyle.TextStyle = defaultStyle;
-        paragraphStyle.Height = 1;
-        paragraphStyle.TextAlign = _textAlign;
-
-        using var builder = ParagraphBuilder.Create(paragraphStyle);
-        foreach (var run in _runs)
-        {
-            if (run.Text.Length == 0) continue;
-
-            using var style = CreateTextStyle(run.Format, run.LinkUrl, _headingLevel);
-            builder.PushStyle(style);
-            builder.AddText(run.Text.AsSpan());
-            builder.Pop();
-        }
-
-        var paragraph = builder.Build();
-        paragraph.Layout(width);
-        return paragraph;
+        return MarkdownTypography.BuildParagraph(BuildSpans(), width, _textAlign, _headingLevel);
     }
 
-    private static ITextStyle CreateTextStyle(InlineFormat format, string? linkUrl, int headingLevel)
+    /// <summary>runs → 共享 span 中间表示（字段一一同构，撤销/diff 逻辑不受影响）</summary>
+    private List<MarkdownSpan> BuildSpans()
     {
-        var style = TextStyle.Create();
-        style.FontSize = headingLevel > 0
-            ? (float)Theme.FontSize * HeadingFontScale[headingLevel]
-            : Theme.FontSize;
-        style.Color = linkUrl != null
-            ? MarkdownPalette.InlineLinkColor
-            : (format & InlineFormat.Code) != 0 ? MarkdownPalette.InlineCodeColor : Theme.TextColor;
-        var bold = (format & InlineFormat.Bold) != 0 || headingLevel > 0;
-        style.FontStyle = new FontStyle(
-            bold ? FontWeight.Bold : FontWeight.Normal,
-            (format & InlineFormat.Italic) != 0 ? FontSlant.Italic : FontSlant.Upright);
-        return style;
+        var spans = new List<MarkdownSpan>(_runs.Count);
+        foreach (var run in _runs)
+            spans.Add(new MarkdownSpan(run.Text, (MarkdownInlineFormat)run.Format, run.LinkUrl, run.LinkTitle));
+        return spans;
     }
 
     private void PaintSelection(ICanvas canvas)
@@ -557,25 +532,7 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
 
     private void PaintStrikethrough(ICanvas canvas)
     {
-        var paint = global::PixUI.Paint.Shared(Theme.TextColor, PaintStyle.Stroke, 1);
-        var offset = 0;
-        foreach (var run in _runs)
-        {
-            if ((run.Format & InlineFormat.Strike) != 0)
-            {
-                foreach (var characterStart in StringInfo.ParseCombiningCharacters(run.Text))
-                {
-                    var rect = _paragraph!.GetRectForPosition(offset + characterStart,
-                        BoxHeightStyle.Max, BoxWidthStyle.Tight).Rect;
-                    if (rect.Width <= 0 || rect.Height <= 0) continue;
-
-                    var y = rect.Top + rect.Height * 0.55f;
-                    canvas.DrawLine(rect.Left, y, rect.Right, y, paint);
-                }
-            }
-
-            offset += run.Text.Length;
-        }
+        MarkdownTypography.PaintStrikethrough(canvas, _paragraph!, BuildSpans());
     }
 
     private int GetPositionAt(float x, float y)

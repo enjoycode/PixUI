@@ -7,9 +7,9 @@
 ## 项目速览
 
 - 工程 `PixUI.MarkdownEditor.csproj`：net10.0，`RootNamespace=PixUI`，但**所有代码的命名空间统一为 `PixUI.Markdown`**（file-scoped；勿写成 `PixUI.MarkdownEditor`）
-- 配色：绘制色集中于公开静态类 `MarkdownPalette`（宿主可覆写适配暗色主题）；文字颜色/字号仍走 `Theme`；代码高亮色由 TextMateSharp 主题决定
-- 依赖：项目引用 `PixUI`；NuGet `Markdig 1.6.0`（解析/序列化）、`TextMateSharp 3.0.0-preview.1` + `TextMateSharp.Grammars`（代码块高亮）
-- 使用方：`PixUI.Demo`（示例 `Resources/Demos/Other/DemoMarkdownEditor.cs`）、`PixUI.UnitTests`（`Markdown/MarkdownEditor*Test.cs`，按主题拆分 9 个文件，见「测试」；`Properties/AssemblyInfo.cs` 声明 `InternalsVisibleTo("PixUI.UnitTests")`，测试可直接访问 internal 成员）；已列入 `PixUI.sln`
+- 配色：绘制色集中于公开静态类 `MarkdownPalette`（**已迁至共享库 `PixUI.MarkdownRender`**，命名空间 `PixUI.MarkdownRender`，经 csproj global using 引入；宿主仍可覆写适配暗色主题）；文字颜色/字号仍走 `Theme`；代码高亮色由共享 `MarkdownCodeHighlighter`（TextMateSharp LightPlus 主题）决定
+- 依赖：项目引用 `PixUI`、`PixUI.MarkdownRender`（共享渲染库：调色板/排版/行内 walker/高亮器/表格布局/代码块外壳/预览接口）；NuGet `Markdig 1.8.0`（解析/序列化，版本须与共享库同步）；代码高亮由共享库承载（TextMateSharp 依赖在共享库侧，编辑器已不直接使用）
+- 使用方：`PixUI.Demo`（示例 `Resources/Demos/Other/DemoMarkdownEditor.cs`）、`PixUI.UnitTests`（`Markdown/` 主题测试 + `MarkdownRender/` 共享库测试，见「测试」；`Properties/AssemblyInfo.cs` 声明 `InternalsVisibleTo("PixUI.UnitTests")`，测试可直接访问 internal 成员）；已列入 `PixUI.sln`
 
 ## 功能规格
 
@@ -20,17 +20,17 @@
 - 根据光标位置及输入修改相应的Dom并尽量局部重布局及渲染；
 - 自定义HitTest及HitTestResult, 包括命中块及内部的元素（如命中代码块的复制按钮);
 - 鼠标拖动选择时高亮选择区域，支持复制粘贴（内容为原markdown文本）;
-- 渲染部分可参考 `PixUI.AIChatBox` 下的 `MarkdownElement` 及 `Markdown`目录内对应的元素
+- 渲染统一在共享库 `PixUI.MarkdownRender`（调色板/排版/行内 walker/高亮器/表格布局/代码块外壳；宿主只负责布局时序、坐标与交互）；设计与实现对照见仓库根 `doc/Markdown渲染库.md`
 
 ### 块级元素
 
 使用块级元素封装 Markdig 原始的Node, 自定义绘制，自定义HitTest, **不要用Widget来实现** 太重量不利于大文档。命中结果 MarkdownHitTestResult 携带顶层属主 Owner（默认命中元素自身，容器元素回传嵌套命中时盖章），基类以 Left/Top 提供编辑器坐标系的绘制/命中换算助手。
 
 - [x] MarkdownParagraphElement（标题块 HeadingBlock 同样复用，按级别放大字号并加粗渲染）
-- [x] MarkdownTableBlockElement（单元格中的段落复用 MarkdownParagraphElement；列宽按 `Table.ColumnDefinitions.Width` 相对分配——要求所有列均为正值，否则等宽；单元格内容按列 `Alignment`（`:---`/`:---:`/`---:`）经段落 `TextAlign` 水平对齐，对齐偏移在段落排版内部生效，不改段落 `Left`）
-- [x] MarkdownListBlockElement（列表项与嵌套子列表中的段落复用 MarkdownParagraphElement；项内仅支持段落/嵌套子列表子块，含不支持子块时由工厂整体降级为占位）
-- [x] MarkdownQuoteBlockElement（引用块：左侧竖条 + 缩进内容区，子块经块工厂组合复用——段落/标题/列表/表格/围栏代码块/分隔线/未支持占位/嵌套引用各自复用对应元素，布局/命中/容器操作按子元素委托并回盖顶层属主 Owner；嵌套引用附加缩进使竖条不贴上级文字）
-- [x] MarkdownCodeBlockElement（围栏代码块：内嵌 CodeEditSession 行内编辑，提供 Copy 按钮与 mermaid 预览切换；点击左上语言标签弹出语言选择菜单，选择后同步围栏语言并重建高亮）
+- [x] MarkdownTableBlockElement（单元格中的段落复用 MarkdownParagraphElement；列宽走共享 `MarkdownTableLayout.Compute` **content-fit**——实测最长行宽 + 固定列浮点松弛 `FixedColumnWidthSlack`，声明宽 `ColumnDefinitions.Width` 不再参与布局；对齐按列 `ColumnDefinitions.Alignment`（`:---`/`:---:`/`---:`）归一化后写入段落 `TextAlign`，对齐偏移在段落排版内部生效，不改段落 `Left`；行高含 2×`CellPadding`、行堆叠不重叠；网格/表头底色走共享 `MarkdownTableRender.PaintGrid`）
+- [x] MarkdownListBlockElement（列表项与嵌套子列表中的段落复用 MarkdownParagraphElement；标记/复选框绘制走共享 `MarkdownListRender`（`MarkerWidth=20`，勾选框命中矩形经 `GetTaskCheckboxRect`）；项内仅支持段落/嵌套子列表子块，含不支持子块时由工厂整体降级为占位）
+- [x] MarkdownQuoteBlockElement（引用块：**底色**（`MarkdownPalette.QuoteBackground`，默认 `0xFFF5F7FA`，置 null 关闭）+ 左竖条（宽 3）+ 缩进内容区，度量/竖条/底色走共享 `MarkdownQuoteRender`；子块经块工厂组合复用——段落/标题/列表/表格/围栏代码块/分隔线/未支持占位/嵌套引用各自复用对应元素，布局/命中/容器操作按子元素委托并回盖顶层属主 Owner；嵌套引用附加缩进使竖条不贴上级文字）
+- [x] MarkdownCodeBlockElement（围栏代码块：内嵌 CodeEditSession 行内编辑，提供 Copy 按钮与 mermaid 预览切换；点击左上语言标签弹出语言选择菜单，选择后同步围栏语言并重建高亮；外壳/语言标签/预览摆放走共享 `MarkdownCodeRender`：`HeaderHeight=32`/`Padding=8`、内容内下边距 `ContentBottomPadding=8`（聊天侧在块高中预留，防末行贴边框），外框 `PaintBorder` 在内容之后绘制；预览渲染器走共享 `IMarkdownCodePreviewRenderer`：构造注入，结果含 Picture/Error/Text 三态）
 - [x] MarkdownThematicBreakElement（分隔线：自绘水平线，无可编辑段落，按整块选择与删除）
 - [x] MarkdownUnsupportedBlockElement（未支持块占位：工厂对未知顶层块类型与含不支持子块的容器块（引用/列表/表格）的兜底，渲染「[块类型]暂未支持」警示底色占位，不再抛异常；文档内容与序列化保留）
 
@@ -42,7 +42,7 @@
 
 `MarkdownEditor` 组件用于验证块级 Markdown 的所见即所得编辑：普通段落及表格单元格中的段落均支持点击定位、拖动选择、文本输入/删除、加粗/斜体/删除线；段落之间支持跨块拖动选择，其他块类型按整块选择，删除时移除选中的块并合并相邻段落。在段落任意位置按回车会拆分为两个段落块，并在相同容器中将光标定位到后半段开头。在段落开头按回退键会与前一段合并（表格中仅限同一单元格）。左右键可在相邻可编辑段落边界间移动，上下键可在段落行间移动并跨越块边界进入相邻段落或表格单元格。表格第一单元格左移和最后单元格右移时，会停在表格头/尾边界，并显示贯穿表格高度的光标；在表格头/尾边界按回车会在表格外侧新建段落块，再次移动可进入相邻段落。`Ctrl+Home`/`Ctrl+End`（macOS 为 `Meta+Home`/`Meta+End`）可跳转到当前单元格段落内容的开头/结尾。独立的 `MarkdownSelectionManager` 管理当前段落、焦点和 Overlay 光标/选区。IME 候选框随光标定位：获焦及光标/选区/文本变化后，将光标矩形换算为窗口坐标传给 `Window.SetTextInputRect`，候选框与原生光标随之跟随（表格边界光标则定位到表格头/尾边缘）。工具栏由调用方按需组合：创建 `MarkdownEditorController` 注入 `MarkdownEditor`（`new MarkdownEditor(controller, ...)`），再以 `new MarkdownEditorToolbar(controller)` 创建工具栏并自行布局；工具栏最左侧为标题级别下拉按钮（正文/H1-H6），下拉选择后将当前顶层段落块转换为相应的标题块，选“正文”转回普通段落、重选相同级别无操作、表格单元格与列表项内的块不可转换，按钮标签随活动段落实时联动；按钮均为图标按钮，文本格式化（加粗、斜体、删除线）与插入（表格、代码块、任务列表、段落）两组之间以竖线分隔；点击按钮后编辑器自动恢复焦点。块级元素不继承 Widget；`MarkdownEditor` 作为输入与绘制宿主。
 
-右键表格单元格段落会把光标定位到点击处并弹出表格上下文菜单（`MarkdownTableContextMenu`，Overlay Popup 锚定右键位置、底部放不下向上翻转、右缘超宽向左夹紧，点击菜单外或右键菜单内关闭）：在左/右侧插入列、在上方/下方插入行。插入列对每一行（含表头行）同步插入空单元格并插入列定义（复制相邻列的对齐与宽度，整表保持按比例分配列宽）；插入行新建非表头行；GFM 要求表头为第一行，光标在表头行时「在上方插入行」置灰。四项操作均为单个撤销事务（`RunTrackedEdit`）：AST 手术后重建表格块元素，光标还原到原单元格段落（以 `ParagraphBlock` 引用定位）；右键非表格目标不弹菜单。
+右键表格单元格段落会把光标定位到点击处并弹出表格上下文菜单（`MarkdownTableContextMenu`，Overlay Popup 锚定右键位置、底部放不下向上翻转、右缘超宽向左夹紧，点击菜单外或右键菜单内关闭）：在左/右侧插入列、在上方/下方插入行。插入列对每一行（含表头行）同步插入空单元格并插入列定义（复制相邻列的对齐——列宽已改内容自适应，`ColumnDefinitions.Width` 不再参与布局，不复制宽度）；插入行新建非表头行；GFM 要求表头为第一行，光标在表头行时「在上方插入行」置灰。四项操作均为单个撤销事务（`RunTrackedEdit`）：AST 手术后重建表格块元素，光标还原到原单元格段落（以 `ParagraphBlock` 引用定位）；右键非表格目标不弹菜单。
 
 目前块工厂支持段落、标题、表格、围栏代码块、列表/任务列表、引用块和分隔线（thematic break），其余顶层块类型（如 HTML 块）回退为 `MarkdownUnsupportedBlockElement` 占位渲染「[块类型]暂未支持」（不抛异常，文档内容与序列化保留）；含不支持子块的列表/表格同样整块降级为占位，引用内的不支持子块则在引用内渲染占位；表格单元格与列表项中的段落均复用 `MarkdownParagraphElement`，标题块（`HeadingBlock`）也复用段落元素并按级别放大字号加粗渲染。围栏代码块内嵌自包含的 `CodeEditSession` 进行编辑（行模型、虚拟滚动、自带独立撤销栈，不依赖 `PixUI.CodeEditor`），编辑内容会同步回 Markdig 文档；语法高亮由 TextMateSharp 提供（目前配置了 C#、JSON、JavaScript/TypeScript、Python、HTML、CSS 和 YAML）。代码块提供复制按钮；点击左上语言标签（未指定语言时显示 `text` 占位，带下拉箭头提示）弹出语言选择菜单（text/csharp/json/javascript/typescript/python/html/css/yaml/shell/mermaid），选择后写回围栏 Info 并重建语法高亮与语言标签，离开 mermaid 预览态时回退代码视图；再次点击语言标签或点击空白处关闭菜单；`mermaid` 代码块还提供预览切换，可通过 `IMarkdownCodePreviewRenderer` 注入独立渲染器。未提供渲染器或渲染失败时会显示错误说明。列表项支持所见即所得编辑：点击定位光标、拖动选择、文本输入/删除与跨块选择均可用；在列表项中按回车会拆分为新的列表项（任务列表项复制勾选框状态），Shift+回车则在同一列表项内追加第二个段落；在列表项开头按回退键与前一个列表项合并（空项直接删除；嵌套子列表的首项并入父项；列表仅剩一个空项时删除整个列表，光标移至前一顶层块最后一个可编辑段落末尾；其余情况下顶层列表首项按回退无效果）。任务列表项的勾选框支持点击切换完成状态（点击勾选框或列表项首行左侧的标记区域即可），状态即时写回 Markdown 文档；有序列表按项顺序显示编号。列表项内仅支持段落与嵌套子列表，含其他子块时由工厂整体降级为占位。引用块子块经工厂组合复用：段落/标题/列表/表格/围栏代码块/分隔线/嵌套引用均可在引用内渲染并编辑（列表项拆并与勾选框、代码块行内编辑与语言切换、表格单元格编辑、引用内表格的行/列右键菜单与边界光标插入段落、引用内标题转换、嵌套原子块经跨块选区单独选中删除均可用），不支持的子块在引用内渲染占位：引用内按回车在同一引用中拆出新段落或拆出列表项，段首回退与容器内前一 paragraph 合并或合并列表项，前一批量子级为列表/嵌套引用时把段落抽出并入其末段（清空的容器级联移除；不跨表格合并，表格单元格内段落暂不支持抽出；无可合并前驱时无效果），引用内跨容器的选区删除复用同一合并循环（列表项按序抽出并入锚点段落），尾部空列表项退出保持在引用内，Ctrl+Home/End 跳到引用容器首/尾段落，点击左侧竖条与空白区按整块选择；空的非任务列表项不参与序列化（顶层与引用内一致的既有行为）。悬停时光标外观随命中目标变化：命中任务列表勾选框或代码块 Copy/Preview/语言标签时显示手形，文本区域及其余空白处保持 IBeam，移出编辑器后恢复箭头光标。
 
@@ -76,13 +76,11 @@ PixUI.MarkdownEditor/
 ├── MarkdownClipboard.cs            # 剪贴板异步包装：await 后回 UI 线程重校验，失败仅记调试日志
 ├── Blocks/
 │   ├── MarkdownBlockElement.cs     # 块元素抽象基类 + MarkdownHitTestResult + MarkdownBlockElementFactory
-│   ├── MarkdownParagraphElement.cs # 段落/标题元素：TextRun 模型、格式切换、选区/光标、拆分合并
-│   ├── MarkdownTableBlockElement.cs# 表格：行/单元格布局，单元格段落复用段落元素
+│   ├── MarkdownParagraphElement.cs # 段落/标题元素：TextRun 模型（与共享 MarkdownSpan 同构，BuildSpans 桥接排版）、格式切换、选区/光标、拆分合并
+│   ├── MarkdownTableBlockElement.cs# 表格：行/单元格布局（共享 Compute content-fit），单元格段落复用段落元素
 │   ├── MarkdownListBlockElement.cs # 列表/任务列表：嵌套布局、勾选框命中、列表项拆分合并
-│   ├── MarkdownCodeBlockElement.cs # 围栏代码块：语言标签、Copy/Preview 按钮、编辑区托管
-│   ├── CodeEditSession.cs          # 代码块内嵌编辑会话：行模型、独立撤销栈、滚动、写回 Markdig
-│   ├── CodeHighlighter.cs          # TextMateSharp 增量词法（逐行缓存 + RuleStack 续接）
-│   └── MarkdownCodePreviewRenderer.cs # mermaid 预览注入接口 IMarkdownCodePreviewRenderer + 结果结构
+│   ├── MarkdownCodeBlockElement.cs # 围栏代码块：语言标签、Copy/Preview 按钮、编辑区托管（外壳走共享 MarkdownCodeRender）
+│   └── CodeEditSession.cs          # 代码块内嵌编辑会话：行模型、独立撤销栈、滚动、写回 Markdig
 ├── Commands/                       # 命令模式：MarkdownCommand 基类 + 8 个命令 + MarkdownCommandSet
 ├── Toolbar/                        # 可选工具栏：ToolbarItemWidget 基类/按钮/分隔线/标题级别下拉
 └── Undo/                           # 外层撤销：MarkdownUndoStack/MarkdownEditRecorder/MarkdownEditOperation
@@ -110,7 +108,7 @@ PixUI.MarkdownEditor/
 ### 3. 布局、绘制与 Overlay 光标
 
 - `OnLayout`：块纵向堆叠（间距 `ParagraphSpacing = 8`），`block.Top = y`（内容坐标）→ `block.Layout(maxSize.Width)`；记录夹断前内容总高 `_contentHeight`（`internal ContentHeight` 供测试），自身高度取 `min(maxSize.Height, 内容总高)`；随后夹紧滚动偏移（内容变短时收回）并执行光标跟随 `EnsureCaretVisible`、刷新 IME 矩形；`MarkdownParagraphElement.Layout` 在宽度未变且内容未变时复用既有 `IParagraph`（击键仅重排被编辑段本身）
-- `OnPaint`：逐块 `Translate(0, block.Top - ScrollOffsetY)` + `block.Paint`，完全滚出视口的块跳过（剔除同样按视口坐标）；文本绘制统一走 `ParagraphBuilder`/`IParagraph`（与 PixUI.AIChatBox 的 Markdown 渲染同一模式），样式取自 `Theme`（`Theme.FontSize`/`Theme.TextColor` 等）
+- `OnPaint`：逐块 `Translate(0, block.Top - ScrollOffsetY)` + `block.Paint`，完全滚出视口的块跳过（剔除同样按视口坐标）；文本绘制统一走 `ParagraphBuilder`/`IParagraph`（与 PixUI.AIChatBox 共用共享库 `MarkdownTypography` 排版、同源），样式取自 `Theme`（`Theme.FontSize`/`Theme.TextColor` 等）
 - 光标/选区/表格边界光标画在 **Overlay**：`MarkdownEditorDecorator : FlowDecorator<MarkdownEditor>` 在 `OnMounted` 挂到 `Window.Overlay`、`OnUnmounted` 移除，`PaintCore` 先按视口坐标裁剪到 `Target.LayoutBounds` 再平移 `-ScrollOffsetY` 转内容坐标绘制（光标/选区/跨块选择/表格边界光标单点跟随滚动）；`RepaintSelectionOverlay()` = `EnsureCaretVisible` + decorator.Repaint + `UpdateTextInputRect()`
 - IME：`UpdateTextInputRect`/`TryBuildWindowRect` 将内容坐标显式减去 `ScrollOffsetY` 后经 `LocalToWindow` 换算交 `Window.SetTextInputRect`——`LocalToWindow` 只处理**父级**滚动偏移、不含自身 `IScrollable` 偏移，必须手动扣除（活动代码块会话优先；表格边界光标定位到表头/尾边缘）
 - **坐标系统一约定**：所有 `MarkdownParagraphElement` 的 `Left/Top`（含表格单元格、列表项内段落）统一为**编辑器坐标系（内容坐标，不随滚动变化）**，由属主块 Layout 写入（含块偏移）；视口坐标 ↔ 内容坐标只在少数出入口换算——`HitTestBlock`（入口 `+ScrollOffsetY`）、指针分发中按内容坐标比较的调用（`BeginBlockSelection`/`UpdateSelectionOnBlock`/代码选区拖动 `+ScrollOffsetY`）、`OnPaint`/装饰器/IME（`-ScrollOffsetY`）；子类绘制/命中子段落一律经基类 `PaintParagraph`/`PaintParagraphOverlay`/`HitTestParagraph` 换算（内部完成 块坐标系平移 → 段落坐标 的 "- Top"），**禁止在子类内散落手写偏移运算**
@@ -140,16 +138,16 @@ PixUI.MarkdownEditor/
 - `Text` 属性与字素起点表内部缓存（`InvalidateTextCache` 随 runs 变更失效），避免逐字符操作重复拼接/全文扫描
 - 编辑：`InsertText` / `ReplaceText` / `DeleteTextRange` / `SplitAtCaretInto`（光标拆分）/ `AppendParagraph`（合并）；`ToggleFormat` 切换加粗/斜体/删除线
 - 命中/光标：`GetPositionAt(x, y)` 基于 `IParagraph` 布局行；字素边界用 `TextElementEnumerator`（`PreviousTextElementStart`/`NextTextElementStart`/`ClampToTextElement`）
-- 标题复用：构造传 `headingLevel`，`CreateTextStyle` 按级别放大字号加粗；表格单元格与列表项中的段落是同一类型的实例
+- 标题复用：构造传 `headingLevel`，排版走共享 `MarkdownTypography.BuildParagraph`（字号按级别为乘法系 `HeadingFontScale` ×2.0/×1.6/×1.35/×1.2/×1.1/×1.0 + 加粗；`BuildSpans()` 将 `TextRun` 桥接为共享 `MarkdownSpan`）；表格单元格与列表项中的段落是同一类型的实例
 
 ### 7. 代码块（CodeEditSession + 高亮 + mermaid 预览）
 
 - `MarkdownCodeBlockElement`：头部（语言标签 + Copy 按钮 + mermaid 时的 Preview 切换）+ 编辑区；编辑区高度**随代码行数自适应**：`Header + CodeEditSession.ContentHeight(clamp(行数, 1, Controller.CodeBlockMaxVisibleLines))`，最少 1 行、默认上限 15 行（可配置），超出上限的行由会话内部滚动
 - `CodeEditSession`（**自包含**实现，不依赖 PixUI.CodeEditor）：`List<string>` 行模型、行段落缓存（`CachedLine`，`InvalidateCacheFrom` 失效）、虚拟滚动（首/末可见行）、字素感知移动（`StringInfo.ParseCombiningCharacters`）、**独立撤销栈**（`UndoSnapshot`，上限 200 步，连续输入按 `_undoGroupOpen` 合并）；`WriteBackToBlock` 以 `StringLineGroup` 写回 `FencedCodeBlock.Lines` 并触发回调 → 编辑器 `Relayout + Repaint`
 - **代码块内编辑不进外层撤销历史**（不经 `RunTrackedEdit`），由会话自带撤销栈处理
-- `CodeHighlighter`：TextMateSharp 逐行增量词法（`TokenizeRange` 续接 `RuleStack`，行级 token 缓存）；语言映射 csharp/json/js/ts/python/html/css/yaml，其余语言无高亮
-- 语言切换：点击左上语言标签弹出 `CodeLanguageMenu`（Overlay Popup，锚定标签下方定位、底部放不下向上翻转、右缘超宽向左夹紧，高亮当前语言，再次点击标签或空白处关闭）；选择后 `MarkdownCodeBlockElement.SetLanguage` 写回 `FencedCodeBlock.Info` 并调 `CodeEditSession.SetLanguage`（重建 `CodeHighlighter` + 失效行段落缓存），与代码内容编辑相同不进外层撤销历史
-- mermaid 预览：`IMarkdownCodePreviewRenderer` 由 `MarkdownEditor` 构造函数注入（可空）；`RenderPreviewIfNeeded` 按 source + 宽度缓存 `IPicture`；未注入渲染器或渲染失败时显示错误文本
+- 共享 `MarkdownCodeHighlighter`（旧编辑器 `CodeHighlighter` 迁至 `PixUI.MarkdownRender`，语法/颜色/规则栈缓存两侧 static 共享）：TextMateSharp 逐行增量词法（`TokenizeRange` 续接 `RuleStack`，行级 token 缓存，100ms 超时防长行阻塞）；语言映射 csharp/cs/c#/json/javascript/js/typescript/ts/python/py/html/css/yaml/yml，其余语言无高亮
+- 语言切换：点击左上语言标签弹出 `CodeLanguageMenu`（Overlay Popup，锚定标签下方定位、底部放不下向上翻转、右缘超宽向左夹紧，高亮当前语言，再次点击标签或空白处关闭）；选择后 `MarkdownCodeBlockElement.SetLanguage` 写回 `FencedCodeBlock.Info` 并调 `CodeEditSession.SetLanguage`（重建高亮器 + 失效行段落缓存），与代码内容编辑相同不进外层撤销历史
+- mermaid 预览：共享 `IMarkdownCodePreviewRenderer`（结果 `MarkdownCodePreviewResult` 含 Picture/Error/Text 三态，Text 承载聊天侧 ascii 回退）由 `MarkdownEditor` 构造函数注入（可空）；`RenderPreviewIfNeeded` 按 source + 宽度缓存 `IPicture`；未注入渲染器或渲染失败时显示错误文本
 
 ### 8. 命令与工具栏
 
@@ -178,7 +176,7 @@ PixUI.MarkdownEditor/
 
 ## 测试
 
-- 位置：`PixUI.UnitTests/Markdown/`，按主题拆分为 10 个文件（NUnit）：核心 `MarkdownEditorTest.cs` + `Toolbar`/`Heading`/`CodeBlock`/`Clipboard`/`List`/`Table`/`UndoRedo`/`TextInputRect`/`Scroll` 九个主题文件；新增测试按主题归入对应文件
+- 位置：`PixUI.UnitTests/Markdown/`（NUnit）：核心 `MarkdownEditorTest.cs` + `Toolbar`/`Heading`/`CodeBlock`/`Clipboard`/`List`/`Table`/`Quote`/`UndoRedo`/`TextInputRect`/`Scroll` 十个主题文件，另有 `MarkdownTest`（解析/序列化）与 `MermaidTest`；共享库测试在 `MarkdownRender/`（`TableLayoutTest`/`InlineWalkerTest`），聊天侧流式探针在 `AIChatBox/ChatBoxStreamingProbeTest`；新增测试按主题归入对应文件
 - 模式：`HeadlessApplication.Run(() => editor, width, height)` 建无头窗口 → `app.Pump()` 驱动帧 → `app.Window.PointerDown/MovePointer/KeyDown/InputText` 模拟输入 → 断言 `editor.Markdown`/`Blocks`/`SelectionManager` → `app.Window.CapturePicture()` 渲染冒烟 → `app.Window.LastTextInputRect` 验证 IME 矩形
 - 快捷键修饰键一律用 `MarkdownTestKeys.Modify`（macOS=Meta、其余=Control，与编辑器 `IsMacOS()` 判定一致）：硬编码 `Keys.Control` 会导致编辑器在 macOS 上忽略剪贴板/撤销重做/全选快捷键
 - `SetUp` 中 `Render.Init(new SkiaRender())`（Backend 为空时）；每个用例 `finally { app.Dispose(); }`
@@ -203,3 +201,4 @@ PixUI.MarkdownEditor/
 7. 顶层不支持的块类型由工厂回退为 `MarkdownUnsupportedBlockElement` 占位渲染（不抛异常）；粘贴路径显式识别占位元素并整体空操作，列表项内容校验（`MarkdownListBlockElement`）仍对不支持的子块抛 `NotSupportedException`，不要吞掉
 8. 「功能规格」一节为行为规格，改行为后同步更新该节
 9. 本目录文件命名空间一律 `PixUI.Markdown`，新文件用 file-scoped namespace，与现有文件保持一致
+10. 渲染归一：调色板/排版/行内 walker/高亮器/表格布局/代码块外壳与度量都在共享库 `PixUI.MarkdownRender`（csproj global using 引入，命名空间 `PixUI.MarkdownRender`），本目录不要再造本地副本；共享库公开 API 暴露 Markdig 类型（`TableColumnAlign` 等），Markdig 版本须两侧与共享库同步（现 1.8.0）
