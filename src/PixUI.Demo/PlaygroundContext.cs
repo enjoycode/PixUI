@@ -64,6 +64,7 @@ internal sealed class PlaygroundContext
 
             CreateMetadataReference(typeof(DiagramView).Assembly),
             CreateMetadataReference(typeof(ChatBox).Assembly),
+            CreateMetadataReference(typeof(MarkdownRender.MarkdownBlockRenders).Assembly),
             CreateMetadataReference(typeof(MarkdownEditor).Assembly),
         ];
 

@@ -867,6 +867,37 @@ public sealed class MarkdownEditorTableTest
         }
     }
 
+    [Test]
+    public void TableCellsDoNotSoftWrapWhenTableFitsAvailableWidth()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | Name | Value |
+                | --- | --- |
+                | First cell | Edit this cell |
+                """),
+            width: 700,
+            height: 240);
+
+        try
+        {
+            app.Pump();
+            var table = (MarkdownTableBlockElement)editor!.Blocks[0];
+            var paragraphs = table.GetEditableParagraphs().ToArray();
+
+            // 内容自适应且表格总宽小于可用宽：表头/正文单元格均应保持单行，不得临界软换行
+            Assert.That(table.Width, Is.LessThan(editor.W));
+            Assert.That(paragraphs[2].Height, Is.EqualTo(paragraphs[0].Height).Within(0.01f));
+            Assert.That(paragraphs[3].Height, Is.EqualTo(paragraphs[1].Height).Within(0.01f));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
     private static void ClickMenuItem(HeadlessApplication app, MarkdownTableContextMenu menu, int itemIndex)
     {
         var origin = menu.LocalToWindow(0, 0);

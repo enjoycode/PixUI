@@ -156,7 +156,19 @@ public sealed partial class MarkdownEditor
 
     private void OnHoverChanged(bool hover)
     {
-        if (!hover) _hoverCursor = null;
+        if (hover)
+        {
+            if (MaxScrollOffsetY > 0)
+                _scrollBars.Show();
+        }
+        else
+        {
+            // 指针已离开编辑器内容区：清空滚轮锚点，避免拖动 Overlay 滚动条时被代码块内部滚动截胡
+            _lastPointerX = float.NaN;
+            _lastPointerY = float.NaN;
+            _scrollBars.Hide(false);
+            _hoverCursor = null;
+        }
     }
 
     private void OnFocusChanged(FocusChangedEvent e)

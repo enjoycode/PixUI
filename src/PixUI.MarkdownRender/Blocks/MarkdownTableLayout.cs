@@ -68,8 +68,8 @@ public static class MarkdownTableLayout
 {
     /// <summary>固定列宽浮点松弛：content-fit 列宽 = 实测最长行宽（LongestLine，float），
     /// 宿主的单元格内容放置会按列宽重排，恰等于文本宽度的排版可能因 float/double 精度临界而折行
-    /// （行高与放置几何失配）；对含内容的固定列加最小松弛消除临界折行（视觉不可感知）</summary>
-    public const float FixedColumnWidthSlack = 0.01f;
+    /// （行高与放置几何失配）；0.01 在部分平台/字体下仍不足，取 1px（视觉不可感知，留足舍入余量）</summary>
+    public const float FixedColumnWidthSlack = 1f;
 
     public static TableLayoutResult Compute(
         IReadOnlyList<IReadOnlyList<MarkdownTableCell?>> rows,

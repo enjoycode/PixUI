@@ -48,7 +48,7 @@
 
 Undo/Redo 参考 `PixUI.CodeEditor` 的 UndoStack 机制：每次编辑事务（文本输入、前进/后退删除、段落拆分/合并、块插入、格式切换、任务列表勾选、跨块删除）记录一个复合快照操作（顶层块结构、容器子块、段落 runs、光标），`Ctrl+Z`/`Ctrl+Y`（macOS 为 `Cmd+Z`/`Cmd+Y`）触发撤销/重做，重做另支持 `Ctrl/Cmd+Shift+Z`；代码块内的文字编辑由 `CodeEditSession` 自带的撤销栈处理，不纳入外层历史；设置 `Markdown` 属性整体替换文档会清空撤销历史。
 
-内容超出视口时编辑器自带**垂直视口滚动**（块 `Top` 保持内容坐标不变）：`OnScroll` 按三级链式消费——指针下代码块内部滚动 → 本编辑器视口滚动（夹紧到 `[0, 内容总高 - 视口高]`）→ 余量转发外层 `IScrollable`；光标跟随滚动：活动光标（段落光标/表格边界光标）离开视口时 `EnsureCaretVisible` 最小滚动使其可见（新建段落尚未布局时跳过，待 `OnLayout` 完成后跟随；代码块内光标由会话自身滚动处理）；`SetMarkdown` 整体换文档时偏移归零；滚动条暂不显示（`ShowScrollBar.Never`，纯滚轮）。
+内容超出视口时编辑器自带**垂直视口滚动**（块 `Top` 保持内容坐标不变）：`OnScroll` 按三级链式消费——指针位于编辑器内且命中代码块编辑区时先由代码块内部滚动 → 本编辑器视口滚动（夹紧到 `[0, 内容总高 - 视口高]`）→ 余量转发外层 `IScrollable`；光标跟随滚动：活动光标（段落光标/表格边界光标）离开视口时 `EnsureCaretVisible` 最小滚动使其可见（新建段落尚未布局时跳过，待 `OnLayout` 完成后跟随；代码块内光标由会话自身滚动处理）；`SetMarkdown` 整体换文档时偏移归零；滚动条为 `ShowScrollBar.Hover` + `ScrollDirection.Vertical`，复用 `ScrollBarDecorator<MarkdownEditor>`，悬停且内容可滚动时显示、离开隐藏、内容变短时移除、卸载时强制移除；拖动外层滚动条时指针已离开编辑器（`_lastPointer` 已清空），只滚编辑器视口，不被代码块内部滚动截胡。
 
 ### 使用示例
 
@@ -115,12 +115,12 @@ PixUI.MarkdownEditor/
 
 ### 4. 输入事件流
 
-- 宿主实现 `IMouseRegion`（`MouseRegion(opaque: false)` + `GetHoverCursor` 回调）、`IFocusable`（`FocusNode`）、`IScrollable`（`ShowScrollBar.Never`；`OnScroll` 消费链 = 指针下代码块内部滚动 → 本编辑器视口滚动 → 余量链式转发外层 `IScrollable`，滚轮后框架 `AfterScrollDone` 自动重做命中刷新 hover）
+- 宿主实现 `IMouseRegion`（`MouseRegion(opaque: false)` + `GetHoverCursor` 回调）、`IFocusable`（`FocusNode`）、`IScrollable`（`ShowScrollBar.Hover` + `ScrollDirection.Vertical`；`OnScroll` 消费链 = 指针位于编辑器内且命中代码块编辑区时的代码块内部滚动 → 本编辑器视口滚动 → 余量链式转发外层 `IScrollable`，滚轮后框架 `AfterScrollDone` 自动重做命中刷新 hover）
 - PointerDown 分发顺序：代码块按钮（Copy/Preview）→ 任务勾选框 → 代码编辑区（`TryBeginEdit`，置 `_activeCodeBlock`）→ 段落（`SelectionManager.BeginSelection`）→ 其余块整块选择（`BeginBlockSelection`）；PointerMove 按命中目标更新选区或代码选区拖动，PointerUp 结束
 - KeyDown 处理顺序：活动代码块（`HandleEditKeyDown`，Escape 退出代码块）→ 剪贴板键（Ctrl/Cmd+C/X/V）→ 撤销重做（Ctrl/Cmd+Z/Y，Ctrl/Cmd+Shift+Z 重做）→ 编辑键（Back/Delete/方向键/Home/End/Enter；Shift+Enter 先在容器内插段、失败再走普通插段）
 - 获焦时若无活动段落则自动选中第一个可编辑段落，并 `StartTextInput`/`StopTextInput` 跟随焦点
 - 平台修饰键统一模式：`UIApplication.Current.IsMacOS() ? Keys.Meta : Keys.Control`（见 `TryHandleClipboardKeys`/`TryHandleUndoRedo`），新增快捷键沿用
-- 滚动：命中代码编辑区先由 `CodeEditSession.ScrollBy` 消费，剩余量转发外层 `IScrollable`（`FindOuterScrollable`）
+- 滚动：指针位于编辑器内且命中代码编辑区时先由 `CodeEditSession.ScrollBy` 消费，剩余量转发外层 `IScrollable`（`FindOuterScrollable`）；`ScrollBarDecorator` 拖动滚动条时编辑器 hover 已离开、`_lastPointer` 已清空，只滚编辑器视口，不被代码块截胡
 
 ### 5. 选区管理（MarkdownSelectionManager）
 

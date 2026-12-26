@@ -173,6 +173,165 @@ public sealed class MarkdownEditorScrollTest
         }
     }
 
+    [Test]
+    public void ScrollBarUsesHoverVisibilityAndVerticalDirection()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), LongDocument),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            Assert.That(editor!.ShowScrollBar, Is.EqualTo(ScrollBarVisibility.Hover));
+            Assert.That(editor.ScrollDirection, Is.EqualTo(ScrollDirection.Vertical));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void HoverShowsScrollBarAndLeavingHides()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => new PartialHeightEditorHost
+            {
+                Child = editor = new MarkdownEditor(new MarkdownEditorController(), LongDocument)
+            },
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            Assert.That(editor!.H, Is.EqualTo(100));
+            Assert.That(editor.ContentHeight, Is.GreaterThan(editor.H));
+            Assert.That(app.Window.Overlay.FindEntry(w => w is ScrollBarDecorator<MarkdownEditor>), Is.Null);
+
+            app.Window.MovePointer(10, 10);
+            app.Pump();
+            Assert.That(app.Window.Overlay.FindEntry(w => w is ScrollBarDecorator<MarkdownEditor>), Is.Not.Null);
+
+            app.Window.MovePointer(10, 150);
+            app.Pump();
+            Assert.That(app.Window.Overlay.FindEntry(w => w is ScrollBarDecorator<MarkdownEditor>), Is.Null);
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ShortDocumentDoesNotShowScrollBar()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), "short doc"),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            app.Window.MovePointer(10, 10);
+            app.Pump();
+            Assert.That(app.Window.Overlay.FindEntry(w => w is ScrollBarDecorator<MarkdownEditor>), Is.Null);
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ScrollBarThumbDragScrollsEditorViewport()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(), LongDocument),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            app.Window.MovePointer(10, 10);
+            app.Pump();
+
+            var barX = editor!.W - 5;
+            app.Window.MovePointer(barX, 10);
+            app.Pump();
+            app.Window.PointerDown(barX, 10);
+            app.Window.MovePointer(barX, 80, PointerButtons.Left);
+            app.Pump();
+
+            Assert.That(editor.ScrollOffsetY, Is.GreaterThan(0));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    [Test]
+    public void ScrollBarDragDoesNotScrollCodeBlockUnderStalePointer()
+    {
+        var controller = new MarkdownEditorController { CodeBlockMaxVisibleLines = 5 };
+        var codeLines = string.Join("\n", Enumerable.Range(1, 20).Select(i => "line" + i));
+        var trailingParagraphs = string.Join("\n\n", Enumerable.Range(1, 20).Select(i => "Paragraph " + i));
+        var markdown = "```text\n" + codeLines + "\n```\n\n" + trailingParagraphs;
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(controller, markdown),
+            width: 320,
+            height: 200);
+
+        try
+        {
+            app.Pump();
+            var codeBlock = (MarkdownCodeBlockElement)editor!.Blocks[0];
+
+            // 先悬停代码编辑区，留下旧的滚轮锚点
+            app.Window.MovePointer(100, MarkdownCodeBlockElement.HeaderHeight + 10);
+            app.Pump();
+
+            // 移到外层滚动条后拖动：编辑器 hover 已离开，旧锚点必须失效
+            var barX = editor.W - 5;
+            app.Window.MovePointer(barX, 10);
+            app.Pump();
+            app.Window.PointerDown(barX, 10);
+            app.Window.MovePointer(barX, 80, PointerButtons.Left);
+            app.Pump();
+
+            Assert.That(editor.ScrollOffsetY, Is.GreaterThan(0));
+            Assert.That(codeBlock.Session!.ScrollY, Is.EqualTo(0));
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    /// <summary>测试用部分高度宿主：让编辑器视口小于窗口，便于验证鼠标移出编辑器后隐藏滚动条</summary>
+    private sealed class PartialHeightEditorHost : SingleChildWidget
+    {
+        private const float EditorHeight = 100;
+
+        protected override void OnLayout(Size maxSize)
+        {
+            if (Child is not { } child) return;
+            child.PerformLayout(new Size(maxSize.Width, EditorHeight));
+            child.SetLayoutLocation(0, 0);
+            SetLayoutSize(maxSize);
+        }
+    }
+
     /// <summary>测试用外层滚动宿主：验证编辑器自身滚动耗尽后余量链式转发</summary>
     private sealed class TestScrollHost : SingleChildWidget, IScrollable
     {

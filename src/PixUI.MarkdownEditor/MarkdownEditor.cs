@@ -17,6 +17,7 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
     private readonly List<MarkdownBlockElement> _blocks = [];
     private readonly IReadOnlyList<MarkdownBlockElement> _readOnlyBlocks;
     private readonly MarkdownEditorDecorator _decoration;
+    private readonly ScrollBarDecorator<MarkdownEditor> _scrollBars;
     private readonly IMarkdownCodePreviewRenderer? _codePreviewRenderer;
     private readonly ScrollController _scrollController = new(ScrollDirection.Vertical);
     private float _contentHeight;
@@ -52,6 +53,7 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
         FocusNode.KeyDown += OnKeyDown;
 
         _decoration = new MarkdownEditorDecorator(this);
+        _scrollBars = new ScrollBarDecorator<MarkdownEditor>(this, this, () => new Offset(0, MaxScrollOffsetY));
         SelectionManager = new MarkdownSelectionManager(this);
         SetMarkdown(markdown);
     }
@@ -112,9 +114,9 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
 
     #region ====IScrollable====
 
-    public ScrollDirection ScrollDirection => ScrollDirection.Both;
+    public ScrollDirection ScrollDirection => ScrollDirection.Vertical;
 
-    public ScrollBarVisibility ShowScrollBar => ScrollBarVisibility.Never;
+    public ScrollBarVisibility ShowScrollBar => ScrollBarVisibility.Hover;
 
     public float ScrollOffsetX => 0;
 
@@ -208,6 +210,9 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
             Repaint();
         EnsureCaretVisible();
         UpdateTextInputRect();
+
+        if (MaxScrollOffsetY == 0)
+            _scrollBars.Hide(false);
     }
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
@@ -272,6 +277,7 @@ public sealed partial class MarkdownEditor : Widget, IMouseRegion, IFocusable, I
 
     protected override void OnUnmounted()
     {
+        _scrollBars.Hide(true);
         if (_decoration.Parent is Overlay overlay)
             overlay.Remove(_decoration);
         base.OnUnmounted();
