@@ -6,7 +6,7 @@ internal sealed class WinCursor : Cursor
     internal WinCursor(IntPtr handle)
     {
         Handle = handle;
-    }   
+    }
 }
 
 internal sealed class WinCursors : IPlatformCursors
@@ -16,6 +16,7 @@ internal sealed class WinCursors : IPlatformCursors
     private Cursor? _ibeam;
     private Cursor? _resizeLR;
     private Cursor? _resizeUD;
+    private Cursor? _resizeBottomRight;
 
     internal static Cursor? Current { get; private set; }
 
@@ -61,6 +62,15 @@ internal sealed class WinCursors : IPlatformCursors
         {
             _resizeUD ??= new WinCursor(WinApi.Win32LoadCursor(IntPtr.Zero, LoadCursorType.IDC_SIZENS));
             return _resizeUD;
+        }
+    }
+
+    public Cursor ResizeBottomRight
+    {
+        get
+        {
+            _resizeBottomRight ??= new WinCursor(WinApi.Win32LoadCursor(IntPtr.Zero, LoadCursorType.IDC_SIZENWSE));
+            return _resizeBottomRight;
         }
     }
 

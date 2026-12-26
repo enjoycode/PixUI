@@ -19,5 +19,10 @@ public interface IPlatformCursors
 
     public Cursor ResizeUD { get; }
 
+    /// <summary>
+    /// 右下角缩放手柄光标。平台没有精确实现时，默认回退为水平缩放光标。
+    /// </summary>
+    public Cursor ResizeBottomRight => ResizeLR;
+
     public void SetCursor(Cursor cursor);
 }

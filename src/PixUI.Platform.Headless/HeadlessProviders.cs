@@ -11,12 +11,15 @@ internal sealed class HeadlessCursors : IPlatformCursors
     private readonly Cursor _ibeam = new HeadlessCursor();
     private readonly Cursor _resizeLR = new HeadlessCursor();
     private readonly Cursor _resizeUD = new HeadlessCursor();
+    private readonly Cursor _resizeBottomRight = new HeadlessCursor();
 
     public Cursor Arrow => _arrow;
     public Cursor Hand => _hand;
     public Cursor IBeam => _ibeam;
     public Cursor ResizeLR => _resizeLR;
     public Cursor ResizeUD => _resizeUD;
+
+    public Cursor ResizeBottomRight => _resizeBottomRight;
 
     public void SetCursor(Cursor cursor)
     {

@@ -17,6 +17,7 @@ internal sealed class MacCursors : IPlatformCursors
     private Cursor? _ibeam;
     private Cursor? _resizeLR;
     private Cursor? _resizeUD;
+    private Cursor? _resizeBottomRight;
 
     public Cursor Arrow
     {
@@ -60,6 +61,19 @@ internal sealed class MacCursors : IPlatformCursors
         {
             _resizeUD ??= new MacCursor(NSCursor.ResizeUpDownCursor);
             return _resizeUD;
+        }
+    }
+
+    public Cursor ResizeBottomRight
+    {
+        get
+        {
+            _resizeBottomRight ??= OperatingSystem.IsMacOSVersionAtLeast(15)
+                ? new MacCursor(NSCursor.GetFrameResizeCursor(
+                    NSCursorFrameResizePosition.BottomRight,
+                    NSCursorFrameResizeDirections.All))
+                : ResizeLR;
+            return _resizeBottomRight;
         }
     }
 
