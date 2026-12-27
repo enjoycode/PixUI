@@ -74,8 +74,7 @@ public sealed class ScrollBarDecorator<T> : FlowDecorator<T> where T : Widget, I
         if (_totalTransform == Matrix3.Empty)
             return false;
 
-        var mp = _totalTransform.MapPoint(0, 0);
-        var localPt = new Point(x + mp.X, y + mp.Y); //_totalTransform.MapPoint(x, y);
+        var localPt = _totalTransform.MapPoint(x, y);
         if (localPt.X < 0 || localPt.X > _target.W || localPt.Y < 0 || localPt.Y > _target.H)
             return false;
 
@@ -84,14 +83,15 @@ public sealed class ScrollBarDecorator<T> : FlowDecorator<T> where T : Widget, I
         //注意只处理ScrollBar，忽略本身
         if (_vBarVisible && _vBar!.ContainsPoint(localPt.X - _vBar.X, localPt.Y - _vBar.Y))
         {
-            result.TranslateTransform(-mp.X, -mp.Y);
+            //注入完整仿射变换，使PointerEvent坐标正确转换到ScrollBar本地坐标系
+            result.ConcatTransform(_totalTransform, 0, 0);
             result.Add(_vBar);
             return true;
         }
 
         if (_hBarVisible && _hBar!.ContainsPoint(localPt.X - _hBar.X, localPt.Y - _hBar.Y))
         {
-            result.TranslateTransform(-mp.X, -mp.Y);
+            result.ConcatTransform(_totalTransform, 0, 0);
             result.Add(_hBar);
             return true;
         }

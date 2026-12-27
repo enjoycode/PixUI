@@ -304,7 +304,7 @@ public abstract class UIWindow
     {
         // Console.WriteLine($"========OldHitTest:({winX},{winY}) ========");
         var hitTestInOldRegion = true;
-        if (_oldHitResult.LastHitWidget!.Root is Root && Overlay.HasEntry)
+        if (Overlay.HasEntry)
         {
             //特殊情况，例如Popup与原Hit存在相交区域，还是得先尝试HitTest overlay
             Overlay.HitTest(winX, winY, _newHitResult);
