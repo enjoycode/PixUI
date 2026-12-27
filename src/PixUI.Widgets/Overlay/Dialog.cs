@@ -249,7 +249,7 @@ public abstract class Dialog : Popup
         public DialogTitle(Dialog owner)
         {
             _owner = owner;
-            MouseRegion = new MouseRegion(() => Window!.Cursors.Hand, false);
+            MouseRegion = new MouseRegion(() => Window!.Cursors.Move, false);
             MouseRegion.PointerMove += OnPointerMove;
             MouseRegion.PointerUp += OnPointerUp;
 

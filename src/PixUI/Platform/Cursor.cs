@@ -13,6 +13,11 @@ public interface IPlatformCursors
 
     public Cursor Hand { get; }
 
+    /// <summary>
+    /// 移动语义光标；平台没有精确实现时默认回退为 Arrow。
+    /// </summary>
+    public Cursor Move => Arrow;
+
     public Cursor IBeam { get; }
 
     public Cursor ResizeLR { get; }

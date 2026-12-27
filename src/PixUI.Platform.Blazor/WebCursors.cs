@@ -18,6 +18,7 @@ public sealed class WebCursors : IPlatformCursors
 {
     private static readonly BlazorCursor WArrow = new("auto");
     private static readonly BlazorCursor WHand = new("pointer");
+    private static readonly BlazorCursor WMove = new("move");
     private static readonly BlazorCursor WIbeam = new("text");
     private static readonly BlazorCursor WResizeLR = new("ew-resize");
     private static readonly BlazorCursor WResizeUD = new("ns-resize");
@@ -25,6 +26,7 @@ public sealed class WebCursors : IPlatformCursors
 
     public Cursor Arrow => WArrow;
     public Cursor Hand => WHand;
+    public Cursor Move => WMove;
     public Cursor IBeam => WIbeam;
     public Cursor ResizeLR => WResizeLR;
     public Cursor ResizeUD => WResizeUD;

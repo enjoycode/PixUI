@@ -13,6 +13,7 @@ internal sealed class WinCursors : IPlatformCursors
 {
     private Cursor? _arrow;
     private Cursor? _hand;
+    private Cursor? _move;
     private Cursor? _ibeam;
     private Cursor? _resizeLR;
     private Cursor? _resizeUD;
@@ -35,6 +36,15 @@ internal sealed class WinCursors : IPlatformCursors
         {
             _hand ??= new WinCursor(WinApi.Win32LoadCursor(IntPtr.Zero, LoadCursorType.IDC_HAND));
             return _hand;
+        }
+    }
+
+    public Cursor Move
+    {
+        get
+        {
+            _move ??= new WinCursor(WinApi.Win32LoadCursor(IntPtr.Zero, LoadCursorType.IDC_SIZEALL));
+            return _move;
         }
     }
 

@@ -14,6 +14,7 @@ internal sealed class MacCursors : IPlatformCursors
 {
     private Cursor? _arrow;
     private Cursor? _hand;
+    private Cursor? _move;
     private Cursor? _ibeam;
     private Cursor? _resizeLR;
     private Cursor? _resizeUD;
@@ -34,6 +35,15 @@ internal sealed class MacCursors : IPlatformCursors
         {
             _hand ??= new MacCursor(NSCursor.PointingHandCursor);
             return _hand;
+        }
+    }
+
+    public Cursor Move
+    {
+        get
+        {
+            _move ??= new MacCursor(NSCursor.OpenHandCursor);
+            return _move;
         }
     }
 

@@ -8,6 +8,7 @@ internal sealed class HeadlessCursors : IPlatformCursors
 {
     private readonly Cursor _arrow = new HeadlessCursor();
     private readonly Cursor _hand = new HeadlessCursor();
+    private readonly Cursor _move = new HeadlessCursor();
     private readonly Cursor _ibeam = new HeadlessCursor();
     private readonly Cursor _resizeLR = new HeadlessCursor();
     private readonly Cursor _resizeUD = new HeadlessCursor();
@@ -15,6 +16,7 @@ internal sealed class HeadlessCursors : IPlatformCursors
 
     public Cursor Arrow => _arrow;
     public Cursor Hand => _hand;
+    public Cursor Move => _move;
     public Cursor IBeam => _ibeam;
     public Cursor ResizeLR => _resizeLR;
     public Cursor ResizeUD => _resizeUD;
