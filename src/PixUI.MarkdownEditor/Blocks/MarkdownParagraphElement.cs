@@ -44,8 +44,11 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
     internal float FirstLineHeight =>
         _paragraph is { Lines: > 0 } ? (float)_paragraph.GetLineMetricsAt(0).Height : Height;
 
-    /// <summary>排版后最长行宽（内容宽；共享表格布局测量用）</summary>
+    /// <summary>排版后最长行宽（内容宽；仅用于当前排版几何，不作为表格固有列宽）</summary>
     internal float LongestLine => _paragraph?.LongestLine ?? 0;
+
+    /// <summary>段落最大固有宽（不随当前排版宽度变化；共享表格固有列宽测量用）</summary>
+    internal float MaxIntrinsicLineWidth => _paragraph?.MaxIntrinsicWidth ?? 0;
 
     /// <summary>
     /// 段落内各行水平对齐（表格按列 ColumnDefinitions.Alignment 写入；默认左对齐，
@@ -731,7 +734,8 @@ public sealed class MarkdownParagraphElement : MarkdownBlockElement
                         _taskList = taskList;
                     break;
                 default:
-                    throw new NotSupportedException($"Markdown inline type '{inline.GetType().Name}' is not supported.");
+                    throw new NotSupportedException(
+                        $"Markdown inline type '{inline.GetType().Name}' is not supported.");
             }
         }
     }

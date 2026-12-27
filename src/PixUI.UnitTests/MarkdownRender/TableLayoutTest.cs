@@ -224,4 +224,46 @@ public class TableLayoutTest
         Assert.That(layout.GetCellRect(0, 0, contentOnly: true).Top,
             Is.EqualTo(contentRect.Top).Within(0.0001));
     }
+
+    [Test]
+    public void WiderViewport_DoesNotShrinkColumn_WhenCrossingFixedThreshold()
+    {
+        // 三列固有宽 10 / 100 / 1000。可用宽 335 时均值为 99.67，第二列仍是弹性列；
+        // 可用宽 336 时均值达到 100，第二列转为固定列。旧实现会让它从剩余宽份额突然缩回固有宽。
+        var cells = new[] { new FakeCell(10), new FakeCell(100), new FakeCell(1000) };
+        var narrow = Compute(335, cells);
+        var wide = Compute(336, cells);
+
+        Assert.That(wide.ColumnWidths[1],
+            Is.GreaterThanOrEqualTo(narrow.ColumnWidths[1]));
+    }
+
+    [Test]
+    public void ColumnWidths_AreMonotonic_AsAvailableWidthIncreases()
+    {
+        var cells = new[] { new FakeCell(10), new FakeCell(100), new FakeCell(1000) };
+        var previous = Compute(200, cells);
+
+        for (var availableWidth = 201f; availableWidth <= 900f; availableWidth += 1f)
+        {
+            var current = Compute(availableWidth, cells);
+            Assert.That(current.Width, Is.GreaterThanOrEqualTo(previous.Width));
+            for (var column = 0; column < current.ColumnCount; column++)
+                Assert.That(current.ColumnWidths[column],
+                    Is.GreaterThanOrEqualTo(previous.ColumnWidths[column]));
+            previous = current;
+        }
+    }
+
+    [Test]
+    public void AllColumnsFit_UsesNaturalWidthWithoutExceedingAvailableWidth()
+    {
+        const float slack = MarkdownTableLayout.FixedColumnWidthSlack;
+        var availableWidth = 20 + 30 + slack * 2 + Padding * 2 * 2;
+        var layout = Compute(availableWidth, new[] { new FakeCell(20), new FakeCell(30) });
+
+        Assert.That(layout.ColumnWidths[0], Is.EqualTo(20 + slack).Within(0.01));
+        Assert.That(layout.ColumnWidths[1], Is.EqualTo(30 + slack).Within(0.01));
+        Assert.That(layout.Width, Is.EqualTo(availableWidth).Within(0.01));
+    }
 }

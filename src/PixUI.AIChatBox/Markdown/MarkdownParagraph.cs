@@ -12,6 +12,9 @@ internal sealed class MarkdownParagraph : MarkdownBlock
 
     internal float Width => _paragraph?.LongestLine ?? 0;
 
+    /// <summary>段落最大固有宽（不随当前排版宽度变化；共享表格固有列宽测量用）</summary>
+    internal float MaxIntrinsicWidth => _paragraph?.MaxIntrinsicWidth ?? 0;
+
     /// <summary>排版后首行高度（列表标记按首行对齐用；未排版或无行时回退总高）</summary>
     internal float FirstLineHeight =>
         _paragraph is { Lines: > 0 } ? (float)_paragraph.GetLineMetricsAt(0).Height : Height;

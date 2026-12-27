@@ -60,15 +60,15 @@ public readonly struct TableLayoutResult
 
 /// <summary>
 /// 表格布局计算：内容自适应列宽（content-fit）+ 逐列对齐。
-/// 算法：测量（测量宽 = availableWidth − 2×CellPadding）→ 固有宽 ≤ 均值列固定（加微小松弛消除
-/// 浮点临界折行）、余下均分 → 所有列按最终分配宽重排（行高以放置宽为准，与宿主的单元格内容放置一致）
+/// 算法：稳定固有宽测量 → 迭代 water-filling 分配：固有宽（含松弛）不超过当前列均分的列固定，
+/// 剩余宽度由未固定列均分并重复，直到没有列可固定 → 所有列按最终分配宽重排
 /// → 行高/行顶/单元格矩形。行距 0（行直接相邻，由网格线分隔）。
+/// 临界点处固定宽等于均分宽，因此列宽随 availableWidth 连续变化。
 /// </summary>
 public static class MarkdownTableLayout
 {
-    /// <summary>固定列宽浮点松弛：content-fit 列宽 = 实测最长行宽（LongestLine，float），
-    /// 宿主的单元格内容放置会按列宽重排，恰等于文本宽度的排版可能因 float/double 精度临界而折行
-    /// （行高与放置几何失配）；0.01 在部分平台/字体下仍不足，取 1px（视觉不可感知，留足舍入余量）</summary>
+    /// <summary>固定列宽浮点松弛：content-fit 固定列宽 = 稳定固有宽 + 1px。
+    /// 宿主单元格内容会按最终列宽重排，留少量余量避免 float/double 精度临界导致额外折行。</summary>
     public const float FixedColumnWidthSlack = 1f;
 
     public static TableLayoutResult Compute(
@@ -104,25 +104,41 @@ public static class MarkdownTableLayout
             }
         }
 
-        // ③ 分配（content-fit）：固有宽 ≤ 均值的列固定，余下均分剩余宽度
+        // ③ 分配（content-fit）：稳定固有宽 + 迭代 water-filling。
+        // 固定宽（固有宽 + 松弛）不超过当前列均分的列先固定；剩余宽度由未固定列均分，
+        // 重复直到没有列可固定。临界点处固定宽等于均分宽，列宽随 availableWidth 连续变化。
         var widths = new float[columnCount];
         var isFixed = new bool[columnCount];
-        var totalWidth = Math.Max(0, availableWidth - padding * 2 * columnCount);
-        var average = totalWidth / columnCount;
+        var capacity = Math.Max(0, availableWidth - padding * 2 * columnCount);
         var fixedWidth = 0f;
-        var fixedCount = 0;
-        for (var c = 0; c < columnCount; c++)
+        var unfixedCount = columnCount;
+
+        while (unfixedCount > 0)
         {
-            if (intrinsic[c] > average) continue;
-            widths[c] = intrinsic[c] > 0 ? intrinsic[c] + FixedColumnWidthSlack : 0;
-            isFixed[c] = true;
-            fixedWidth += widths[c];
-            fixedCount++;
+            var remaining = Math.Max(0, capacity - fixedWidth);
+            var share = remaining / unfixedCount;
+            var fixedInPass = 0;
+            for (var c = 0; c < columnCount; c++)
+            {
+                if (isFixed[c]) continue;
+                var fixedColumnWidth = intrinsic[c] > 0
+                    ? intrinsic[c] + FixedColumnWidthSlack
+                    : 0f;
+                if (fixedColumnWidth > share) continue;
+
+                widths[c] = fixedColumnWidth;
+                isFixed[c] = true;
+                fixedWidth += fixedColumnWidth;
+                fixedInPass++;
+            }
+
+            if (fixedInPass == 0) break;
+            unfixedCount -= fixedInPass;
         }
 
-        if (fixedCount < columnCount)
+        if (unfixedCount > 0)
         {
-            var share = (totalWidth - fixedWidth) / (columnCount - fixedCount);
+            var share = Math.Max(0, (capacity - fixedWidth) / unfixedCount);
             for (var c = 0; c < columnCount; c++)
                 if (!isFixed[c])
                     widths[c] = share;

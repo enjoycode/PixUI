@@ -8,7 +8,6 @@ namespace PixUI.UnitTests.Markdown;
 
 public sealed class MarkdownEditorTableTest
 {
-
     [Test]
     public void TableCellParagraphsRouteEditingAndReturnWithinCell()
     {
@@ -896,6 +895,51 @@ public sealed class MarkdownEditorTableTest
         {
             app.Dispose();
         }
+    }
+
+    [Test]
+    public void ResizeWider_DoesNotShrinkTableCellColumns()
+    {
+        MarkdownEditor? editor = null;
+        var app = HeadlessApplication.Run(
+            () => editor = new MarkdownEditor(new MarkdownEditorController(),
+                """
+                | A | B | NameColumnNameThatIsFairlyLong | D | E |
+                | --- | --- | --- | --- | --- |
+                | 1 | 2 | SingleLongCellValue | 4 | flexible column should absorb extra width when the viewport becomes wider. flexible column should absorb extra width when the viewport becomes wider. flexible column should absorb extra width when the viewport becomes wider. |
+                """),
+            width: 700,
+            height: 400);
+
+        try
+        {
+            app.Pump();
+            var table = (MarkdownTableBlockElement)editor!.Blocks[0];
+            var previous = GetColumnWidths(table);
+
+            for (var width = 720; width <= 1400; width += 20)
+            {
+                app.Window.Resize(width, 400);
+                app.Pump();
+                var current = GetColumnWidths(table);
+                for (var column = 0; column < current.Length; column++)
+                    Assert.That(current[column], Is.GreaterThanOrEqualTo(previous[column]));
+                previous = current;
+            }
+        }
+        finally
+        {
+            app.Dispose();
+        }
+    }
+
+    private static float[] GetColumnWidths(MarkdownTableBlockElement table)
+    {
+        var widths = new float[table.ColumnCount];
+        var paragraphs = table.GetEditableParagraphs().ToArray();
+        for (var column = 0; column < widths.Length; column++)
+            widths[column] = paragraphs[column].Width;
+        return widths;
     }
 
     private static void ClickMenuItem(HeadlessApplication app, MarkdownTableContextMenu menu, int itemIndex)

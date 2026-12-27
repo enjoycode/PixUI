@@ -294,7 +294,8 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
         public MarkdownTableCell Content { get; } = new TableCellContent(paragraphs);
     }
 
-    /// <summary>共享布局单元格包装：聚合多段落（单元格内段间距 = MarkdownTableRender.CellParagraphSpacing）</summary>
+    /// <summary>共享布局单元格包装：聚合多段落（单元格内段间距 = MarkdownTableRender.CellParagraphSpacing）；
+    /// 固有宽使用段落 MaxIntrinsicWidth，避免视口宽度变化引起折行状态跳变。</summary>
     private sealed class TableCellContent(List<MarkdownParagraphElement> paragraphs) : MarkdownTableCell
     {
         public override float IntrinsicWidth
@@ -303,7 +304,7 @@ internal sealed class MarkdownTableBlockElement : MarkdownBlockElement
             {
                 var max = 0f;
                 foreach (var paragraph in paragraphs)
-                    max = Math.Max(max, paragraph.LongestLine);
+                    max = Math.Max(max, paragraph.MaxIntrinsicLineWidth);
                 return max;
             }
         }

@@ -86,12 +86,12 @@ internal sealed class MarkdownTable : MarkdownBlock
         return new TableCellContent(paragraphNode);
     }
 
-    /// <summary>聊天侧单元格包装：单段落（Width=LongestLine 为固有宽；Relayout 按需重排）</summary>
+    /// <summary>聊天侧单元格包装：单段落（固有宽取 MaxIntrinsicWidth，避免受测量宽度折行影响）</summary>
     private sealed class TableCellContent(ParagraphBlock paragraphNode) : MarkdownTableCell
     {
         private readonly MarkdownParagraph? _paragraph = BuildParagraph(paragraphNode);
 
-        public override float IntrinsicWidth => _paragraph?.Width ?? 0;
+        public override float IntrinsicWidth => _paragraph?.MaxIntrinsicWidth ?? 0;
 
         public override float Height => _paragraph?.Height ?? 0;
 
