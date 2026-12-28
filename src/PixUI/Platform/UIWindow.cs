@@ -408,7 +408,7 @@ public abstract class UIWindow
     /// <summary>
     /// Popup弹出关闭后重新进行
     /// </summary>
-    internal void NewHitTestForPopup()
+    public void NewHitTestForPopup()
     {
         NewHitTest(LastMouseX, LastMouseY);
         CompareAndSwapHitTestResult();
